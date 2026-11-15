@@ -1,0 +1,14 @@
+{
+  "protocol": "sctr-json",
+  "version": "1.0",
+  "type": "command",
+  "message_id": "g1-m3-boot01-000001",
+  "source": {"module": 3, "node_id": "g1-m3", "session_id": "boot01"},
+  "sequence": 1,
+  "sent_at": "2026-10-27T21:00:03Z",
+  "data": {
+    "command_id": "g1-m3-boot01-cmd001",
+    "switch_id": "g1-q-001",
+    "action": "open"
+  }
+}

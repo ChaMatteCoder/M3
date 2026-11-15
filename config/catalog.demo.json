@@ -1,0 +1,149 @@
+{
+  "revision": "demo-1",
+  "coordinate_system": "WGS84-degrees",
+  "positions_status": "synthetic_demo_not_field_survey",
+  "map": {
+    "center": {
+      "lat": -18.9185,
+      "lon": -48.2776
+    },
+    "planned_basemap": "IBGE municipal boundary - acquire and record provenance before product demo",
+    "basemap_included": false
+  },
+  "assets": [
+    {
+      "id": "g1-casa-001",
+      "label": "Casa 1",
+      "kind": "load",
+      "position": {
+        "lat": -18.919500000000003,
+        "lon": -48.2786
+      }
+    },
+    {
+      "id": "g1-casa-002",
+      "label": "Casa 2",
+      "kind": "load",
+      "position": {
+        "lat": -18.9185,
+        "lon": -48.2776
+      }
+    },
+    {
+      "id": "g1-casa-003",
+      "label": "Casa 3",
+      "kind": "load",
+      "position": {
+        "lat": -18.9175,
+        "lon": -48.2766
+      }
+    }
+  ],
+  "mus": [
+    {
+      "id": "g1-mu-001",
+      "producer_id": "g1-mu-001",
+      "asset_id": "g1-casa-001"
+    },
+    {
+      "id": "g1-mu-002",
+      "producer_id": "g1-mu-002",
+      "asset_id": "g1-casa-002"
+    },
+    {
+      "id": "g1-mu-003",
+      "producer_id": "g1-mu-003",
+      "asset_id": "g1-casa-003"
+    }
+  ],
+  "switches": [
+    {
+      "id": "g1-q-001",
+      "producer_id": "g1-m6",
+      "asset_id": "g1-casa-001",
+      "route": "m6_local"
+    },
+    {
+      "id": "g1-q-002",
+      "producer_id": "g1-m6",
+      "asset_id": "g1-casa-002",
+      "route": "m6_local"
+    },
+    {
+      "id": "g1-q-003",
+      "producer_id": "g1-m6",
+      "asset_id": "g1-casa-003",
+      "route": "m6_local"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "bus-001",
+      "label": "Barramento",
+      "kind": "bus"
+    },
+    {
+      "id": "g1-q-001",
+      "label": "Q1",
+      "kind": "switch"
+    },
+    {
+      "id": "g1-casa-001",
+      "label": "Casa 1",
+      "kind": "load"
+    },
+    {
+      "id": "g1-q-002",
+      "label": "Q2",
+      "kind": "switch"
+    },
+    {
+      "id": "g1-casa-002",
+      "label": "Casa 2",
+      "kind": "load"
+    },
+    {
+      "id": "g1-q-003",
+      "label": "Q3",
+      "kind": "switch"
+    },
+    {
+      "id": "g1-casa-003",
+      "label": "Casa 3",
+      "kind": "load"
+    }
+  ],
+  "edges": [
+    {
+      "from": "bus-001",
+      "to": "g1-q-001"
+    },
+    {
+      "from": "g1-q-001",
+      "to": "g1-casa-001"
+    },
+    {
+      "from": "bus-001",
+      "to": "g1-q-002"
+    },
+    {
+      "from": "g1-q-002",
+      "to": "g1-casa-002"
+    },
+    {
+      "from": "bus-001",
+      "to": "g1-q-003"
+    },
+    {
+      "from": "g1-q-003",
+      "to": "g1-casa-003"
+    }
+  ],
+  "event_types": [
+    {
+      "code": 101,
+      "name": "alarme_regional_demonstracao",
+      "status": "proposed"
+    }
+  ]
+}

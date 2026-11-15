@@ -1,0 +1,25 @@
+requirement_id,architecture,contract_or_config,future_test,status
+M3-RF-01,Inventario de MUs,measurement,VD-01,planned
+M3-RF-02,ECharts por MU,measurement,VD-01,planned
+M3-RF-03,Descoberta por mensagem valida,measurement,VD-02,planned
+M3-RF-04,Registro dinamico de paineis,measurement,VD-02,planned
+M3-RF-05,Unifilar SVG,catalog.demo.json,VD-03,planned
+M3-RF-06,Estado unico para vistas,measurement e catalogo,VD-03,planned
+M3-RF-07,Estado informado e qualidade,switch_state,VD-04,planned
+M3-RF-08,API local e saida UDP,command e command_ack,VD-05,planned
+M3-RF-09,Leaflet e GeoJSON local,catalog.demo.json,VD-06,planned
+M3-RF-10,Eventos e ativos afetados,geographic_event,VD-06,planned
+M3-RI-01,Catalogo versionado,catalog.demo.json,VI-01,planned
+M3-RI-02,Modelo comum e perfis,profiles e messages.schema.json,VI-02,planned
+M3-RI-03,Estado de protecao,protection,VI-03,planned
+M3-RI-04,Projecao por ativo,supervisor_state,VI-04,planned
+M3-RI-05,Registro de solicitacoes,command_id e switch_state,VI-05,planned
+M3-RI-06,Simuladores de papeis,examples e adapters,VI-06,planned
+M3-RQ-01,Parser e validacao estritos,messages.schema.json,VQ-01,planned
+M3-RQ-02,Instrumentacao local,meta p95 500 ms,VQ-02,planned
+M3-RQ-03,Filas e retencao limitadas,network.local.json,VQ-03,planned
+M3-RQ-04,Qualidade e posicao distintas,estado da apresentacao,VQ-04,planned
+M3-RQ-05,Modelo de medicao explicito,current_rms e unidade A,VQ-05,planned
+M3-RQ-06,Build e evidencias reproduziveis,README e verification,VQ-06,planned
+M3-RI-07,Ciclo CEP e montagem limitada,m5_cep_v0_4.json,VI-07,planned
+M3-RI-08,Parametrizacao externa M2,m2_uri_v0_1.json,VI-08,planned

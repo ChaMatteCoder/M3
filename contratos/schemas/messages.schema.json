@@ -1,0 +1,551 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "sctr-json"
+    },
+    "version": {
+      "const": "1.0"
+    },
+    "type": {
+      "enum": [
+        "measurement",
+        "protection",
+        "geographic_event",
+        "switch_state",
+        "command",
+        "command_ack",
+        "supervisor_state"
+      ]
+    },
+    "message_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "sent_at": {
+      "$ref": "#/$defs/time"
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "protocol",
+    "version",
+    "type",
+    "message_id",
+    "source",
+    "sequence",
+    "sent_at",
+    "data"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ufu:sctr-json:messages:1.0",
+  "title": "SCTR-JSON 1.0 - proposta de contrato em 27/10/2026",
+  "$comment": "Formato JSON confirmado pelo grupo; estrutura e transporte ainda propostos. Validacao semantica adicional obrigatoria.",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "time": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "nullable_id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "module": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "node_id": {
+          "$ref": "#/$defs/id"
+        },
+        "session_id": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "module",
+        "node_id",
+        "session_id"
+      ],
+      "additionalProperties": false
+    },
+    "sample": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "enum": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "quantity": {
+          "const": "current_rms"
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unit": {
+          "const": "A"
+        }
+      },
+      "required": [
+        "channel",
+        "quantity",
+        "value",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "measurement": {
+      "type": "object",
+      "properties": {
+        "mu_id": {
+          "$ref": "#/$defs/id"
+        },
+        "measured_at": {
+          "$ref": "#/$defs/time"
+        },
+        "samples": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/sample"
+          }
+        }
+      },
+      "required": [
+        "mu_id",
+        "measured_at",
+        "samples"
+      ],
+      "additionalProperties": false
+    },
+    "protection": {
+      "type": "object",
+      "properties": {
+        "mu_id": {
+          "$ref": "#/$defs/id"
+        },
+        "protection_id": {
+          "$ref": "#/$defs/id"
+        },
+        "function": {
+          "enum": [
+            50,
+            51
+          ]
+        },
+        "state": {
+          "enum": [
+            "trip",
+            "normal",
+            "unknown"
+          ]
+        },
+        "observed_at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "mu_id",
+        "protection_id",
+        "function",
+        "state",
+        "observed_at"
+      ],
+      "additionalProperties": false
+    },
+    "geographic_event": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/id"
+        },
+        "event_code": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "occurred_at": {
+          "$ref": "#/$defs/time"
+        },
+        "affected_asset_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      },
+      "required": [
+        "event_id",
+        "event_code",
+        "occurred_at",
+        "affected_asset_ids"
+      ],
+      "additionalProperties": false
+    },
+    "switch_state": {
+      "type": "object",
+      "properties": {
+        "switch_id": {
+          "$ref": "#/$defs/id"
+        },
+        "position": {
+          "enum": [
+            "open",
+            "closed",
+            "unknown"
+          ]
+        },
+        "observed_at": {
+          "$ref": "#/$defs/time"
+        },
+        "feedback": {
+          "enum": [
+            "software",
+            "contact_sensor",
+            "simulated"
+          ]
+        },
+        "command_id": {
+          "$ref": "#/$defs/nullable_id"
+        }
+      },
+      "required": [
+        "switch_id",
+        "position",
+        "observed_at",
+        "feedback",
+        "command_id"
+      ],
+      "additionalProperties": false
+    },
+    "command": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "#/$defs/id"
+        },
+        "switch_id": {
+          "$ref": "#/$defs/id"
+        },
+        "action": {
+          "enum": [
+            "open",
+            "close"
+          ]
+        }
+      },
+      "required": [
+        "command_id",
+        "switch_id",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "command_ack": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "#/$defs/id"
+        },
+        "switch_id": {
+          "$ref": "#/$defs/id"
+        },
+        "status": {
+          "enum": [
+            "accepted",
+            "rejected",
+            "duplicate"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "command_id",
+        "switch_id",
+        "status",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "supervisor_state": {
+      "type": "object",
+      "properties": {
+        "asset_id": {
+          "$ref": "#/$defs/id"
+        },
+        "mu_id": {
+          "$ref": "#/$defs/nullable_id"
+        },
+        "switch_id": {
+          "$ref": "#/$defs/nullable_id"
+        },
+        "position": {
+          "enum": [
+            "open",
+            "closed",
+            "unknown"
+          ]
+        },
+        "state_quality": {
+          "enum": [
+            "good",
+            "stale",
+            "unknown"
+          ]
+        },
+        "protection_state": {
+          "enum": [
+            "trip",
+            "normal",
+            "unknown"
+          ]
+        },
+        "last_command_id": {
+          "$ref": "#/$defs/nullable_id"
+        },
+        "last_command_status": {
+          "enum": [
+            "none",
+            "sent",
+            "accepted",
+            "state_observed",
+            "rejected",
+            "unconfirmed"
+          ]
+        },
+        "topology_revision": {
+          "$ref": "#/$defs/id"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "asset_id",
+        "mu_id",
+        "switch_id",
+        "position",
+        "state_quality",
+        "protection_state",
+        "last_command_id",
+        "last_command_status",
+        "topology_revision",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "type": {
+          "const": "measurement"
+        },
+        "source": {
+          "properties": {
+            "module": {
+              "enum": [
+                1
+              ]
+            }
+          }
+        },
+        "data": {
+          "$ref": "#/$defs/measurement"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "protection"
+        },
+        "source": {
+          "properties": {
+            "module": {
+              "enum": [
+                2
+              ]
+            }
+          }
+        },
+        "data": {
+          "$ref": "#/$defs/protection"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "geographic_event"
+        },
+        "source": {
+          "properties": {
+            "module": {
+              "enum": [
+                5
+              ]
+            }
+          }
+        },
+        "data": {
+          "$ref": "#/$defs/geographic_event"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "switch_state"
+        },
+        "source": {
+          "properties": {
+            "module": {
+              "enum": [
+                6
+              ]
+            }
+          }
+        },
+        "data": {
+          "$ref": "#/$defs/switch_state"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "command"
+        },
+        "source": {
+          "properties": {
+            "module": {
+              "enum": [
+                2,
+                3
+              ]
+            }
+          }
+        },
+        "data": {
+          "$ref": "#/$defs/command"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "command_ack"
+        },
+        "source": {
+          "properties": {
+            "module": {
+              "enum": [
+                6
+              ]
+            }
+          }
+        },
+        "data": {
+          "$ref": "#/$defs/command_ack"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "supervisor_state"
+        },
+        "source": {
+          "properties": {
+            "module": {
+              "enum": [
+                3
+              ]
+            }
+          }
+        },
+        "data": {
+          "$ref": "#/$defs/supervisor_state"
+        }
+      }
+    }
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "command_ack"
+          },
+          "data": {
+            "properties": {
+              "status": {
+                "const": "rejected"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "profile": "m5-cep",
+  "revision": "0.4",
+  "date": "2026-10-31",
+  "status": "wire_format_retained_cep_ack_removed; receiver_resource_parameters_are_design_decisions",
+  "udp_destination_port": 53005,
+  "base_transport": "UDP IPv4 broadcast, wired Ethernet LAN with switch; no CEP acknowledgements or retransmissions",
+  "coordinate_fields": {
+    "lat": "latitude WGS84 decimal degrees",
+    "lon": "longitude WGS84 decimal degrees"
+  },
+  "proposed_limits": {
+    "udp_json_bytes": 1200,
+    "logical_message_bytes": 131072,
+    "parts_per_message": 128,
+    "parallel_assemblies": 256,
+    "assembly_timeout_seconds": 1,
+    "houses_per_alarm": 1000,
+    "active_alarms": 100,
+    "m5_completed_message_cache_entries": 32768,
+    "completed_and_closed_retention_seconds": 120,
+    "ui_snapshot_bytes": 8388608,
+    "ui_delta_bytes": 1048576,
+    "complete_snapshot_queue": 32,
+    "control_queue": 128,
+    "visible_house_markers": 5000,
+    "detail_http_page_bytes": 262144,
+    "socket_receive_buffer_requested_bytes": 4194304,
+    "socket_receive_buffer_minimum_bytes": 262144,
+    "session_manifest_max_bytes": 1400,
+    "cep_sync_stale_seconds": 25
+  },
+  "agreed_fields": {
+    "regra": {
+      "1": "opened or updated alarm; exact value for partial return update to confirm",
+      "2": "alarm ended after returns declared by M5",
+      "0": "M5 stopped; does not establish power restoration"
+    },
+    "codEvento": {
+      "1": "power outage"
+    },
+    "qtdPacotes": "outage packet count including repeated packets; not house count"
+  },
+  "pending": [
+    "global numMsg allocation and atomic active-list snapshot qualified in integration",
+    "logical producer identity and retention across receiver restarts",
+    "regra in partial return update",
+    "real serialized sizes and ALARME/FIM burst envelope",
+    "effective socket buffer and measured load performance"
+  ],
+  "m6_status": "no team member; simulator planned, not implemented",
+  "peer_reported_load": {
+    "maximum_active_alarms": 50,
+    "requested_design_margin_alarms": 100,
+    "maximum_houses_per_alarm": 1000,
+    "maximum_updates_per_second_per_alarm": 1,
+    "normal_new_events_per_second": 1,
+    "normal_parts_per_second_approx": 30,
+    "reported_peak_parts_per_second_approx": 3000,
+    "alarm_and_end_emission": "immediate; burst envelope beyond update rate not quantified"
+  },
+  "agreed_multipart": {
+    "first_part_number": 1,
+    "full_metadata_repeated_in_each_part": true,
+    "house_arrays_are_part_subset": true,
+    "houses_per_part_approx": 16,
+    "preferred_datagram_bytes": 1200,
+    "single_part_types": [
+      "INICIO_SESSAO_CEP",
+      "FIM_ALARME_CEP"
+    ],
+    "retries": 0,
+    "acknowledgements": false
+  },
+  "assembly_policy": {
+    "deadline_origin": "first valid part observed for a message identity, on receiver monotonic clock",
+    "duplicates_extend_deadline": false,
+    "apply_partial_state": false,
+    "on_timeout": "discard only incomplete version; retain last complete state and loss diagnostic",
+    "late_parts": "do not reopen expired identity within bounded retention",
+    "new_complete_version": "may replace older state after validation; no cross-version merging"
+  },
+  "alarm_partition": {
+    "maximum_houses_per_alarm": 1000,
+    "minimum_houses_in_additional_alarm": 1,
+    "regions_may_overlap": true,
+    "identity_scope": "producer + idSessao + idAlarme",
+    "display_all_alarms": true
+  },
+  "producer_internal_telemetry": {
+    "packets_per_10_seconds": 300000,
+    "packets_per_second": 30000,
+    "reaches_m3": false
+  },
+  "delivery_recovery": "Periodic full states and active-ID manifests attempt resynchronization every 10 s; recovery depends on successful reception, reassembly and admission.",
+  "session_sync": {
+    "type": "SESSAO_CEP",
+    "period_seconds": 10,
+    "configurable": true,
+    "empty_list_sent": true,
+    "fields": [
+      "tipo",
+      "idSessao",
+      "numMsg",
+      "idsAlarmesAtivos",
+      "timestamp"
+    ],
+    "single_datagram": true,
+    "parts_fields_required": false,
+    "quiet_alarm_full_refresh_seconds": 10,
+    "acknowledgements": false,
+    "hard_recovery_deadline_guaranteed": false
+  },
+  "ordering_policy": {
+    "sequence_scope": "producer session, monotonic numMsg for all CEP messages",
+    "manifest_watermark": "latest accepted SESSAO_CEP numMsg",
+    "remove_missing_alarm_only_when": "alarm last state numMsg <= manifest numMsg",
+    "reject_old_reopen_when": "data numMsg <= latest manifest and alarm absent from that manifest",
+    "different_uuids_ordered_by_uuid": false,
+    "retired_session_cache": "bounded retention; not a permanent ordering proof"
+  }
+}

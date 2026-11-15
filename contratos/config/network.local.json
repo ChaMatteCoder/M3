@@ -1,0 +1,143 @@
+{
+  "status": "proposed_not_group_approved",
+  "mode": "individual_loopback",
+  "m3_udp_bind": {
+    "host": "127.0.0.1",
+    "port": 53003
+  },
+  "m3_http_bind": {
+    "host": "127.0.0.1",
+    "port": 8000
+  },
+  "routes": {
+    "m2_local": {
+      "host": "127.0.0.1",
+      "port": 53002
+    },
+    "m3_local": {
+      "host": "127.0.0.1",
+      "port": 53003
+    },
+    "m4_local": {
+      "host": "127.0.0.1",
+      "port": 53004
+    },
+    "m6_local": {
+      "host": "127.0.0.1",
+      "port": 53006
+    },
+    "m3_cep_local": {
+      "host": "127.0.0.1",
+      "port": 53005
+    }
+  },
+  "command_return_routes": {
+    "g1-m2": "m2_local",
+    "g1-m3": "m3_local"
+  },
+  "fanout": {
+    "M1": [
+      "m2_local",
+      "m3_local",
+      "m4_local"
+    ],
+    "M2": [
+      "m3_local",
+      "m4_local",
+      "m6_local"
+    ],
+    "M3_supervisor_state": [
+      "m4_local"
+    ],
+    "M3_command": [
+      "m6_local"
+    ],
+    "M5_alarm": [
+      "m3_local"
+    ],
+    "M6_switch_state": [
+      "m3_local"
+    ],
+    "M5_CEP": [
+      "m3_cep_local"
+    ],
+    "M3_parameter_100_11": [
+      "m2_local"
+    ]
+  },
+  "broadcast_enabled": false,
+  "lan_policy": "Configure real hosts or directed broadcast per destination port; HTTP remains loopback.",
+  "limits": {
+    "max_datagram_bytes": 4096,
+    "target_datagram_bytes": 1200,
+    "max_json_depth": 16,
+    "telemetry_queue": 512,
+    "event_queue": 128,
+    "control_queue": 32,
+    "m4_output_queue": 128,
+    "max_mus": 32,
+    "history_seconds": 60,
+    "events_retained": 2000,
+    "commands_retained": 1000,
+    "dedup_entries": 50000,
+    "dedup_ttl_seconds": 60,
+    "ui_update_ms": 200,
+    "state_stale_ms": 2000,
+    "telemetry_max_age_ms": 250,
+    "ack_wait_ms": 1000,
+    "state_wait_ms": 2000,
+    "automatic_command_retries": 0,
+    "ui_snapshot_limit_bytes": 8388608,
+    "ui_delta_limit_bytes": 1048576,
+    "max_ws_clients": 2,
+    "ws_queue_per_client": 2
+  },
+  "m5_cep_bind": {
+    "host": "127.0.0.1",
+    "port": 53005
+  },
+  "integration_profile_status": "CEP 0.4 without ACK, periodic full-state and session manifest; runtime capacity unproven",
+  "m6_integration": {
+    "mode": "planned_separate_process_simulator",
+    "feedback": "simulated",
+    "physical_integration": "requires_separate_qualification"
+  },
+  "m5_cep_profile": "profiles/m5_cep_v0_4.json",
+  "m5_cep_limits": {
+    "udp_json_bytes": 1200,
+    "logical_message_bytes": 131072,
+    "parts_per_message": 128,
+    "parallel_assemblies": 256,
+    "assembly_timeout_seconds": 1,
+    "houses_per_alarm": 1000,
+    "active_alarms": 100,
+    "m5_completed_message_cache_entries": 32768,
+    "completed_and_closed_retention_seconds": 120,
+    "ui_snapshot_bytes": 8388608,
+    "ui_delta_bytes": 1048576,
+    "complete_snapshot_queue": 32,
+    "control_queue": 128,
+    "visible_house_markers": 5000,
+    "detail_http_page_bytes": 262144,
+    "socket_receive_buffer_requested_bytes": 4194304,
+    "socket_receive_buffer_minimum_bytes": 262144,
+    "session_manifest_max_bytes": 1400,
+    "cep_sync_stale_seconds": 25
+  },
+  "external_profiles": {
+    "M1": "profiles/m1_heitor_rms_v0_1.json",
+    "M2": "profiles/m2_uri_v0_1.json"
+  },
+  "rms_urgent_projection": {
+    "status": "design_not_runtime_implementation",
+    "bucket_ms": 50,
+    "values": [
+      "minimum",
+      "maximum",
+      "last"
+    ],
+    "maximum_points_per_bucket": 3,
+    "maximum_points_per_series_60_seconds": 3601,
+    "preserve_contribution_counts": true
+  }
+}

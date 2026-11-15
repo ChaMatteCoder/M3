@@ -1,0 +1,10 @@
+{
+  "tipo": "SESSAO_CEP",
+  "idSessao": "c1a7e3b2-6d0f-4a8e-9b51-2f6c0d9e7a14",
+  "numMsg": 120,
+  "idsAlarmesAtivos": [
+    7,
+    8
+  ],
+  "timestamp": "2026-10-30T21:10:00Z"
+}

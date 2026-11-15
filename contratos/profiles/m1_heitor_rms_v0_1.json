@@ -1,0 +1,40 @@
+{
+  "profile": "m1-heitor-rms",
+  "revision": "0.1",
+  "source": "S-09",
+  "wire_fields": [
+    "timestamp",
+    "rms_fase_a",
+    "rms_fase_b",
+    "rms_fase_c",
+    "pickup_ativo",
+    "anomalia"
+  ],
+  "channel_paths": {
+    "A": "rms_fase_a",
+    "B": "rms_fase_b",
+    "C": "rms_fase_c"
+  },
+  "quantity": "current_rms",
+  "unit": "A",
+  "identity": {
+    "id_field": null,
+    "policy": "configured logical producer alias for a distinguishable network origin; temporary origin-key for discovery",
+    "multiplexed_mus_without_identity": "ambiguous: requires explicit ID or distinct configured origin",
+    "catalog_binding": "explicit origin-to-MU-to-asset map; never guess M2 idMU from IP"
+  },
+  "clock": {
+    "field": "timestamp",
+    "meaning": "internal sequential MCU clock",
+    "unit": null,
+    "epoch": null,
+    "chart_fallback": "receiver monotonic time, explicitly labelled",
+    "raw_value_preserved": true
+  },
+  "rate": {
+    "normal_ms": 100,
+    "urgent_ms": 1,
+    "urgent_quantity_stays_rms": true
+  },
+  "status": "documented external format; identity/time/endpoint qualification required; no runtime compatibility claim"
+}

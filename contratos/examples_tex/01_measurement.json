@@ -1,0 +1,18 @@
+{
+  "protocol": "sctr-json",
+  "version": "1.0",
+  "type": "measurement",
+  "message_id": "g1-mu-001-boot01-000001",
+  "source": {"module": 1, "node_id": "g1-mu-001", "session_id": "boot01"},
+  "sequence": 1,
+  "sent_at": "2026-10-27T21:00:00Z",
+  "data": {
+    "mu_id": "g1-mu-001",
+    "measured_at": "2026-10-27T21:00:00Z",
+    "samples": [
+      {"channel": "A", "quantity": "current_rms", "value": 12.3, "unit": "A"},
+      {"channel": "B", "quantity": "current_rms", "value": 11.9, "unit": "A"},
+      {"channel": "C", "quantity": "current_rms", "value": 12.1, "unit": "A"}
+    ]
+  }
+}

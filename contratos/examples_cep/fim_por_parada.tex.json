@@ -1,0 +1,10 @@
+{
+  "tipo": "FIM_ALARME_CEP",
+  "idSessao": "c1a7e3b2-6d0f-4a8e-9b51-2f6c0d9e7a14",
+  "idAlarme": 7,
+  "numMsg": 43,
+  "regra": 0,
+  "parte": 1,
+  "totalPartes": 1,
+  "timestamp": "2026-10-29T18:42:10Z"
+}

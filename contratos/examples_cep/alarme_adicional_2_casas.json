@@ -1,0 +1,29 @@
+{
+  "tipo": "ALARME_CEP",
+  "idSessao": "c1a7e3b2-6d0f-4a8e-9b51-2f6c0d9e7a14",
+  "idAlarme": 8,
+  "numMsg": 44,
+  "regra": 1,
+  "codEvento": 1,
+  "qtdPacotes": 75,
+  "idsCasas": [
+    1021,
+    1022
+  ],
+  "casas": [
+    {
+      "id": 1021,
+      "lat": -18.9206,
+      "lon": -48.2786
+    },
+    {
+      "id": 1022,
+      "lat": -18.9206,
+      "lon": -48.2785
+    }
+  ],
+  "centroLat": -18.919,
+  "centroLon": -48.277,
+  "raioM": 300,
+  "timestamp": "2026-10-29T18:30:00Z"
+}

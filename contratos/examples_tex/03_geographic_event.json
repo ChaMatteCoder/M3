@@ -1,0 +1,15 @@
+{
+  "protocol": "sctr-json",
+  "version": "1.0",
+  "type": "geographic_event",
+  "message_id": "g1-m5-boot01-000001",
+  "source": {"module": 5, "node_id": "g1-m5", "session_id": "boot01"},
+  "sequence": 1,
+  "sent_at": "2026-10-27T21:00:02Z",
+  "data": {
+    "event_id": "alarm-001",
+    "event_code": 101,
+    "occurred_at": "2026-10-27T21:00:02Z",
+    "affected_asset_ids": ["g1-casa-001", "g1-casa-002", "g1-casa-003"]
+  }
+}

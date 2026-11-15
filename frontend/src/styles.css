@@ -1,0 +1,159 @@
+/* IHM em tons neutros: cor reservada a condições anormais, sempre acompanhada de
+   texto/símbolo (M3-RQ-04; o enunciado do trabalho sugere seguir a ISA-101). */
+:root {
+  --bg: #d9dfe2;
+  --surface: #eef1f2;
+  --line: #b4bfc4;
+  --text: #1f2a30;
+  --muted: #52646f;
+  --warn-bg: #f3e3a8;
+  --warn-text: #5a4500;
+  --alarm-bg: #c0392b;
+  --alarm-text: #ffffff;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+main {
+  padding: 12px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+h1 {
+  font-size: 18px;
+  margin: 0;
+}
+
+h2 {
+  font-size: 15px;
+  margin: 0;
+  font-family: Consolas, monospace;
+}
+
+.topbar__info {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.badge {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.badge--warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-text);
+  color: var(--warn-text);
+}
+
+.badge--alarm {
+  background: var(--alarm-bg);
+  border-color: var(--alarm-bg);
+  color: var(--alarm-text);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  gap: 12px;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.panel--stale {
+  border-style: dashed;
+  border-color: var(--warn-text);
+}
+
+.panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel__foot {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 8px 0 4px;
+}
+
+.readings dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.readings dd {
+  margin: 0;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.readings small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.chart {
+  height: 220px;
+  width: 100%;
+}
+
+.empty {
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  padding: 24px;
+  color: var(--muted);
+}
+
+.log {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+.log th,
+.log td {
+  text-align: left;
+  padding: 3px 8px 3px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,7 @@
+{
+  "URI": "200/3",
+  "idMU": 3,
+  "timeStamping": "2026-10-31T20:00:00Z",
+  "tipoEvento": "INICIO_EVENTO",
+  "descricao": "Exemplo sintetico; enumeracao de tipoEvento depende do perfil M2."
+}

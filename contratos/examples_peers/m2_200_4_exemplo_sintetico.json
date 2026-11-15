@@ -1,0 +1,8 @@
+{
+  "URI": "200/4",
+  "idMU": 3,
+  "timeStamping": "2026-10-31T20:00:01Z",
+  "codigoErro": "TIMEOUT_REDE_WDT",
+  "descricao": "Exemplo de perda de visibilidade da MU.",
+  "estadoSistema": "E5"
+}

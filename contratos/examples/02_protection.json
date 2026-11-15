@@ -1,0 +1,20 @@
+{
+  "protocol": "sctr-json",
+  "version": "1.0",
+  "type": "protection",
+  "message_id": "g1-m2-boot01-000001",
+  "source": {
+    "module": 2,
+    "node_id": "g1-m2",
+    "session_id": "boot01"
+  },
+  "sequence": 1,
+  "sent_at": "2026-10-27T21:00:01Z",
+  "data": {
+    "mu_id": "g1-mu-001",
+    "protection_id": "f50-g1-mu-001",
+    "function": 50,
+    "state": "trip",
+    "observed_at": "2026-10-27T21:00:01Z"
+  }
+}

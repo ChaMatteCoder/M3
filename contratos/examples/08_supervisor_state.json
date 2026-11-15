@@ -1,0 +1,25 @@
+{
+  "protocol": "sctr-json",
+  "version": "1.0",
+  "type": "supervisor_state",
+  "message_id": "g1-m3-boot01-000002",
+  "source": {
+    "module": 3,
+    "node_id": "g1-m3",
+    "session_id": "boot01"
+  },
+  "sequence": 2,
+  "sent_at": "2026-10-27T21:00:04Z",
+  "data": {
+    "asset_id": "g1-casa-001",
+    "mu_id": "g1-mu-001",
+    "switch_id": "g1-q-001",
+    "position": "open",
+    "state_quality": "good",
+    "protection_state": "trip",
+    "last_command_id": "g1-m3-boot01-cmd001",
+    "last_command_status": "state_observed",
+    "topology_revision": "demo-1",
+    "updated_at": "2026-10-27T21:00:04Z"
+  }
+}

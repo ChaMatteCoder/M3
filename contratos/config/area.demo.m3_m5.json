@@ -1,0 +1,50 @@
+{
+  "versao": "0.2",
+  "status": "acordado_entre_M3_e_M5_para_demonstracao_em_2026_10_29",
+  "data": "2026-10-29",
+  "finalidade": "Recorte inicial de demonstracao para geracao de casas sinteticas e visualizacao no M3",
+  "municipio": "Uberlandia",
+  "uf": "MG",
+  "coordenadas": {
+    "referencia": "WGS84",
+    "unidade": "graus_decimais",
+    "campos": {
+      "lat": "latitude",
+      "lon": "longitude"
+    }
+  },
+  "centroInicial": {
+    "lat": -18.919,
+    "lon": -48.277
+  },
+  "limitesGeracaoCasas": {
+    "latMin": -18.939,
+    "latMax": -18.899,
+    "lonMin": -48.302,
+    "lonMax": -48.252
+  },
+  "bairrosEQuadras": {
+    "poligonosIncluidos": false,
+    "quadrasIncluidas": false,
+    "nomeRegiao": "rotulo_opcional_sem_inferencia_de_limite_oficial"
+  },
+  "regras": [
+    "Gerar as coordenadas das casas dentro dos intervalos inclusivos de limitesGeracaoCasas.",
+    "Preservar o mesmo ID e as mesmas coordenadas de cada casa durante uma execucao do cenario.",
+    "O recorte e o cenario de demonstracao acordado entre M3 e M5; nao representa os limites oficiais do municipio, de bairros, de CEPs ou de uma rede eletrica.",
+    "Este arquivo define a area proposta; nao contem base cartografica, catalogo de casas ou aplicativo implementado.",
+    "Coordenadas das casas devem ser transmitidas pelo M5 ou fornecidas em catalogo identificado; IDs isolados nao determinam uma posicao.",
+    "O recorte inicial nao limita a capacidade de navegar ou ampliar o mapa do M3."
+  ],
+  "referenciaParaEscolhaDoCentro": {
+    "instituicao": "UNGEGN - United Nations; fonte das coordenadas: IBGE/DGC",
+    "url": "https://ungegn.un.org/dashboard/cities/details?id=1031",
+    "consultadoEm": "2026-10-29",
+    "pontoReferencia": {
+      "lat": -18.91900063,
+      "lon": -48.27700043
+    },
+    "observacao": "Centro inicial arredondado a partir do ponto de referencia; os limites do retangulo sao escolha de projeto."
+  },
+  "confirmacao": "Recorte de demonstracao acordado na interface M5-M3, conforme S-06."
+}

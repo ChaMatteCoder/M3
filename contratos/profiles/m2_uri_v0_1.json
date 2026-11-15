@@ -1,0 +1,61 @@
+{
+  "profile": "m2-uri",
+  "revision": "0.1",
+  "source": "S-10",
+  "selector": "URI string",
+  "inputs_to_m3": {
+    "200/3": {
+      "fields": [
+        "URI",
+        "idMU",
+        "timeStamping",
+        "tipoEvento",
+        "descricao"
+      ],
+      "event_value_map": {},
+      "unmapped_type": "preserve diagnostic, do not invent normal/trip state"
+    },
+    "200/4": {
+      "fields": [
+        "URI",
+        "idMU",
+        "timeStamping",
+        "codigoErro",
+        "descricao",
+        "estadoSistema"
+      ],
+      "documented_error_codes": [
+        "TIMEOUT_REDE_WDT",
+        "FALHA_MECANICA_50BF"
+      ],
+      "position_inference": false
+    }
+  },
+  "output_100_11": {
+    "fields": [
+      "URI",
+      "idMU",
+      "parametro",
+      "valor",
+      "reconhecimento"
+    ],
+    "numeric_parameters": [
+      "pickup_F50",
+      "pickup_F51",
+      "dial_F51"
+    ],
+    "curve_parameter": "tipo_curva",
+    "curve_encoding": null,
+    "request_reconhecimento_false": "M3 candidate convention, to qualify",
+    "automatic_retries": 0,
+    "wait_seconds_candidate": 1,
+    "pending_per_mu_parameter": 1
+  },
+  "clock": {
+    "field": "timeStamping",
+    "document_description": "UTC date",
+    "wire_serialization": "requires concrete producer fixture"
+  },
+  "missing_sequence_or_event_id": "do not claim exact deduplication or network-loss counts without an agreed identity",
+  "status": "field tables verified in current source; enums/ranges/return/ports require bilateral qualification"
+}
