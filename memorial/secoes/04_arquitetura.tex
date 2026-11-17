@@ -1,0 +1,155 @@
+\clearpage\section{Arquitetura e decisões de projeto}\label{sec:arq}
+\subsection{Escolha de plataforma e limites da solução}
+\subsubsection{Alternativas consideradas}
+\begin{tabularx}{\linewidth}{@{}L{29mm}YY@{}}
+\toprule
+Critério & Python/FastAPI + interface web local & C\#/WinForms + ScottPlot\\
+\midrule
+Gráficos & ECharts documenta atualização de dados; custo real de múltiplos painéis deve ser medido \cite{echarts}. & ScottPlot possui integração documentada com WinForms \cite{scottplot,webview}.\\
+Unifilar e mapa & SVG e Leaflet compartilham a mesma interface no navegador \cite{react,leaflet}. & Viável com controles próprios ou incorporação de conteúdo web; WebView2 acrescenta integração e runtime \cite{scottplot,webview}.\\
+Organização & Backend concentra rede/estado; UI usa contratos internos. Exige build de frontend e gestão do canal local. & Possível aplicação desktop integrada; exige domínio de C\# e da apresentação escolhida.\\
+Implantação & Backend local + navegador; frontend compilado servido pelo próprio backend. & Executável Windows e dependências .NET/controles, conforme opção.\\
+Risco principal & Concorrência do backend, sincronização da UI e consumo do navegador. & Esforço de mapa/unifilar e acoplamento entre UI e recepção.\\
+\bottomrule
+\end{tabularx}
+
+\textbf{Justificativa da escolha:} o escopo confirmado inclui gráficos, interação em unifilar e geografia. Reunir essas vistas na interface web permite composição visual e preserva uma fronteira explícita com a rede. É uma decisão de projeto baseada no escopo e no esforço previsto, \textbf{não um benchmark que demonstre superioridade de Python}.
+
+FastAPI oferece WebSockets \cite{fastapi_ws}; o estado em memória adotado exige um único processo de backend. Vários workers não compartilham automaticamente esse estado \cite{fastapi_deploy}. O adaptador UDP usa o suporte de datagramas de asyncio \cite{python_udp}, encapsulado fora do domínio.
+
+\subsubsection{Restrições assumidas para o primeiro produto}
+\begin{itemize}
+\item Execução local no computador de apresentação. HTTP vinculado a loopback; rede dos módulos configurada separadamente.
+\item Frontend, bibliotecas e base cartográfica necessários à demonstração disponíveis localmente. Nuvem, CDN, Redis, banco e Docker não são requisitos.
+\item Um único worker; modo de recarga automática desabilitado na demonstração. O servidor e o navegador são processos distintos.
+\item Versões exatas, dependências transitivas e licenças serão registradas no primeiro build reproduzível. Não há alegação de versões do produto já testadas.
+\end{itemize}
+
+Adotam-se JSON canônico e perfis JSON externos documentados. XML e CSV são extensões de compatibilidade e não integram a primeira implementação.
+
+\clearpage\subsection{Componentes, dados e implantação}
+\begin{center}
+\begin{tikzpicture}[box/.style={draw=navy,rounded corners,fill=ice,align=center,text width=35mm,minimum height=14mm,font=\small},arr/.style={-{Stealth[length=2mm]},draw=teal,thick},node distance=10mm]
+\node[box] (udp) at (0,0) {Entradas UDP\\M1/M2/M5/M6};
+\node[box] (adapter) at (4.8,0) {Perfis, schema\\e normalização};
+\node[box] (domain) at (9.6,0) {Estado único\\do M3};
+\node[box] (ui) at (0,-2.5) {React: gráficos,\\unifilar e mapa};
+\node[box] (api) at (4.8,-2.5) {API local\\HTTP/WebSocket};
+\node[box] (out) at (9.6,-2.5) {Saída UDP\\M2, M4 e M6};
+\draw[arr] (udp)--(adapter);\draw[arr] (adapter)--(domain);
+\draw[arr] (domain)--(out);
+\draw[draw=teal,thick,<->,>=Stealth] (domain.south west)--(api.north east);
+\draw[arr] (api.west)--(ui.east);
+\draw[arr] (ui.south) -- ++(0,-0.7) -| node[pos=0.3,below,font=\scriptsize]{solicitação de comando} (api.south);
+\end{tikzpicture}
+\end{center}
+\figcap{fig:componentes}{Componentes e fluxos internos}{Fluxos lógicos propostos. A API troca estado e solicitações com a aplicação; entrega snapshots/deltas à UI. O retorno M6 entra pela recepção. A interface não transmite UDP diretamente aos módulos.}
+
+\begin{tabularx}{\linewidth}{@{}L{31mm}Y@{}}
+\toprule
+Componente & Responsabilidade e fronteira\\
+\midrule
+Transporte & Receber/enviar bytes, endpoint e instante monotônico; limitar tamanho.\\
+Contrato/perfis & Selecionar versão e perfil, interpretar JSON, validar estrutura e semântica; produzir dados internos sem nomes externos espalhados pela UI.\\
+Domínio & Inventário, séries RMS, qualidade, proteção, eventos geográficos, estado das chaves e andamento de comandos.\\
+Catálogo & Identidade e vínculo entre MU, ativo, chave, conexões e posição. Não é uma lista obrigatória de MUs para permitir descoberta.\\
+Aplicação & Coordenar entrada, mutações do estado, efeitos de saída e projeções para M4/UI; parametrização documentada do M2.\\
+Apresentação & Renderizar snapshots/deltas, selecionar ativo, solicitar ação e mostrar o retorno; não inferir posição a partir do clique.\\
+\bottomrule
+\end{tabularx}
+
+\subsubsection{Organização do código}
+\code{backend/domain}: modelos e regras; \code{backend/application}: coordenador; \code{backend/adapters}: UDP, perfis, API e projeção M4; \code{frontend}: componentes e estado de apresentação; \code{config}: catálogo/rotas; \code{simulators}: fontes e M6 simulado; \code{tests}: verificação por requisito.
+
+A cadência urgente do M1 possui projeção limitada por janelas de RMS, dimensionada no capítulo de recursos; a memória H8/H32 não é extrapolada sem ajuste.
+
+O adaptador de mensagens e os simuladores utilizam a mesma entrada de aplicação especificada, preservando a equivalência dos caminhos de processamento e o teste independente.
+
+\clearpage\subsection{Concorrência, retenção e atualização da interface}
+\subsubsection{Propriedade do estado}
+Um coordenador de aplicação mantém a propriedade das mutações do domínio. Recepção, solicitações da UI e temporizadores produzem entradas; não compartilham coleções mutáveis com o navegador. A emissão de um comando é registrada antes de aguardar retorno, evitando uma resposta chegar antes de existir solicitação correlacionável.
+
+Tarefas assíncronas tratam I/O; elas não tornam processamento de CPU automaticamente paralelo. Parsing, validação e cópias serão medidos no caminho local. Se bloquearem o loop, a decisão de mover trabalho para um executor será baseada no ensaio, com entrada e saída limitadas.
+
+\begin{tabularx}{\linewidth}{@{}L{32mm}L{21mm}Y@{}}
+\toprule
+Recurso & Hipótese & Política proposta\\
+\midrule
+Fila de telemetria & 512 entradas & Ao exceder, descartar a mais antiga; rejeitar também telemetria com idade de fila acima de 250 ms, contando cada perda.\\
+Fila de eventos & 128 entradas & Ao exceder, rejeitar nova entrada com diagnóstico e sinalizar histórico incompleto.\\
+Fila de controle & 32 entradas & Solicitação da UI não admitida recebe rejeição antes de transmitir. Overflow de retornos gera degradação; não vira sucesso.\\
+Saída M4 & 128 entradas & Preservar mudanças de estado até o limite; sinalizar perdas e incompletude ao exceder.\\
+Histórico & 60 s/série & Buffer limitado; 3 canais/MU. Limite inicial configurável de 32 MUs, a ensaiar.\\
+Retenção auxiliar & 2000 eventos; 1000 comandos & Diagnóstico e histórico finitos, com política de remoção declarada.\\
+Deduplicação & 50000 IDs / 60 s & Limites finitos; repetição fora da janela pode voltar a ser aceita.\\
+UI e clientes & 200 ms; 2 clientes & Uma fila de 2 lotes por cliente; cliente lento deve resincronizar, sem acumular dados ilimitadamente.\\
+\bottomrule
+\end{tabularx}
+
+Os limites representam parâmetros de dimensionamento a qualificar nos ensaios de capacidade. O limite inicial de 32 MUs não substitui a obrigação de cobrir todas as MUs do cenário de avaliação; a capacidade demonstrada será declarada e revista conforme a carga exigida.
+
+\subsubsection{Conexão e resincronização}
+O WebSocket começa com um snapshot e revisão coerentes, capturados pelo coordenador; as alterações posteriores entram na fila da conexão. Lotes seguintes informam intervalo de revisões e pontos novos. Se houver lacuna ou overflow, a UI solicita novo snapshot e refaz sua janela. Descartar deltas sem sinalização produziria curvas incompletas.
+
+Após perda do backend, a UI indica desconexão e preserva a idade dos dados. Comandos não são reaplicados na reconexão. O histórico em memória termina ao encerrar; persistência de longo prazo é extensão.
+
+\clearpage\subsection{Catálogo, unifilar e mapa}
+\subsubsection{Circuito de demonstração proposto}
+Um barramento alimenta três ramais independentes, cada qual com chave, MU e carga identificadas. O desenho é uma topologia de demonstração do supervisório; não é um projeto de instalação elétrica.
+
+\begin{center}
+\begin{tikzpicture}[font=\small,box/.style={draw=navy,fill=ice,align=center,minimum width=28mm,minimum height=10mm},arr/.style={draw=navy,thick}]
+\draw[arr] (-4,0)--(4,0);\node[above] at (0,0) {Barramento bus-001};
+\foreach \x/\n in {-4/1,0/2,4/3}{
+\draw[arr] (\x,0)--(\x,-0.6);
+\node[box] (q\n) at (\x,-1.1) {Q\n\\estado do M6};
+\node[box] (c\n) at (\x,-3.0) {Casa \n\\ativo monitorado};
+\draw[arr] (q\n.south)--node[right,font=\scriptsize]{MU\n / RMS}(c\n.north);
+}
+\end{tikzpicture}
+\end{center}
+
+\begin{tabularx}{\linewidth}{@{}L{29mm}L{32mm}L{31mm}Y@{}}
+\toprule
+Ativo & MU & Chave & Identidade de origem\\
+\midrule
+g1-casa-001 & g1-mu-001 & g1-q-001 & MU própria / M6 g1-m6\\
+g1-casa-002 & g1-mu-002 & g1-q-002 & MU própria / M6 g1-m6\\
+g1-casa-003 & g1-mu-003 & g1-q-003 & MU própria / M6 g1-m6\\
+\bottomrule
+\end{tabularx}
+\figcap{fig:unifilar}{Topologia unifilar de demonstração}{Três ramais independentes com MU e chave vinculadas no catálogo. A representação não substitui projeto de instalação elétrica.}
+Os três ramais constituem o cenário sintético de demonstração. A integração com uma bancada de uma chave usará um circuito/vínculo correspondente, com evidências separadas dos demais casos simulados.
+
+Novas MUs são inventariadas e recebem gráfico mesmo sem vínculo no catálogo. Uma posição no circuito ou no mapa só aparece após vínculo explícito. IDs desconhecidos em eventos ficam registrados como localização pendente, sem coordenada inventada. O perfil CEP poderá fornecer coordenadas por casa diretamente; esses IDs são qualificados pela origem/sessão e não são automaticamente MUs ou chaves do circuito.
+
+\subsubsection{Geografia local e proveniência}
+O catálogo usa campos nomeados \code{lat}/\code{lon}; exportação para GeoJSON utiliza ordem longitude, latitude, conforme RFC 7946 \cite{rfc7946}. As três posições do exemplo são \textbf{sintéticas}, escolhidas apenas para exercitar uma região de demonstração; não identificam casas levantadas em campo.
+
+Leaflet oferece representação de GeoJSON \cite{leaflet}. A proposta é preparar uma malha municipal de Uberlândia a partir da API oficial do IBGE e fornecê-la localmente, com fonte, data e condições de uso registradas \cite{ibge}. Uma malha municipal não fornece por si só nomes de ruas. O detalhe urbano pode ser acrescentado por fonte adequada, sem virar dependência de conexão ao vivo para o mínimo.
+
+A preparação cartográfica integra a implementação: obtenção da malha, inspeção espacial, registro de proveniência e distribuição local. O catálogo de especificação indica \code{basemap_included: false}. O critério de conclusão exige referência espacial, legenda e identificação dos locais afetados.
+
+\clearpage\subsection{Decisões arquiteturais registradas}
+\begin{tabularx}{\linewidth}{@{}L{15mm}L{41mm}Y@{}}
+\toprule
+ID & Decisão proposta & Justificativa e consequência\\
+\midrule
+ADR-01 & Backend modular local com UI no navegador & Reúne três vistas e controles sem incorporar motor web a um controle desktop. Exige fronteira de estado e ressincronização.\\
+ADR-02 & Um worker de backend & Estado e conexões em memória coerentes. Escala horizontal requer outra arquitetura, não mudar apenas o número de workers.\\
+ADR-03 & JSON canônico + perfis & JSON é acordo do grupo; campos são proposta. Protege o domínio contra nomes/unidades de emissores conhecidos diferentes.\\
+ADR-04 & UDP configurável para a LAN & Compatível com a proposta de distribuição e avisos em broadcast; aceita perda/reordenação como riscos explícitos.\\
+ADR-05 & Comandos absolutos com correlação & Evita repetir inversão de estado; confirmação continua sendo responsabilidade de aplicação e origem do feedback.\\
+ADR-06 & Catálogo versionado separado das mensagens & Liga circuito, chaves e geografia sem repetir topologia em cada amostra; nova MU ainda é descoberta sem vínculo prévio.\\
+ADR-07 & Mapas e frontend disponíveis localmente & Reduz dependência de rede externa na demonstração; exige obter a base e registrar proveniência antes.\\
+ADR-08 & Retenção em memória com limites & Controle de escopo e recursos; histórico acaba ao encerrar. Logs/evidências de ensaio ficam em arquivos separados.\\
+\bottomrule
+\end{tabularx}
+
+\subsubsection{Status e gatilhos de revisão}
+As decisões estabelecem a arquitetura de referência do projeto. Devem ser revistas se o teste de capacidade não atender aos requisitos, se o grupo adotar outro transporte, se o M6 não oferecer correlação/retorno ou se a base cartográfica escolhida não sustentar a demonstração.
+
+Antes de implementação relevante, registrar versão de runtime e bibliotecas, licença, modo de build e comando de execução. O registro do ambiente e a caracterização experimental integram a primeira implementação reproduzível.
+
+\nota{Base arquitetural}{Adotam-se fila de telemetria de 512 entradas e cache canônico de 50000 mensagens, conforme as contas de dimensionamento. O perfil CEP possui enquadramento e recursos próprios. A qualificação de cada interface externa é tratada na campanha de integração.}
+

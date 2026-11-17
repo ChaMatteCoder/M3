@@ -1,0 +1,185 @@
+\clearpage\section{Memorial de cálculo e dimensionamento}\label{sec:calc}
+\subsection{Classificação dos números e cenários}
+Os parâmetros constituem hipóteses de dimensionamento do projeto. As taxas e orçamentos precisam ser confrontados com o primeiro protótipo. Os tamanhos serializados são evidência apenas das fixtures sintéticas; tempos, capacidade e memória do aplicativo não foram medidos.
+
+\begin{tabularx}{\linewidth}{@{}L{38mm}L{22mm}L{22mm}Y@{}}
+\toprule
+Parâmetro & H8 nominal & H32 estresse & Interpretação\\
+\midrule
+MUs / chaves / ativos & 8 / 8 / 8 & 32 / 32 / 32 & Catálogo de carga pode ser maior que o circuito didático de três ramais.\\
+Canais e frequência & 3; 20 Hz/MU & 3; 20 Hz/MU & Uma mensagem traz uma amostra por canal, não três datagramas.\\
+Janela / atualização UI & 60 s / 200 ms & 60 s / 200 ms & Recepção e desenho têm taxas distintas.\\
+Avisos M2 / eventos M5 & 2/s / 10/s & 2/s / 10/s & Taxas agregadas hipotéticas.\\
+Heartbeat M6 & 1/s por chave & 1/s por chave & Somar estados imediatos e aceite de comandos.\\
+Comandos do M3 & 0,2/s & 0,2/s & Doze solicitações/minuto em média.\\
+Saída M4 & 1/s por ativo + 10 mudanças/s & Idem & Alteração só de RMS não dispara esta projeção.\\
+Rajadas de eventos/M4 & 100 entradas & 100 entradas & Concentração instantânea adicional para dimensionar filas.\\
+Clientes locais & 2 & 2 & Capacidade e CPU do navegador ainda a verificar.\\
+\bottomrule
+\end{tabularx}
+
+H8 é a referência inicial de aceitação temporal; H32 é cenário adicional de capacidade/estresse. Se o cenário real exigir mais MUs ou outra taxa, o cálculo e os ensaios serão revistos. Nenhum desses cenários reduz a obrigação de atender a todas as MUs do circuito de avaliação.
+
+Os dados, resultados e fórmulas reproduzíveis estão em \path{calculos/parametros.json}, \path{calculos/resultados.json} e \path{tools/calcular.py}. O teste de três ramais não é confundido com a carga H8/H32 nem com a quantidade de dispositivos de uma bancada física.
+
+\clearpage\subsection{Taxas, payloads e tráfego de rede}
+Para $N$ MUs, $C$ canais, $f_p$ pacotes/s/MU e $k$ amostras/canal/pacote:
+\begin{equation}
+\lambda_t=Nf_p,\qquad \lambda_s=NCkf_p.
+\end{equation}
+Em H8 há 160 pacotes/s de telemetria e \NomSamples{} amostras/s. Incluindo avisos, eventos, heartbeat de $N$ chaves e dois retornos por comando, tem-se:
+\begin{equation}
+\lambda_{rx}=Nf_p+\lambda_2+\lambda_5+Nf_6+2\lambda_c,
+\quad \lambda_{tx}=Nf_4+\lambda_{mud}+\lambda_c.
+\end{equation}
+
+O tamanho $S_i$ abaixo é o maior exemplo compacto \emph{dessa classe} no pacote; não é o maior JSON permitido pelo contrato.
+\begin{tabularx}{\linewidth}{@{}L{45mm}L{20mm}Y@{}}
+\toprule
+Classe & Bytes & Observação\\
+\midrule
+Medição RMS & 485 & Três fases na fixture de referência.\\
+Proteção / alarme M5 & 330 / 360 & Código e lista de ativos dos exemplos.\\
+Estado M6 / aceite & 350 / 305 & Estado com correlação é maior que o estado inicial.\\
+Comando / projeção M4 & 283 / 497 & Conteúdos sintéticos desta emissão.\\
+\bottomrule
+\end{tabularx}
+
+O modelo separa payload, cabeçalhos e reserva:
+\begin{equation}
+R_{app}=8\sum_i\lambda_iS_i,\qquad R_{rede}=8\sum_i\lambda_i(S_i+h).
+\end{equation}
+Para a hipótese de IPv4/UDP sem opções e Ethernet sem VLAN/túnel, adota-se $h=66$ bytes equivalentes: $20+8+14+4+8+12$, incluindo preâmbulo e intervalo entre quadros como orçamento de tempo. UDP possui cabeçalho de 8 bytes; o encapsulamento depende do caminho \cite{rfc768,rfc791,rfc894}. A conta não modela Wi-Fi, perdas, contenção ou retransmissões de outras camadas.
+
+\begin{tabularx}{\linewidth}{@{}YL{32mm}L{32mm}@{}}
+\toprule
+Resultado calculado & H8 & H32\\
+\midrule
+Entrada M3 / saída M3 (mensagens/s) & \NomRx{} / \NomTx{} & \MaxRx{} / \MaxTx{}\\
+M3, estimativa de rede (Mbit/s) & \NomWire & \MaxWire\\
+M3, com fator de reserva 2 (Mbit/s) & \NomReserve & \MaxReserve\\
+Projeto, fan-out e reserva 2 (Mbit/s) & \NomGroupReserve & \MaxGroupReserve\\
+\bottomrule
+\end{tabularx}
+O orçamento do projeto soma três cópias de M1 e M2 para seus consumidores configurados; não corresponde só ao que chega ao M3. Se todos os datagramas tiverem 1200 bytes, a sensibilidade do M3 passa a aproximadamente 4,023 Mbit/s em H8 e 14,718 Mbit/s em H32, com a mesma reserva. Nenhum valor é medição da LAN.
+
+\clearpage\subsection{Histórico e tráfego entre backend e navegador}
+Reservar uma amostra de borda dá:
+\begin{equation}
+n_{serie}=\lceil Wkf_p\rceil+1=1201,\qquad n_{pontos}=NCn_{serie}.
+\end{equation}
+Isso produz \NomPoints{} pontos em H8 e \MaxPoints{} em H32. O fato de a UI atualizar a 5 Hz não reduz a taxa de amostras recebidas; cada lote normal inclui quatro amostras novas por canal.
+
+O script serializa um modelo sintético de série com pares $[t_{ms},valor]$, IDs e metadados. Ele mede \textbf{bytes desse exemplo}, não tráfego de um frontend existente. Ainda faltam estado dos demais componentes e cabeçalhos TCP/WebSocket; por isso o resultado não é anunciado como banda total da interface \cite{rfc6455}.
+
+\begin{tabularx}{\linewidth}{@{}YL{30mm}L{30mm}@{}}
+\toprule
+Payload de séries & H8 & H32\\
+\midrule
+Snapshot inicial completo & \NomSnapshotKiB{} KiB & \MaxSnapshotKiB{} KiB\\
+Lote incremental de 200 ms & \NomDeltaKiB{} KiB & \MaxDeltaKiB{} KiB\\
+Lotes por cliente & \NomUiRateKiB{} KiB/s & \MaxUiRateKiB{} KiB/s\\
+Se reenviar janela completa a 5 Hz & \NomNaiveMiB{} MiB/s & \MaxNaiveMiB{} MiB/s\\
+\bottomrule
+\end{tabularx}
+
+A decisão é enviar snapshot inicial e deltas com revisão; uma lacuna provoca ressincronização explícita. Dois clientes aproximadamente dobram o payload de saída, além de ACKs e eventos de controle. O mapa é um recurso estático separado; não é reenviado em cada lote.
+
+\textbf{Limites da interface local:} snapshot principal de até 8 MiB e delta de até 1 MiB; os detalhes CEP possuem canal paginado próprio. O modelo de séries calcula o payload sintético de RMS separadamente das parcelas geográficas. Os exemplos de séries cabem nesses valores, mas o payload completo do produto deverá ser ensaiado. O limite UDP de 4096 bytes não se aplica a esses fluxos locais de snapshot. Uma configuração que exceda o limite deve ser recusada/diagnosticada, sem truncar JSON silenciosamente.
+
+No desenho incremental, o buffer do backend continua sendo a origem do histórico. Fila de cliente lenta não cresce indefinidamente; uma revisão perdida invalida a continuidade e demanda novo snapshot.
+
+\clearpage\subsection{Orçamento de memória: modelo e limites}
+Um array de dois números não tem o mesmo custo que objetos Python, estruturas JavaScript ou o working set de um processo. O modelo usa 128 bytes/ponto no backend e 512 bytes/ponto no navegador, incluindo representação/plot por hipótese. Strings, runtimes e bibliotecas podem alterar bastante os valores.
+
+Um experimento auxiliar no interpretador desta elaboração observou 56 bytes para uma tupla de dois elementos, 32 para o inteiro de tempo e 24 para o float de exemplo. Acrescentar uma referência de 8 bytes resultaria em 120 bytes por ponto nessa decomposição. \code{sys.getsizeof} mede diretamente o objeto, não todos os referenciados \cite{python_size}; essa inspeção de objetos não substitui a medição do processo de aplicação nem comprova, isoladamente, a hipótese de 128 bytes.
+
+\begin{tabularx}{\linewidth}{@{}L{51mm}Y@{}}
+\toprule
+Parcela reservada & Modelo declarado\\
+\midrule
+Pontos do domínio & $128\,n_{pontos}$ bytes.\\
+Projeção compacta transitória & $24\,n_{pontos}$ bytes.\\
+Serialização de snapshot & Duas cópias do payload sintético completo.\\
+Filas de entrada/saída & $(512+128+32+128)(4096+96)$ bytes de orçamento.\\
+Histórico de eventos/comandos & $2000\times512+1000\times512$ bytes.\\
+Cache de mensagens & $50000\times512$ bytes na capacidade máxima; estimativa por entrada, não tamanho de uma chave isolada.\\
+Filas WebSocket & Dois lotes por cliente, dois clientes.\\
+Outras estruturas do backend & Reserva hipotética adicional de 16 MiB.\\
+\bottomrule
+\end{tabularx}
+
+O subtotal modelado do backend é \NomMemMiB{} MiB em H8 e \MaxMemMiB{} MiB em H32. O orçamento de dados por navegador é \NomBrowserMiB{} e \MaxBrowserMiB{} MiB, incluindo uma reserva de 16 MiB para mapa e outras estruturas; não inclui toda a memória-base do navegador.
+
+Adotam-se metas candidatas de \textbf{512 MiB de working set para o backend e 512 MiB por navegador}, a verificar no ambiente final, com crescimento estabilizado no ensaio. A diferença entre modelo e meta é margem para runtime, objetos e bibliotecas, não prova de suficiência. Dois navegadores e backend teriam orçamento total de processo de 1536 MiB; capacidade real depende do computador e da carga concorrente.
+
+\clearpage\subsection{Filas, atualidade e cache de mensagens}
+Para a pausa hipotética $t_p=0,25$ s e fator de rajada de telemetria $\gamma=2$:
+\begin{equation}
+Q_t\geq\lceil\lambda_t t_p\gamma\rceil.
+\end{equation}
+Isso exige 80 entradas em H8 e 320 em H32. Adota-se capacidade de 512 entradas, superior aos dois valores calculados. Em H8 essa capacidade equivale a 3,2 s de entradas, portanto não constitui meta aceitável de atraso. Um limite de idade de fila de 250 ms descarta telemetria velha com contador explícito.
+
+Para eventos com rajada concentrada $B=100$ e chegada contínua de M2/M5, usa-se $Q_e\geq\lceil B+(\lambda_2+\lambda_5)t_p\rceil=103$. Para controle considera-se heartbeat, aceite e estado pós-comando; para saída M4, rajada adicional e sua taxa de publicação.
+
+\begin{tabularx}{\linewidth}{@{}YL{24mm}L{24mm}L{26mm}@{}}
+\toprule
+Fila & H8 calculada & H32 calculada & Capacidade proposta\\
+\midrule
+Telemetria & 80 & 320 & 512\\
+Eventos & 103 & 103 & 128\\
+Controle & 5 & 17 & 32\\
+Saída M4 & 105 & 111 & 128\\
+\bottomrule
+\end{tabularx}
+
+As contas assumem a pausa/rajada especificadas; não demonstram ausência de perda para qualquer chegada. O descarte por atualidade pode ocorrer mesmo sem overflow e deve ser contabilizado. Eventos e retornos de controle não são silenciosamente descartados como simples ponto antigo de gráfico.
+
+\subsubsection{Dimensionamento do cache}
+Se todas as mensagens aceitas forem registradas por uma janela $T_d=60$ s, o número necessário com margem de 20\% é:
+\begin{equation}
+D\geq\lceil\lambda_{rx}T_d(1+0,2)\rceil.
+\end{equation}
+H8 demanda 12989 entradas com margem; H32 demanda 49277. Adota-se cache de 50000 entradas para atender aos valores calculados. Expiração por tempo e limite por capacidade permanecem simultâneos; tráfego acima da hipótese pode reduzir a janela efetiva. Esse cache do M3 não substitui a política de idempotência própria do M6.
+
+\clearpage\subsection{Orçamento de CPU e de latência}
+Uma análise ilustrativa do trabalho do loop usa: 1 ms/mensagem de entrada; $0,375N$ ms por composição de lote; $0,125N$ ms por envio a cada cliente; 0,2 ms/mensagem de saída UDP. Todos são tempos hipotéticos.
+\begin{equation}
+U=\lambda_{rx}C_p+f_uC_b+n_cf_uC_c+\lambda_{tx}C_o.
+\end{equation}
+Sob essas hipóteses, $U$ é \NomCpu\% em H8 e \MaxCpu\% em H32 de um recurso de execução. A conta inclui tarefas do mesmo loop, mas não integra indiscriminadamente CPU do navegador ou de outros processos. $U<1$ é necessário nesse modelo médio, sem provar deadline, p95, estabilidade sob variabilidade ou escalonabilidade do Windows.
+
+Para o caminho de atualização, um orçamento de planejamento é:
+\begin{equation}
+L=10+5+200+20+35=270\;\mathrm{ms},
+\end{equation}
+correspondendo a fila, interpretação/estado, espera do lote, serialização/transporte local e aplicação no navegador. Esse total não é pior caso garantido nem percentil medido. Em H32, se o custo de aplicação crescesse linearmente de 35 para 140 ms, consumiria 70\% do período de 200 ms só nessa atividade; isso justifica medir renderização e evitar trabalho desnecessário em painéis fora da área visível, preservando dados e acesso a todos os gráficos.
+
+\subsubsection{Definição de medição verificável}
+\begin{enumerate}
+\item O backend registra $t_{rx}$ monotônico na recepção e associa a mensagem a uma revisão do estado.
+\item A UI aplica o lote às vistas e envia ACK com revisão apenas após os marcos de atualização definidos na instrumentação; um simples recebimento do WebSocket não basta.
+\item O backend registra $t_{ack}$ no \emph{mesmo relógio} e calcula $L_{ack}=t_{ack}-t_{rx}$. Isso inclui o retorno do ACK e é conservador para a aplicação observada, sem medir o instante físico do pixel.
+\item Cada cliente tem distribuição e contagem próprias. Rejeitados, perdas, atrasados e mensagens não aplicadas são reportados, sem desaparecer por filtragem da amostra de latência.
+\end{enumerate}
+Essa medição evita subtrair diretamente \code{performance.now()} do navegador e o relógio do Python, cujas origens não foram equiparadas. A meta candidata é p95 local até 500 ms em H8, com perdas internas nominais nulas e demais percentis/máximo publicados. Comandos mantêm seus prazos de observação de 1/2 s, sem alegar cancelamento remoto no timeout.
+
+\clearpage\subsection{Plano de atualização das contas}
+\begin{tabularx}{\linewidth}{@{}L{37mm}Y@{}}
+\toprule
+No protótipo & Evidência que substitui ou revisa hipótese\\
+\midrule
+Carga e payload & Número de MUs, canais, pacotes/s, tamanhos reais por classe e fan-out efetivo.\\
+Custo de processamento & Instrumentação de parsing, validação, domínio, composição e envio; duração e percentis.\\
+Recursos & Working set do backend/navegador, alocações e crescimento; tamanho e idade das filas; pontos/chaves retidos.\\
+Apresentação & Snapshot/delta completos medidos; ACK por revisão e conclusão das atualizações; resincronização.\\
+Rede e comando & Contagens de origem/recepção, sequência, perdas, retorno e estado; condições da LAN e origem do feedback M6.\\
+Ambiente & CPU, RAM, Windows, Python, navegador, dependências fixadas, build e carga concorrente.\\
+\bottomrule
+\end{tabularx}
+
+O ensaio de 30 min em H8 representa cerca de 324720 mensagens de entrada no modelo. Um registro de 80 bytes por mensagem daria \NomLogMiB{} MiB por cliente de medição, sem raw payload; H32 daria \MaxLogMiB{} MiB. Tamanho de linha é hipótese. Logs terão rotação/limite e escrita desacoplada, para que a própria medição não gere retenção ilimitada.
+
+\nota{Conclusão do dimensionamento}{Os cálculos justificam parâmetros iniciais e expõem condições de falha. Não comprovam as metas do produto. As capacidades de 512 entradas de telemetria e 50000 mensagens decorrem dos modelos de fila e janela de IDs; o envio incremental reduz o payload sintético da UI. Capacidade, memória e tempo de resposta reais continuam sujeitos ao ensaio e à revisão de hipóteses.}
+
+A evidência de aritmética é reproduzível pelo script; a interpretação do resultado e sua adequação ao cenário de avaliação continuam sendo responsabilidade de engenharia. Alterar taxas, formatos, janela ou número de clientes exige executar novamente as contas e revisar os requisitos afetados.

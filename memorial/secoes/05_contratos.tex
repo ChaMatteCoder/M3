@@ -1,0 +1,146 @@
+\clearpage\section{Contratos de comunicação}\label{sec:icd}
+\subsection{Transporte e plano de endereçamento}
+\nota{JSON não define o transporte}{JSON descreve o conteúdo. UDP descreve uma forma de entregar bytes. A escolha do grupo confirma o primeiro ponto; esta proposta escolhe UDP para a rede dos módulos, mantendo essa decisão revisável. A interface local usa HTTP/WebSocket.}
+
+\begin{tabularx}{\linewidth}{@{}L{32mm}L{26mm}Y@{}}
+\toprule
+Consumidor & Porta candidata & Recebe, conforme integração\\
+\midrule
+M2 & UDP 53002 & Medições do M1, parametrização M3 e retornos de comandos próprios.\\
+M3 & UDP 53003 & Perfil canônico: M1, M2 e estados/retornos M6; M5 legado de teste.\\
+M3/CEP & UDP 53005 & Entrada dedicada CEP do M5; acordo bilateral inicial S-04.\\
+M4 & UDP 53004 & Mensagens de interesse emitidas por M1/M2/M3.\\
+M6 & UDP 53006 & Avisos do M2 e comandos de atuação de M2/M3.\\
+UI do M3 & HTTP 8000 local & Interface e API do backend; não é porta UDP das MUs.\\
+\bottomrule
+\end{tabularx}
+
+A porta CEP 53005 está acordada para a integração M5--M3; os demais números são candidatos configuráveis. IP/porta são configuração por destino, não dados de roteamento extraídos de uma mensagem recebida. Para testes individuais, usar loopback e portas distintas. Para a LAN, configurar interfaces, hosts e eventual broadcast dirigido; verificar disponibilidade de portas e regras da rede.
+
+\subsubsection{Distribuição para múltiplos consumidores}
+O emissor mantém uma lista de destinos e envia a mesma mensagem, com o mesmo ID, a cada consumidor. Assim não dependemos de vários programas ocuparem a mesma porta no mesmo computador. M1 pode enviar a M2/M3/M4; M2 a M3/M4/M6; M3 envia estado a M4, comando a M6 e parametrização 100/11 ao M2 conforme o perfil externo. M5 envia alarme a M3. O M6 retorna ao emissor do comando e publica estado aos consumidores configurados.
+
+A coluna M2 da foto exige aviso em broadcast. No perfil LAN, o mesmo aviso pode ser transmitido ao endereço de broadcast configurado, nas portas de cada consumidor. A duplicação por portas é uma decisão proposta a alinhar; não é um fato já implementado nos outros módulos. O perfil individual usa cópias unicast de teste, sem alegar que isso valida o broadcast real.
+
+\subsubsection{Enquadramento e limites}
+No perfil canônico, um datagrama contém um objeto JSON completo em UTF-8 \cite{rfc8259}. Não concatenar cortes arbitrários de JSON entre datagramas. O CEP tem proposta específica de montagem de objetos de parte, descrita adiante; não herda o teto canônico de mensagem lógica. Alvo candidato de transmissão de até 1200 bytes; teto de proteção de entrada de 4096 bytes. O primeiro depende da MTU do caminho; o segundo não garante ausência de fragmentação. UDP não garante entrega, ordem ou unicidade \cite{rfc8085}.
+
+Comandos usam destino unicast explícito e retorno de aplicação. Essa camada não converte UDP em entrega garantida. Outro transporte requer adaptador e enquadramento próprios, preservando o modelo de domínio.
+
+\clearpage\subsection{Envelope SCTR-JSON 1.0}
+O envelope é comum às sete classes canônicas e é identificado por \code{protocol: sctr-json}, versão 1.0. A estrutura está formalizada em \path{contratos/schemas/messages.schema.json}. A interface CEP M5--M3 utiliza perfil externo com enquadramento próprio, independente deste envelope.
+
+\begin{tabularx}{\linewidth}{@{}L{35mm}Y@{}}
+\toprule
+Campo & Significado e regra\\
+\midrule
+\code{protocol} & String fixa \code{sctr-json}.\\
+\code{version} & String \code{1.0}; versão numérica ou desconhecida é rejeitada neste perfil.\\
+\code{type} & Uma classe explícita de conteúdo.\\
+\code{message_id} & ID único da mensagem na origem/sessão, até 96 caracteres.\\
+\code{source.module} & Papel emissor 1 a 6, compatível com o tipo. Não autentica a origem.\\
+\code{source.node_id} & Instância emissora estável; prefixo de grupo recomendado.\\
+\code{source.session_id} & Nova sessão ao reiniciar; não muda a cada pacote.\\
+\code{sequence} & Inteiro crescente por origem/sessão; nova sessão antes de reutilizar ou exceder 2147483647.\\
+\code{sent_at} & Horário de envio com offset conhecido ou \code{null} quando desconhecido.\\
+\code{data} & Objeto validado segundo \code{type}.\\
+\bottomrule
+\end{tabularx}
+
+\subsubsection{Identidade e idempotência}
+\code{message_id} identifica uma mensagem. \code{command_id} identifica a solicitação de atuação; \code{event_id} identifica uma ocorrência; \code{event_code} classifica um tipo. Confundir esses papéis pode duplicar ações, descartar eventos distintos ou somar repetição como nova ocorrência.
+
+Uma retransmissão técnica de comando preserva \code{command_id}, mas recebe novo envelope/ID/sequência. O destinatário pode repetir a resposta de um comando já conhecido sem reaplicar a ação. Mesmo ID com conteúdo divergente é conflito, não atualização silenciosa.
+
+\subsubsection{Regras de versão e validação}
+O schema usa JSON Schema 2020-12 \cite{jsonschema}. Campos extras são rejeitados no canônico 1.0; formatos externos são atendidos por um perfil próprio. Alteração de nomes, significados, enums ou estrutura exige versão de contrato explicitamente admitida pelos consumidores.
+
+O acordo com o grupo precisa abranger campos, IDs, unidades, códigos, destinos e retorno M6. Até esse acordo, exemplos e simuladores usam esta versão como linha de base proposta. Implementações internas dos colegas não precisam reproduzir as classes ou ferramentas do M3.
+
+\clearpage\subsection{Classes de mensagem e semântica operacional}
+{\small
+\begin{tabularx}{\linewidth}{@{}L{33mm}L{17mm}Y@{}}
+\toprule
+\code{type} & Emissor & Conteúdo de \code{data}\\
+\midrule
+\code{measurement} & M1 & MU, instante da medição e 1 a 3 amostras: canal, natureza RMS, valor e ampere.\\
+\code{protection} & M2 & MU, ID estável da proteção, função 50/51, estado \code{trip}/\code{normal}/\code{unknown} e instante.\\
+\code{geographic_event} & M5 & ID da ocorrência, código numérico, instante e lista dos ativos afetados.\\
+\code{switch_state} & M6 & Chave, posição, instante, origem do feedback e ID de comando correlacionado ou \code{null}.\\
+\code{command} & M2/M3 & ID da solicitação, chave e ação absoluta \code{open}/\code{close}.\\
+\code{command_ack} & M6 & ID da solicitação, chave, aceite/rejeição/repetição e motivo. Rejeição exige motivo.\\
+\code{supervisor_state} & M3 & Ativo, vínculos MU/chave, posição, qualidade, proteção, último comando, revisão topológica e atualização.\\
+\bottomrule
+\end{tabularx}}
+
+\subsubsection{Medições e descoberta}
+A primeira mensagem válida de uma MU cria o inventário e o painel; não se exige anúncio extra de terceiros. O catálogo não é pré-condição de descoberta. No canônico, \code{unit: A} significa ampere; \code{channel: A} significa fase A. RMS é não negativo e finito; fase ausente não recebe zero fictício.
+
+O escopo M1 prevê envio pelo menos a cada 100 ms. A taxa de 20 mensagens/s por MU define o cenário de ensaio do M3, sem impor frequência adicional ao produtor.
+
+\subsubsection{Proteção, eventos e saída M4}
+Aviso de trip e posição da chave são entidades distintas. Um trip recebido não comprova abertura; ausência de mensagem não significa normalização. O M6 precisa conhecer o vínculo MU--chave ao interpretar um aviso M2.
+
+O alarme geográfico do M5 lista todos os ativos afetados. O código 101 e o nome de demonstração do catálogo são propostas, não códigos oficiais. A comunicação gerador M5b--detector M5a permanece fora deste contrato de saída M5--M3.
+
+O M3 propõe publicar um \code{supervisor_state} por ativo quando mudam posição, qualidade, proteção ou andamento do comando, além de um resumo a cada 1 s. Atualização de RMS, sozinha, não dispara esta saída. \code{updated_at} registra a atualização relevante da projeção; o horário do envelope indica a publicação. Mudanças de estado não serão silenciosamente eliminadas por coalescência; fila finita e perdas são diagnosticadas. Essa saída permite consulta de estado pelo M4 e não transfere o motor de condições do M4 para o M3.
+
+\clearpage\subsection{Comandos M6: solicitação, aceite e estado}
+\begin{center}
+\begin{tikzpicture}[box/.style={draw=navy,fill=ice,rounded corners,align=center,text width=32mm,minimum height=12mm,font=\small},arr/.style={-{Stealth[length=2mm]},draw=teal,thick}]
+\node[box] (u) at (0,0) {Usuário solicita\\abrir/fechar};
+\node[box] (m3) at (4.5,0) {M3 valida destino\\e registra ID};
+\node[box] (m6) at (9,0) {M6 recebe\\a solicitação};
+\node[box] (ack) at (9,-2) {Retorno de aceite\\ou rejeição};
+\node[box] (st) at (4.5,-2) {Estado observado\\correlacionado};
+\node[box] (view) at (0,-2) {M3 apresenta\\o resultado};
+\draw[arr] (u)--(m3);\draw[arr] (m3)--(m6);\draw[arr] (m6)--(ack);\draw[arr] (ack)--(st);\draw[arr] (st)--(view);
+\end{tikzpicture}
+\end{center}
+\figcap{fig:troca_m6}{Interação de comando e retorno M6}{Cenário de sucesso. Aceite e estado podem chegar em outra ordem; o M3 os correlaciona sem presumir a sequência da figura.}
+
+\begin{tabularx}{\linewidth}{@{}L{31mm}Y@{}}
+\toprule
+Estado no M3 & Condição e consequência\\
+\midrule
+\code{sent} & Solicitação transmitida; não comprova aceite ou posição.\\
+\code{accepted} & Retorno aceita a solicitação; a posição final ainda é observada separadamente.\\
+\code{state_observed} & Retorno de estado com ID e posição compatíveis. Não é medição mecânica independente se o feedback for de software/simulador.\\
+\code{rejected} & Retorno rejeita a solicitação com motivo; preserva-se o estado informado separadamente.\\
+\code{unconfirmed} & Prazo local terminou sem evidência suficiente. Estado tardio continua sendo processado e rotulado como tardio.\\
+\bottomrule
+\end{tabularx}
+
+\subsubsection{Política inicial proposta}
+Uma solicitação pendente por chave; nenhuma retransmissão automática. Espera local candidata de 1 s por aceite e 2 s por estado, ambas contadas do envio por relógio monotônico. Falha de configuração ou fila cheia impede o envio antes de registrá-lo como transmitido. Ações são absolutas, sem \code{toggle}.
+
+Um timeout \textbf{não cancela o datagrama} e não impede atuação tardia no M6. Um campo de expiração baseado em relógios não sincronizados não resolveria esse problema. A política de comandos atrasados e a arbitragem M2/M3 deverão ser explicitadas no M6 e ensaiadas; o M3 não oferece sozinho garantia sobre outro dispositivo.
+
+Cache candidato de comandos no M6: origem + ID, conteúdo e resposta, limitado a 60 s e capacidade declarada. Fora da janela não há garantia de unicidade. O simulador adotará essa política; a adesão do M6 real precisa ser verificada. O estado observado sem correlação é exibido, mas não confirma causalidade da solicitação.
+
+\clearpage\subsection{Semântica, compatibilidade e falhas}
+\subsubsection{Tempo, ordem e qualidade}
+Horários seguem um subconjunto declarado de RFC 3339 \cite{rfc3339}: offset conhecido, segundos 00--59, até seis casas fracionárias; \code{null} para desconhecido. Leap seconds e offset \code{-00:00} não são admitidos neste perfil. O M3 guarda instante de recepção e proveniência; não usa diferença entre relógios não sincronizados como prova de latência.
+
+Atualização temporal é por origem/sessão e entidade/tipo. Uma sequência global do produtor não implica descartar um evento de outra entidade só porque outra mensagem chegou antes. Mensagens tardias de telemetria são diagnosticadas e não fazem o gráfico/unifilar regredir. Retornos de comando tardios são conciliados com o histórico e o estado mais recente, sem substituir este por uma resposta velha.
+
+Estados periódicos do M6 terão heartbeat proposto de 1 s e limite inicial de atualidade de 2 s. Para proteção ou eventos esparsos, silêncio não apaga estado nem gera uma interpretação de normalidade; a qualidade depende do perfil declarado do produtor.
+
+\subsubsection{Adaptação de outro JSON}
+Um perfil pode declarar o caminho do ID, dos canais e do horário, conversão de mA para A e mapa de estados. A fixture externa usa \code{currents_rms_ma}; a transformação estática resulta nos mesmos 12,3/11,9/12,1 A da fixture canônica. O carregador genérico de perfis ainda será implementado: o script deste pacote só verifica os exemplos especificados.
+
+Seleção de perfil é explícita por configuração/endpoint ou discriminador acordado. Não tentar parsers até algum produzir resultado plausível; uma estrutura sintaticamente válida pode ter outra semântica. Formatos desconhecidos geram diagnóstico, não inferência de grandeza.
+
+\begin{tabularx}{\linewidth}{@{}L{43mm}Y@{}}
+\toprule
+Falha & Efeito exigido no projeto\\
+\midrule
+JSON truncado, UTF-8 inválido, chaves repetidas ou valor não finito & Rejeitar isoladamente e contar; não alterar o estado válido anterior.\\
+Versão, enum ou unidade incompatível & Diagnóstico e perfil explícito; sem troca silenciosa de nomes ou natureza RMS.\\
+ID geográfico sem posição & Registrar localização pendente; não inventar coordenada nem perder os IDs conhecidos do alarme.\\
+Excesso de fila/retenção & Expor perda/degradação; não alegar histórico ou contagem completos.\\
+Perda de WebSocket & Resincronizar por revisão/snapshot; não repetir comandos automaticamente.\\
+Chave/destino sem vínculo & Bloquear envio e explicar a configuração pendente.\\
+\bottomrule
+\end{tabularx}
+

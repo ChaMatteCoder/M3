@@ -1,0 +1,185 @@
+"""VI-06 / VD-05 em rede — caminho completo entre PROCESSOS por UDP e HTTP (M3-RI-06).
+
+Sobe o backend e o simulador M6 como processos separados, em portas alternativas
+(+100) para não colidir com uma demonstração em execução. O teste faz o papel das
+MUs, do M5 e do consumidor M4. Um teste de domínio que chama funções internamente
+não substitui este ensaio (memorial, bancada de simulação M6).
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from conftest import ROOT, measurement
+from simulators.cep_codec import alarm_message, houses_grid, manifest_message, split_parts
+
+OFFSET = 100
+PY = sys.executable
+
+
+def free(port: int) -> bool:
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.bind(("127.0.0.1", port))
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
+@pytest.fixture(scope="module")
+def stack(tmp_path_factory):
+    ports = [53001, 53002, 53003, 53004, 53005, 53006, 53013, 53016]
+    if not all(free(p + OFFSET) for p in ports):
+        pytest.skip("portas de ensaio (+100) ocupadas")
+    cfg_dir = tmp_path_factory.mktemp("cfg")
+    for item in (ROOT / "config").iterdir():
+        if item.is_dir():
+            shutil.copytree(item, cfg_dir / item.name)
+        else:
+            shutil.copy(item, cfg_dir / item.name)
+    net = json.loads((cfg_dir / "network.local.json").read_text(encoding="utf-8"))
+    for key in ("m3_udp_bind", "m5_cep_bind"):
+        net[key]["port"] += OFFSET
+    net["m1_heitor"]["bind"]["port"] += OFFSET
+    for ep in net["external_endpoints"]:
+        ep["bind"]["port"] += OFFSET
+    for route in net["routes"].values():
+        route["port"] += OFFSET
+    net["m3_http_bind"]["port"] = 8100
+    net["http_allowed_origins"] = ["http://127.0.0.1:8100"]
+    (cfg_dir / "network.local.json").write_text(json.dumps(net), encoding="utf-8")
+    config = str(cfg_dir / "network.local.json")
+    env = {**__import__("os").environ, "PYTHONIOENCODING": "utf-8"}
+    logs = tmp_path_factory.mktemp("logs")
+    m4 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)          # o teste é o consumidor M4
+    m4.bind(("127.0.0.1", 53004 + OFFSET))
+    m4.settimeout(0.2)
+    backend = subprocess.Popen([PY, "-m", "backend", "--config", config], cwd=ROOT, env=env,
+                               stdout=open(logs / "backend.log", "w"), stderr=subprocess.STDOUT)
+    for _ in range(80):
+        try:
+            urllib.request.urlopen("http://127.0.0.1:8100/api/health", timeout=1)
+            break
+        except OSError:
+            time.sleep(0.1)
+    else:
+        backend.kill()
+        pytest.fail("backend não subiu: " + (logs / "backend.log").read_text(errors="replace"))
+    m6 = subprocess.Popen([PY, "-m", "simulators.m6_chaves", "--config", config, "--porta-controle", str(53016 + OFFSET),
+                           "--heartbeat", "0.5", "--silencioso"], cwd=ROOT, env=env,
+                          stdout=open(logs / "m6.log", "w"), stderr=subprocess.STDOUT)
+    time.sleep(1.2)
+    yield {"config": config, "m4": m4}
+    for proc in (m6, backend):
+        proc.terminate()
+        try:
+            proc.wait(5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    m4.close()
+
+
+def api(path, body=None):
+    req = urllib.request.Request("http://127.0.0.1:8100" + path, method="POST" if body is not None else "GET",
+                                 data=None if body is None else json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=3) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def wait_for(fn, timeout=4.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        value = fn()
+        if value:
+            return value
+        time.sleep(0.05)
+    return fn()
+
+
+def test_vi06_caminho_completo_de_comando_entre_processos(stack):
+    """Interface solicita; pacote chega ao M6 simulado; este responde; M3 correlaciona aceite e posição."""
+    # Estado inicial publicado pelo M6 simulado (heartbeat).
+    assert wait_for(lambda: api("/api/evidence")[1]["estatisticas"]["resultados"].get("aplicado", 0) >= 3)
+    status, cmd = api("/api/commands", {"switch_id": "g1-q-002", "action": "open"})
+    assert status == 202 and cmd["status"] == "sent"
+
+    def done():
+        for c in api("/api/evidence")[1]["comandos"]:
+            if c["id"] == cmd["id"] and c["status"] == "state_observed":
+                return c
+    final = wait_for(done)
+    assert final, "comando não chegou a ESTADO OBSERVADO"
+    assert final["aceite"] == "accepted" and final["posicao_observada"] == "open" and final["feedback"] == "simulated"
+    assert final["lat_aceite_ms"] < 1000 and final["lat_estado_ms"] < 2000
+    # Clique repetido enquanto pendente e chave sem vínculo: bloqueados antes do envio.
+    status, err = api("/api/commands", {"switch_id": "g9-q-777", "action": "open"})
+    assert status == 409 and err["detail"]["codigo"] == "chave_sem_vinculo"
+
+
+def test_vi06_medicoes_udp_descoberta_e_saida_m4(stack):
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    target = ("127.0.0.1", 53003 + OFFSET)
+    for seq in range(1, 21):
+        sock.sendto(json.dumps(measurement("g2-mu-077", seq, a=7.5, b=7.6)).encode(), target)
+        time.sleep(0.01)
+    sock.sendto(b'{"protocol":"sctr-json"', target)                   # inválida no meio do fluxo
+    sock.close()
+
+    def discovered():
+        ev = api("/api/evidence")[1]
+        return ev if ev["estatisticas"]["mus"] >= 1 else None
+    ev = wait_for(discovered)
+    assert ev["estatisticas"]["rejeicoes"].get("json_invalido") == 1
+    assert all(ev["balanco_rx_fecha"].values()) and all(ev["balanco_filas_fecha"].values())
+    assert any("g2-mu-077" in d["texto"] and "vínculo pendente" in d["texto"] for d in ev["diario"])
+    # Saída M4: supervisor_state válidos chegando ao consumidor.
+    from backend.adapters import canonical
+    from backend.adapters.strict_json import loads_strict
+    got = []
+    end = time.monotonic() + 2.5
+    while time.monotonic() < end and len(got) < 3:
+        try:
+            got.append(canonical.validate(loads_strict(stack["m4"].recvfrom(65535)[0])))
+        except socket.timeout:
+            pass
+    assert len(got) >= 3 and all(m["type"] == "supervisor_state" for m in got)
+
+
+def test_vi06_cep_sem_ack_e_montagem_em_rede(stack):
+    cep = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    cep.settimeout(0.3)
+    target = ("127.0.0.1", 53005 + OFFSET)
+    msg = alarm_message("sessao-rede", 7, 41, houses_grid(1000, 1000, -18.92, -48.28))
+    parts = split_parts(msg)
+    for part in reversed(parts):
+        cep.sendto(json.dumps(part, separators=(",", ":")).encode(), target)
+    cep.sendto(json.dumps(manifest_message("sessao-rede", 42, [7])).encode(), target)
+    status, page = None, None
+
+    def assembled():
+        s, p = api("/api/cep/houses?key=g1-m5%3A7&offset=0&limit=1000")
+        return p if s == 200 and p["total"] == 1000 else None
+    page = wait_for(assembled)
+    diag = api("/api/diagnostics")[1]
+    assert page and page["versao"] == 41 and len(page["casas"]) == 1000, (
+        diag["estatisticas"]["rx"].get("cep"), diag["rejeicoes_recentes"][-3:], diag["cep"])
+    with pytest.raises(socket.timeout):
+        cep.recvfrom(65535)                                             # nenhum ACK CEP volta ao "M5"
+    cep.close()
+    diag = api("/api/diagnostics")[1]
+    assert diag["sockets"]["cep"]["rcvbuf_efetivo"] >= 262144
+    assert diag["cep"]["produtores"][0]["qualidade"] == "sincronizada"

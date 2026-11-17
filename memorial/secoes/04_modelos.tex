@@ -1,0 +1,97 @@
+% Modelos originais do M3, editáveis em TikZ.
+
+\clearpage\subsection{Relações entre módulos}
+\begin{center}\input{diagramas/01_relacoes}\end{center}
+\figcap{fig:modulos}{Relações funcionais e contratos externos}{Relações funcionais e contratos externos. Fonte: elaboração própria a partir dos requisitos desta especificação.}
+As setas identificam relações lógicas de dados, não enlaces físicos exclusivos. A rede pode distribuir um mesmo broadcast para vários consumidores; a aplicação seleciona o recurso/perfil de interesse. O M2 fornece dados ao M4, além da medição M1 e do estado M3. A atuação automática M2--M6 não passa pelo supervisório.
+
+O fluxo M3--M4 é a interface necessária ao escopo de consulta; uma saída adicional M4--M3 depende de finalidade e contrato próprios. Não é condição para os seis itens mínimos. M6 é uma interface externa com simulador planejado, sem integrante responsável no grupo.
+\begin{tabularx}{\linewidth}{@{}L{33mm}YL{28mm}@{}}\toprule Transição / condição & Guarda, ação ou consequência & Verificação\\\midrule
+M1/M2 -- M3 & RMS, proteção e diagnósticos com perfis separados; não compartilhar suposições de tempo/identidade. & VI-02/03; VQ-05\\
+M3 -- M2/M4/M6 & Parametrização, projeção de estado e atuação são saídas distintas. & VI-04/05/08\\
+M5 -- M3 & Eventos e sincronização CEP; sem ACK/reenvios. & VI-07\\
+\bottomrule\end{tabularx}
+
+\clearpage\subsection{Máquina de estados do serviço}
+\begin{center}\input{diagramas/02_servico}\end{center}
+\figcap{fig:servico}{Estados do serviço M3}{Estados do serviço M3. Fonte: elaboração própria a partir dos requisitos desta especificação.}
+Estado global e qualidade das origens são dimensões distintas. Uma origem ausente não exige parar gráficos, comandos ou mapa de outras origens. A inicialização valida configuração, cria recursos limitados e publica o estado de disponibilidade antes de receber dados.
+
+Encerrar impede novas solicitações, fecha canais e registra comandos sem conclusão. Não representa cancelamento de uma atuação já transmitida.
+\begin{tabularx}{\linewidth}{@{}L{33mm}YL{28mm}@{}}\toprule Transição / condição & Guarda, ação ou consequência & Verificação\\\midrule
+Iniciar / erro impeditivo & Operar somente com configuração local válida; erro de um perfil isolado bloqueia essa interface e é diagnosticado. & VI-01; VQ-01\\
+Degradação / recuperação & Registrar causa, instante e canais afetados; recuperar após recepção/recursos válidos, preservando histórico. & VQ-03/04\\
+Encerrar & Liberar recursos; nenhuma posição elétrica é deduzida do encerramento. & VI-01; VI-05\\
+\bottomrule\end{tabularx}
+
+\clearpage\subsection{Máquina de estados de atualidade da MU}
+\begin{center}\input{diagramas/03_mu}\end{center}
+\figcap{fig:mu}{Qualidade temporal e descoberta de MU}{Qualidade temporal e descoberta de MU. Fonte: elaboração própria a partir dos requisitos desta especificação.}
+A máquina aplica-se a cada origem/MU distinguível. O primeiro dado RMS válido cria inventário e gráfico; o catálogo define separadamente se há vínculo no unifilar. O prazo inicial de 2 s é candidato para telemetria nominal, contado desde a última recepção válida no relógio local.
+
+Pacote inválido não atualiza idade nem substitui o último valor. Sem sequência/época no perfil Heitor, não se afirma detectar toda duplicação ou reordenação. Reinício identificável abre segmento temporal; um contador bruto sem unidade não é convertido para UTC.
+\begin{tabularx}{\linewidth}{@{}L{33mm}YL{28mm}@{}}\toprule Transição / condição & Guarda, ação ou consequência & Verificação\\\midrule
+Dado válido & Validar identidade, finitude, grandeza RMS e unidade; guardar proveniência e tempo de recepção. & VD-01/02; VI-02\\
+Envelhecer / recuperar & Preservar valor e marcar idade; nova medição válida restaura atualidade sem reiniciar a aplicação. & VQ-04\\
+Sem vínculo de catálogo & Manter gráfico e identificador; localização/circuito pendentes, sem posição inventada. & VD-02/03\\
+\bottomrule\end{tabularx}
+
+\clearpage\subsection{Fluxo de recepção e admissão}
+\begin{center}\input{diagramas/04_entrada}\end{center}
+\figcap{fig:entrada}{Caminho de dados e tratamento de rejeições}{Caminho de dados e tratamento de rejeições. Fonte: elaboração própria a partir dos requisitos desta especificação.}
+A recepção registra bytes, origem e instante antes da admissão. O perfil é selecionado explicitamente. Parsing, montagem e atualização de domínio não aguardam renderização ou confirmação do navegador. As filas têm capacidade e política por classe; controles CEP de parte única não aguardam montagem de listas de casas.
+
+A validação inclui tamanho, tipos, limites, semântica de grandeza/estado e coerência de identidade. Rejeição gera contador e diagnóstico limitado, preservando o estado válido anterior.
+\begin{tabularx}{\linewidth}{@{}L{33mm}YL{28mm}@{}}\toprule Transição / condição & Guarda, ação ou consequência & Verificação\\\midrule
+Entrada de bytes & Rejeitar UTF-8/JSON inválidos, chaves repetidas e valores não finitos. & VI-02; VQ-01\\
+Montagem / normalização & Não admitir listas incompletas; não misturar relógios ou grandezas por inferência. & VI-07; VQ-05\\
+Admissão / publicação & Mutação única, revisão e efeitos explícitos; medir fila e perdas por estágio. & VI-03/04; VQ-02/03\\
+\bottomrule\end{tabularx}
+
+\clearpage\subsection{Máquina de estados de comando M6}
+\begin{center}\input{diagramas/05_comando}\end{center}
+\figcap{fig:comando}{Estados de uma solicitação de atuação M6}{Estados de uma solicitação de atuação M6. Fonte: elaboração própria a partir dos requisitos desta especificação.}
+A máquina é por solicitação, com no máximo uma pendente por chave e zero reenvios automáticos. Os prazos de 1 s para aceite e 2 s para estado partem do mesmo instante de envio. A expiração de qualquer espera informa incerteza; o processamento continua observando retornos e a posição mais recente.
+
+Uma posição sem ID correlacionável atualiza a vista de estado, mas não confirma causalidade. Aceite, posição reportada e contato mecânico medido são evidências diferentes. Feedback simulado permanece identificado.
+\begin{tabularx}{\linewidth}{@{}L{33mm}YL{28mm}@{}}\toprule Transição / condição & Guarda, ação ou consequência & Verificação\\\midrule
+Enviar & Validar vínculo, ação absoluta, destino e capacidade; registrar ID antes da transmissão. & VD-05; VI-05\\
+Aceitar / observar & Aceite não substitui posição. Estado correlacionado pode chegar antes do ACK. & VD-04/05; VI-05\\
+Expirar / chegar tarde & Sem reenvio automático; reconciliar retorno tardio sem regredir posição mais recente. & VI-05/06\\
+\bottomrule\end{tabularx}
+
+\clearpage\subsection{Máquina de estados de montagem CEP}
+\begin{center}\input{diagramas/06_montagem}\end{center}
+\figcap{fig:montagem}{Montagem de uma versão de mensagem CEP}{Montagem de uma versão de mensagem CEP. Fonte: elaboração própria a partir dos requisitos desta especificação.}
+Chave de montagem: produtor, sessão, número de mensagem e ocorrência/tipo aplicável. Partes repetem os mesmos metadados e contêm subconjuntos dos arrays. Exigir índices contíguos, identidade e metadados coerentes, IDs únicos e igualdade entre as listas de casas e IDs.
+
+O prazo de 1 s começa na primeira parte válida; duplicatas não o renovam. Expirar descarta somente a versão incompleta e guarda identidade limitada para rejeitar partes tardias. O estado completo anterior continua disponível. Nenhuma transição emite ACK CEP.
+\begin{tabularx}{\linewidth}{@{}L{33mm}YL{28mm}@{}}\toprule Transição / condição & Guarda, ação ou consequência & Verificação\\\midrule
+Primeira / demais partes & Verificar recursos, tamanho e identidade; duplicata idêntica não altera a montagem. & VI-07\\
+Completar & Validar conjunto inteiro e versão; aplicar atomicamente uma única vez após admissão. & VI-07; VQ-03\\
+Expirar / conflitar & Descartar versão, sinalizar perda e preservar última área completa. Retenção finita não prova deduplicação permanente. & VI-07; VQ-01/03\\
+\bottomrule\end{tabularx}
+
+\clearpage\subsection{Máquina de estados de alarme e sincronização}
+\begin{center}\input{diagramas/07_alarme}\end{center}
+\figcap{fig:alarme}{Ciclo de vida de alarme CEP no M3}{Ciclo de vida de alarme CEP no M3. Fonte: elaboração própria a partir dos requisitos desta especificação.}
+A identidade é produtor, sessão e idAlarme. Uma atualização completa pode criar um alarme cuja abertura foi perdida. Um ID anunciado sem geometria aparece como pendência; a área só é desenhada após conjunto completo válido. Atualizações substituem o conjunto da ocorrência, preservando vínculos de outras ocorrências sobrepostas.
+
+O manifesto aplica uma marca de sequência: ausência só remove estado cuja versão não seja posterior ao manifesto. Dados anteriores à ausência conhecida não reabrem o alarme. FIM por parada ou remoção por sincronização não comprovam retomada elétrica. Silêncio por 25 s apenas degrada a qualidade de sincronização.
+\begin{tabularx}{\linewidth}{@{}L{33mm}YL{28mm}@{}}\toprule Transição / condição & Guarda, ação ou consequência & Verificação\\\midrule
+SESSAO 120 / alarme 121 & Manifesto atrasado não remove o alarme de versão 121; a geometria válida permanece. & VI-07; E-06\\
+SESSAO 130 sem ID / dado 129 & Recusar reabertura por mensagem antiga; manter marca de ausência. & VI-07; E-06\\
+Nova sessão / perda de início & Primeira mensagem completa válida pode admitir sessão; aposentar sessão anterior e conservar cache limitado. UUID não é relógio. & VI-07\\
+\bottomrule\end{tabularx}
+
+\clearpage\subsection{Máquina de estados da interface local}
+\begin{center}\input{diagramas/08_ui}\end{center}
+\figcap{fig:ui}{Conexão, revisão e recuperação da interface}{Conexão, revisão e recuperação da interface. Fonte: elaboração própria a partir dos requisitos desta especificação.}
+Snapshot e revisão de corte são obtidos coerentemente pelo coordenador. Deltas posteriores trazem intervalo de revisões. Lacuna, fila excedida ou detalhe HTTP de versão antiga interrompem a aplicação incremental e exigem recomposição apropriada.
+
+A desconexão preserva dados com indicação de idade e indisponibilidade. Reconectar não repete solicitações de comando. O ACK de aplicação da UI serve à instrumentação local; não é uma confirmação CEP para o M5.
+\begin{tabularx}{\linewidth}{@{}L{33mm}YL{28mm}@{}}\toprule Transição / condição & Guarda, ação ou consequência & Verificação\\\midrule
+Snapshot / delta & Aplicar somente revisões coerentes; preservar continuidade da janela ou declarar a recomposição. & VQ-02/03; VI-01\\
+Cliente lento & Fila de dois lotes; overflow força ressincronização, sem crescimento ilimitado. & VQ-03/04\\
+Reconectar & Reobter estado e pendências; não reenviar comandos de atuação ou parametrização. & VI-05/08; VQ-04\\
+\bottomrule\end{tabularx}

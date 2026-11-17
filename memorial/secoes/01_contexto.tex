@@ -1,0 +1,32 @@
+\section{Contexto e bases do projeto}
+\subsection{Problema de engenharia e objetivo}
+O Módulo 3 constitui o supervisório de um sistema distribuído de medição, proteção e monitoramento de eventos. Sua função consiste em receber correntes RMS, condições de proteção, estados de chaves e eventos geográficos; apresentar essas informações de forma coerente; e transmitir solicitações de abertura e fechamento ao Módulo 6.
+
+Adota-se uma arquitetura com separação entre transporte, interpretação de mensagens, estado do domínio e apresentação. Essa organização permite desenvolver e verificar o supervisório com fontes controladas e integrar diferentes implementações por perfis de comunicação documentados.
+
+O objetivo é assegurar rastreabilidade entre entrada, interpretação, atualização visual e comando transmitido. A compatibilidade abrange formatos explicitamente especificados; novos formatos requerem perfil de adaptação e verificação próprios.
+
+\begin{tabularx}{\linewidth}{@{}L{27mm}YL{53mm}@{}}
+\toprule
+Perspectiva & Necessidade & Resposta de projeto\\
+\midrule
+Verificação & Demonstrar cobertura do escopo e correção & Requisitos rastreados, critérios de aceitação e procedimentos reproduzíveis.\\
+Construção & Reduzir acoplamento entre módulos & Contratos versionados, adaptadores e simuladores determinísticos.\\
+Operação & Interpretar medições, posição e incerteza & Identificação, unidades, qualidade, idade e andamento de comandos explícitos.\\
+Integração & Compatibilizar campos e implementações & Perfis JSON documentados, catálogo de vínculos e destinos configuráveis.\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Fronteira de responsabilidade}
+\begin{tabularx}{\linewidth}{@{}L{13mm}L{23mm}Y@{}}
+\toprule
+Módulo & Responsável & Relação com o M3\\
+\midrule
+M1 & Heitor & Fornece correntes RMS em JSON; o vínculo entre origem de rede e identidade da MU é explicitado no perfil M1.\\
+M2 & Thiago & Fornece eventos 200/3 e diagnósticos 200/4; recebe parametrização 100/11. A proteção e a atuação automática permanecem no M2.\\
+M3 & Matheus & Integra supervisão, gráficos, unifilar, mapa e solicitação de comandos.\\
+M4 & Anderson & Consulta os dados publicados pelo M3. O motor de avaliação de condições pertence ao M4.\\
+M5 & Gabriel & Fornece alarmes geográficos e identificação/localização das casas afetadas.\\
+M6 & Interface externa & Recebe comandos e fornece posição/retornos. A bancada de desenvolvimento utiliza simulador em processo separado, com origem do feedback identificada.\\
+\bottomrule
+\end{tabularx}

@@ -1,0 +1,215 @@
+\clearpage\section{Requisitos do produto}\label{sec:req}
+\subsection{ESC-01: inventário e gráficos por MU}
+\campo{Origem e prioridade}{S-01, coluna M3, item 1. Obrigatório. Requisito derivado do escopo funcional.}
+
+\req{M3-RF-01}{O M3 deve manter um inventário das MUs identificadas por mensagens válidas admitidas na rede de avaliação.}
+\req{M3-RF-02}{O M3 deve disponibilizar um gráfico de corrente associado a cada MU desse inventário.}
+
+\campo{Entradas necessárias}{Identidade estável da MU; identidade da origem quando necessária para evitar colisões; canais/fases presentes; valor RMS e unidade; informação temporal ou regra explícita de uso do tempo de recepção. A identidade do ativo monitorado é obtida do catálogo ou de um campo declarado no perfil.}
+
+\campo{Comportamento e saída observável}{A mesma identidade válida atualiza a MU existente. Identidades distintas mantêm séries e gráficos distintos. Cada painel identifica MU, canal, unidade e referência temporal. O painel pode conter várias fases da mesma MU e a coleção pode usar rolagem ou paginação, preservando um gráfico próprio por MU. Não basta um único gráfico global sem associação individual.}
+
+As curvas representam valores RMS ao longo do tempo. O M3 não reconstruirá uma forma de onda instantânea a partir dessas medidas. Uma fase ausente permanece ausente, em vez de receber um zero sintético.
+
+\campo{Condições de falha}{Identidade ausente, valor não finito, RMS negativo ou unidade não mapeada geram rejeição diagnosticada. A última amostra válida é preservada com sua idade e qualidade. A cobertura de todas as MUs deve ser demonstrada no cenário de aceitação; uma capacidade configurada ou ensaiada deve ser declarada, nunca ocultada como se não houvesse limite.}
+
+\subsubsection{Verificação planejada VD-01}
+\begin{enumerate}
+\item Preparar três MUs sintéticas, com IDs distintos e valores RMS de referência 10 A, 20 A e 30 A no canal A. Introduzir canais B/C apenas onde declarados.
+\item Iniciar as fontes, conferir três identidades no inventário e um gráfico correspondente a cada uma.
+\item Repetir mensagens de uma mesma MU e mudar seu valor; conferir atualização do gráfico existente, sem duplicar a identidade.
+\item Comparar amostras aceitas com o estado interno e os valores exibidos, considerando o arredondamento de apresentação documentado.
+\end{enumerate}
+\textbf{Aceite:} todas as MUs válidas do conjunto possuem gráfico corretamente identificado; valores, unidades e canais coincidem com o oráculo sintético.\par
+\textbf{Evidência futura:} conjunto de entrada, log de IDs, comparação numérica, captura dos painéis, versão e configuração. Execução prevista na campanha de verificação.
+
+\clearpage\subsection{ESC-02: incorporação automática de novas MUs}
+\campo{Origem e prioridade}{S-01, coluna M3, item 2. Obrigatório. O uso de RMS também orienta os gráficos de ESC-01.}
+
+\req{M3-RF-03}{O M3 deve identificar a chegada de uma MU ainda ausente do inventário durante a execução.}
+\req{M3-RF-04}{O M3 deve incorporar automaticamente o gráfico de uma nova MU identificada a partir de suas mensagens válidas.}
+
+\campo{Entradas necessárias}{Primeira mensagem válida da nova MU, em um perfil e transporte admitidos; identidade suficiente para distingui-la; pelo menos um canal RMS utilizável. A descoberta utiliza a primeira mensagem válida, sem exigir anúncio adicional de cadastro.}
+
+\campo{Comportamento e saída observável}{A recepção inicia o cadastro e a criação do painel sem reiniciar a aplicação nem cadastrar manualmente cada MU. Mensagens subsequentes atualizam o mesmo painel. A atualização é coordenada com as estruturas de domínio e a interface para que duas mensagens próximas não produzam dois gráficos.}
+
+A descoberta da MU e a atribuição de sua posição no circuito são operações distintas. Uma MU sem vínculo conhecido aparece no inventário e em seu gráfico com indicação de vínculo pendente; sua posição no unifilar ou no mapa não é inventada. Um catálogo prévio de ativos não pode impedir a descoberta de uma nova MU válida.
+
+\campo{Condições de falha}{Uma mensagem inválida não cria MU ou painel. Atingir um limite de capacidade produz diagnóstico explícito e exige revisão do cenário/capacidade para cumprir a aceitação. Reinício do emissor com o mesmo ID não cria uma MU adicional; se houver sessões no perfil, elas distinguem a continuidade dos dados sem mudar a identidade do ativo.}
+
+\subsubsection{Verificação planejada VD-02}
+\begin{enumerate}
+\item Abrir o M3 e iniciar duas MUs conhecidas. Registrar inventário e painéis.
+\item Sem reiniciar o M3, iniciar uma terceira MU com ID novo, enviando primeiro uma mensagem inválida e depois uma válida.
+\item Conferir que somente a mensagem válida dispara a incorporação. Enviar várias mensagens da nova MU quase simultaneamente e conferir a unicidade do painel.
+\item Medir da recepção válida até a incorporação observável. Meta de projeto: até 1 s na carga H-RQ.
+\end{enumerate}
+\textbf{Aceite funcional:} a nova MU e seu gráfico são incorporados automaticamente uma única vez, sem intervenção de cadastro.\par
+\textbf{Evidência futura:} log de primeiro recebimento, criação e atualização; captura antes/depois; medição do tempo de incorporação. Execução prevista na campanha de verificação.
+
+\clearpage\subsection{ESC-03: unifilar e últimas medições}
+\campo{Origem e prioridade}{S-01, coluna M3, item 3. Obrigatório. Adota-se a topologia definida na seção de arquitetura, com vínculos configuráveis para adequação à bancada.}
+
+\req{M3-RF-05}{O M3 deve apresentar o diagrama unifilar do circuito adotado para a demonstração.}
+\req{M3-RF-06}{O M3 deve apresentar nesse diagrama os últimos valores válidos recebidos para cada ativo monitorado por uma MU vinculada ao circuito.}
+
+\campo{Entradas necessárias}{Catálogo de ativos e suas conexões; relação entre MU, ativo e canais; últimas amostras RMS válidas; unidade, referência temporal e qualidade. A topologia não será deduzida de nomes ou de endereços IP.}
+
+\campo{Comportamento e saída observável}{O circuito deve permitir reconhecer os ativos, suas conexões e as chaves. As medições são colocadas junto ao ativo correto e atualizadas a partir do mesmo estado que abastece os gráficos, evitando valores contraditórios entre vistas. Uma medição de fase A não substitui silenciosamente todas as fases.}
+
+Para a regra candidata de ordenação temporal, ``último'' significa a amostra válida mais recente segundo o perfil: sequência/tempo do produtor quando utilizáveis; caso contrário, recepção explicitamente identificada. Uma mensagem atrasada não deve fazer o unifilar regredir silenciosamente.
+
+\campo{Condições de falha}{Sem amostra inicial, o ativo indica ``sem dado''. Após silêncio, mantém o último valor acompanhado de idade e estado desatualizado. Uma MU descoberta sem vínculo permanece identificada fora do posicionamento definitivo, com pendência visível. IDs duplicados, vínculo ambíguo e ligação a ativo inexistente são erros de configuração.}
+
+\subsubsection{Verificação planejada VD-03}
+\begin{enumerate}
+\item Usar uma topologia de teste com pelo menos três ativos e vínculos MU--ativo explicitamente distintos. Inspecionar conexões e identificação no unifilar.
+\item Enviar valores de referência diferentes para cada MU e conferir seu posicionamento, unidade e fase na vista.
+\item Atualizar uma medição; conferir coerência entre gráfico, estado interno e valor do unifilar.
+\item Interromper uma fonte e enviar uma mensagem fora de ordem e uma MU sem vínculo. Conferir que não surgem zero fictício, posição inventada ou regressão silenciosa.
+\end{enumerate}
+\textbf{Aceite:} o diagrama corresponde ao catálogo adotado e cada valor exibido tem vínculo e proveniência verificáveis.\par
+\textbf{Evidência futura:} catálogo versionado, desenho/topologia, entrada conhecida, capturas e log de atualização. Execução prevista na campanha de verificação.
+
+\clearpage\subsection{ESC-04: estado das chaves do M6}
+\campo{Origem e prioridade}{S-01, coluna M3, item 4, com contexto da coluna M6. Obrigatório. O dispositivo M6 deve conhecer e publicar seu estado; adota-se o contrato de estado definido neste memorial, com qualificação da interface em IC-05.}
+
+\req{M3-RF-07}{O M3 deve indicar o estado aberto ou fechado de cada chave do M6 associada ao circuito, conforme a informação de estado válida disponibilizada pelo dispositivo.}
+
+\campo{Entradas necessárias}{Identidade da chave e associação ao ativo/MU; estado informado; identidade da origem; referência temporal ou instante de recepção; sessão/versão quando disponíveis. O perfil explicará o significado de cada código: um número ou booleano não é interpretado por suposição.}
+
+\campo{Comportamento e saída observável}{A chave tem indicação textual e representação gráfica coerentes. Estado solicitado e estado informado são dados separados. Um comando enviado não é usado como confirmação automática de mudança. Antes da primeira informação válida, a apresentação é ``desconhecido''; após perda de atualidade, a qualidade é ``desatualizado''.}
+
+O M3 exibe o estado reportado pelo M6. Se esse estado vier apenas de uma variável de software, isso não comprova a posição mecânica dos contatos. A documentação da integração deverá informar como o M6 obtém a informação e qual limite essa origem impõe à demonstração.
+
+\campo{Condições de falha}{Código inválido, origem sem vínculo ou mensagem temporalmente inconsistente não substituem o último estado válido. Silêncio de rede não significa chave aberta ou fechada. Uma mudança causada pelo M2 deve aparecer ao receber o estado atualizado do M6, mesmo sem comando manual no M3.}
+
+\subsubsection{Verificação planejada VD-04}
+\begin{enumerate}
+\item Abrir a interface sem receber estado e conferir a indicação de desconhecido.
+\item Simular sequências aberto, fechado e aberto para chaves distintas; verificar identificação e representação no unifilar.
+\item Interromper mensagens e conferir a indicação de desatualização sem alteração fictícia da posição.
+\item Simular alteração externa pelo M2 e enviar o novo estado pelo M6. Conferir que o M3 reflete a mudança.
+\end{enumerate}
+\textbf{Aceite:} a apresentação coincide com o último estado válido aplicável e distingue claramente ausência de informação, desatualização e posição.\par
+\textbf{Evidência futura:} mensagens de estado, mapa de enumeração do perfil, capturas e log temporal. Teste com simulador comprova a lógica do M3; a integração física exige evidência própria. Execução prevista na campanha de verificação.
+
+\clearpage\subsection{ESC-05: comandos de abertura e fechamento}
+\campo{Origem e prioridade}{S-01, coluna M3, item 5; a coluna M6 admite comandos de M2 e M3. Obrigatório. Inclui a transmissão de comandos de atuação.}
+
+\req{M3-RF-08}{O M3 deve transmitir um pacote de atuação ao M6 correspondente à ação de abertura ou fechamento solicitada pelo usuário para a chave selecionada.}
+
+\campo{Entradas necessárias}{Identidade e destino da chave; ação explícita abrir/fechar; perfil de comando; solicitação do usuário. A identificação da solicitação e sua validade temporal são propostas de contrato para correlação, a registrar antes dos testes.}
+
+\campo{Comportamento e saída observável}{O controle identifica a chave e a ação antes do envio. O M3 constrói o pacote do perfil selecionado, registra a solicitação e apresenta seu andamento. O destino é configurável e possui vínculo explícito com a chave; um seletor visual não pode redirecionar um comando em andamento.}
+
+O ciclo candidato é: solicitado, enviado e aguardando retorno; depois confirmado, rejeitado ou com confirmação expirada. ``Confirmado'' requer retorno correlacionado e informação de estado compatível. Uma resposta de aceite sozinha não prova a posição final. Sem correlação no protocolo externo, o M3 poderá mostrar o estado observado, mas deverá declarar que sua causalidade com o comando não foi comprovada.
+
+\campo{Condições de falha}{Destino não configurado, ação desconhecida e dispositivo sem vínculo bloqueiam o envio com diagnóstico. Em perda de retorno, a interface preserva a incerteza; fechamento não é repetido automaticamente pela proposta inicial. Comandos concorrentes de M2/M3 exigem política no M6: o M3 não garante sozinho prioridade de proteção em outro dispositivo.}
+
+\subsubsection{Verificação planejada VD-05}
+\begin{enumerate}
+\item Usar um simulador M6 com duas chaves e registrar todos os pacotes recebidos. Solicitar abrir uma e fechar a outra.
+\item Conferir destino, ID e ação de cada pacote. Testar clique repetido e troca de seleção durante uma solicitação.
+\item Simular retorno de sucesso com estado, rejeição, perda de retorno e estado divergente; conferir o andamento e o estado mostrado.
+\item Repetir o caso em hardware apenas quando o contrato e a bancada estiverem disponíveis; registrar essa integração separadamente.
+\end{enumerate}
+\textbf{Aceite:} os pacotes correspondem às ações e chaves selecionadas; ausência de confirmação não aparece como sucesso.\par
+\textbf{Evidência futura:} log de solicitações, captura de pacotes/recepção do simulador, retornos, estado e versão do perfil. Execução prevista na campanha de verificação.
+
+\clearpage\subsection{ESC-06: mapa dos eventos do M5}
+\campo{Origem e prioridade}{S-01, coluna M3, item 6. Obrigatório. A coluna M5 contextualiza eventos codificados numericamente e um alarme para o M3 com IDs das casas afetadas.}
+
+\req{M3-RF-09}{O M3 deve apresentar um mapa da região escolhida para a demonstração dos eventos do M5.}
+\req{M3-RF-10}{O M3 deve representar nesse mapa a localização dos ativos afetados pelos eventos válidos indicados pelo M5.}
+
+\campo{Entradas necessárias}{Código e significado do evento; identidade da origem; lista de IDs das casas/ativos afetados; referência temporal; catálogo ID--posição ou coordenadas com convenção declarada. Um ID de ocorrência, se disponível, é diferente do código que classifica o tipo de evento.}
+
+\campo{Comportamento e saída observável}{O mapa mantém referência espacial e identificação dos ativos. O evento destaca os locais afetados e permite reconhecer tipo, origem e tempo. Para um alarme que agregue três casas, as três devem ser representadas, sem perder a associação ao mesmo alarme. Uma legenda distingue marcadores e estados por texto/ícone, além de cor.}
+
+A localização pode vir do pacote ou de um catálogo local consistente; não é obrigatório repetir coordenadas em toda mensagem. Adota-se o recorte de demonstração de Uberlândia definido no contrato CEP. A decisão da biblioteca, fonte cartográfica, licença e forma de obter a base pertence à arquitetura.
+
+\campo{Condições de falha}{Um evento sem posição resolvida permanece registrado como ``localização pendente'', em vez de ser colocado em uma coordenada fictícia. O teste de aceite deve usar ativos com posição resolvida. Repetição de um código não significa necessariamente duplicação de ocorrência: eventos diferentes podem compartilhar o mesmo tipo. A política de identidade e retenção será explícita.}
+
+\subsubsection{Verificação planejada VD-06}
+\begin{enumerate}
+\item Preparar quatro casas sintéticas com IDs e posições conhecidas. Enviar um alarme M5 que afete três delas.
+\item Conferir a região exibida, os três locais destacados e a associação ao código/tipo e ao tempo do evento; a quarta casa permanece sem destaque desse alarme.
+\item Enviar outro evento do mesmo tipo com identidade própria, uma repetição identificável e um ID sem posição. Conferir o tratamento documentado de cada caso.
+\end{enumerate}
+\textbf{Aceite:} o mapa representa corretamente todos os ativos localizáveis do evento e sinaliza dados incompletos.\par
+\textbf{Evidência futura:} catálogo de posições, entradas de teste, relação esperada de IDs, capturas e log de eventos. Execução prevista na campanha de verificação.
+
+\clearpage\subsection{Requisitos derivados de integração}
+Os requisitos derivados estabelecem os mecanismos necessários à integração e à verificação do escopo funcional. Os contratos são versionados; sua adoção externa é qualificada por ensaio de interoperabilidade.
+
+\req{M3-RI-01}{O M3 deve resolver as relações entre MU, ativo, chave e posição geográfica por um catálogo de identidades com vínculos explícitos e verificáveis.}
+\textbf{Origem:} ESC-03/04/06. \textbf{VI-01:} testar vínculo válido, duplicado, ausente e inválido; conferir posicionamento e destino, sem suposições por nomes.
+
+\req{M3-RI-02}{O M3 deve converter mensagens externas por perfis documentados para um modelo interno comum, preservando origem, unidade e referência temporal.}
+\textbf{Origem:} independência de integração. \textbf{VI-02:} apresentar uma mesma medição em dois perfis documentados e comparar o estado normalizado. Adotam-se o contrato JSON canônico e perfis JSON externos documentados, conforme S-02. XML e CSV constituem extensões de compatibilidade.
+
+\req{M3-RI-03}{O M3 deve interpretar avisos do M2 segundo a identidade da MU e o significado do estado publicados no perfil de integração.}
+\textbf{Origem:} S-01, coluna M2, e integração com o estado do circuito. \textbf{VI-03:} testar aviso repetido, mudança e silêncio; distinguir condição recebida, disponibilidade e estado reportado pelo M6. A interface pode enriquecer o supervisório sem substituir o retorno do M6.
+
+\req{M3-RI-04}{O M3 deve disponibilizar mensagens JSON com os dados selecionados para consulta pelo M4, conforme um contrato de saída versionado.}
+\textbf{Origem:} S-01, coluna M4, que menciona JSONs emitidos por M1, M2 e M3. \textbf{VI-04:} consumir a saída com um validador/simulador M4, conferindo campos, IDs, tipos e coerência com o estado do M3. Campos e transporte são especificados neste memorial; sua interoperabilidade com o consumidor externo será qualificada em VI-04.
+
+\req{M3-RI-05}{O M3 deve manter separado o andamento de cada comando e o último estado válido informado para sua chave.}
+\textbf{Origem:} ESC-04/05. \textbf{VI-05:} testar confirmação, rejeição, perda, expiração e retorno fora de ordem. A proposta inicial mantém uma solicitação pendente por chave e diagnóstico para tentativas adicionais. O prazo de confirmação será configurável e justificado na arquitetura.
+
+\req{M3-RI-06}{O M3 deve permitir executar os cenários mínimos com simuladores determinísticos dos papéis externos necessários, independentemente da disponibilidade das implementações externas.}
+\textbf{Origem:} verificabilidade e desenvolvimento independente. \textbf{VI-06:} executar uma campanha local com fontes M1, avisos M2, consumidor M4, eventos M5 e estados/retornos M6 simulados. Documentar o que foi simulado e o que foi integrado de fato.
+
+\req{M3-RI-07}{O M3 deve tratar o ciclo de vida dos alarmes CEP por origem, sessão e ocorrência, aplicar somente estados completos e mais recentes e diagnosticar perdas de montagem sem confundir recepção, estado admitido e atualização visual.}
+\textbf{Origem:} S-04 e ESC-06. \textbf{VI-07:} ensaiar atualização com retirada de casas, duplicação, reordenação, fim por retomada/parada, reinício e perda de partes. O transporte em partes e o anúncio de sessão são mantidos; S-07 define recepção sem ACK CEP; o ensaio usará o perfil 0.4 e registrará seus limites reais. A especificação detalhada aparece no perfil CEP.
+
+
+\clearpage\subsection{Parametrização de proteção por interface M2}
+\req{M3-RI-08}{O M3 deve permitir solicitar a alteração de parâmetros de proteção de uma MU no M2 por um perfil versionado do recurso 100/11, com validação de entrada, destino explícito e indicação separada de envio e reconhecimento.}
+\textbf{Origem:} integração S-10. Requisito derivado; não altera os seis itens mínimos de S-01 nem transfere os cálculos ANSI 50/51 para o supervisório.
+
+\campo{Comportamento}{Selecionar MU e parâmetro; validar tipo e faixa configurados; apresentar valor solicitado; transmitir uma única solicitação; registrar origem, destino, campo e andamento. Uma solicitação pendente por par MU/parâmetro; sem reenvio automático. O valor aplicado não é inferido do envio.}
+
+\campo{Contrato externo}{O recurso utiliza \code{URI}, \code{idMU}, \code{parametro}, \code{valor} e \code{reconhecimento}. Os valores numéricos de pickup/dial podem ser representados no campo \code{valor}. A codificação de \code{tipo_curva}, as faixas e a semântica do retorno são qualificadas em IC-06; opção sem mapeamento fica indisponível. Não enviar texto em campo especificado como numérico.}
+
+\subsubsection{Verificação planejada VI-08}
+\begin{enumerate}
+\item Configurar duas MUs e perfis de parâmetros distintos; solicitar alteração apenas para uma delas e conferir destino, campo e valor no consumidor de teste.
+\item Rejeitar valor não finito, faixa inválida, parâmetro sem mapeamento e novo pedido para o mesmo par enquanto houver solicitação pendente.
+\item Exercitar reconhecimento compatível, resposta divergente, ausência de retorno e retorno tardio. A espera local de referência é 1 s configurável; sua expiração não cancela datagrama transmitido.
+\item Conferir que alteração de parâmetro não produz comando M6 nem modifica posição de chave. Registrar evidência do M2 quando houver confirmação de aplicação real.
+\end{enumerate}
+\textbf{Aceite:} envio conforme o perfil e a MU selecionados; resultado apresentado com o alcance do retorno disponível. O booleano de reconhecimento isolado não demonstra correlação causal nem aplicação persistente.
+
+\clearpage\subsection{Requisitos de qualidade e metas propostas}
+\req{M3-RQ-01}{O M3 deve isolar e diagnosticar mensagens inválidas ou sem perfil, preservando o processamento das mensagens válidas seguintes.}
+\textbf{VQ-01:} intercalar entradas truncadas, sem ID, sem unidade, com código desconhecido e válidas; conferir rejeições e continuidade, sem pontos ou estados falsos.
+
+\req{M3-RQ-02}{O M3 deve atender à meta candidata de p95 de latência local de atualização de até 500 ms no cenário H-RQ.}
+\textbf{VQ-02:} medir por 30 min, usando confirmação da aplicação do estado pela interface e dois instantes do mesmo relógio monotônico do backend. O RTT do ACK é um limite conservador para a aplicação observada; os detalhes estão no plano de medição. Registrar p50/p95/p99, máximo, contagens e perdas; não medir pixels nem alegar WCET.
+
+\req{M3-RQ-03}{O M3 deve impor capacidades explícitas às estruturas de retenção e sinalizar o alcance desses limites.}
+\textbf{VQ-03:} ensaiar carga nominal e excesso de MUs/eventos; medir filas, pontos, eventos, histórico de comandos e memória. A arquitetura definirá limites e descarte por classe antes da aceitação. Uma capacidade numérica não declarada não será usada para ocultar perda de cobertura de ESC-01.
+
+\req{M3-RQ-04}{O M3 deve distinguir visualmente valor válido, ausência de dado, desatualização, posição informada e comando pendente por informação textual ou simbólica, além da cor.}
+\textbf{VQ-04:} percorrer cada estado com dados sintéticos e inspecionar gráficos, unifilar, controles e mapa. Zero é uma medição válida, não um código genérico de ausência.
+
+\req{M3-RQ-05}{O M3 deve manter identificáveis a natureza RMS, a unidade e a origem temporal de cada medição utilizada nas vistas.}
+\textbf{VQ-05:} verificar conversão declarada de 12000 mA para 12 A, ausência de timestamp, mensagem tardia e grandeza incompatível. Um valor instantâneo não será convertido em RMS por simples mudança de rótulo ou escala.
+
+\req{M3-RQ-06}{O M3 deve fornecer um pacote de demonstração reproduzível com versão, configuração, perfis admitidos e evidências dos ensaios realizados.}
+\textbf{VQ-06:} reconstruir/iniciar a demonstração em ambiente declarado a partir das instruções e conferir a correspondência entre executável, configuração e resultados. Evidência de simulador não será rotulada como ensaio físico.
+
+\subsubsection{Envelope de ensaio H-RQ}
+\begin{tabularx}{\linewidth}{@{}L{36mm}Y@{}}
+\toprule
+Hipótese inicial & Valor e limite de interpretação\\
+\midrule
+Telemetria & 8 MUs, 3 canais por MU, 20 mensagens/s por MU, um registro por canal por mensagem; janela de 60 s.\\
+Eventos e UI & 10 mensagens/s de eventos agregadas; rajada de 100 em 1 s. Atualização candidata da UI a cada 200 ms.\\
+Interpretação & Envelope inicial de aceitação temporal. O dimensionamento desta revisão já inclui estado/retorno M6, saída M4 e projeção de séries à UI; H32 é cenário adicional de estresse.\\
+\bottomrule
+\end{tabularx}
+
+O cenário H-RQ adota 20 mensagens/s por MU, acima da referência periódica de 100 ms de S-01. H8/H32 representam mensagens canônicas de pequeno porte; CEP e envio urgente possuem dimensionamento e ensaios próprios. A capacidade qualificada será registrada por cenário e ambiente.

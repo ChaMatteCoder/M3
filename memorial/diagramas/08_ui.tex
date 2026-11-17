@@ -1,0 +1,12 @@
+\begin{tikzpicture}
+\node[st] (off) at (0,0) {DESCONECTADA};
+\node[st] (snap) at (0,-2.5) {AGUARDANDO\\SNAPSHOT};
+\node[stfocus] (sync) at (-3.3,-5.2) {SINCRONIZADA};
+\node[st] (resync) at (3.3,-5.2) {RESSINCRONI-\\ZANDO};
+\draw[ar] (off)--node[lab,right]{conectar / criar revisão de corte}(snap);
+\draw[ar] (snap)--node[lab,above,sloped]{snapshot}(sync);
+\draw[ar] (sync)--node[lab,above]{lacuna / overflow}(resync);
+\draw[ar] (resync)--node[lab,above,sloped]{solicitar snapshot}(snap);
+\draw[ar] (sync.west)--++(-1.2,0)|-node[lab,pos=.6,left]{canal perdido}(off.west);
+\draw[ar] (resync.east)--++(1.2,0)|-node[lab,pos=.6,right]{canal perdido}(off.east);
+\end{tikzpicture}

@@ -1,0 +1,5 @@
+# Dependências de verificação (testes e validação de contratos).
+-r requirements.txt
+pytest>=8,<10
+httpx>=0.27,<1
+jsonschema>=4.18,<5

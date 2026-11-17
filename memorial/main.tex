@@ -1,0 +1,80 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\IfFileExists{brazil.ldf}{\usepackage[brazil]{babel}}{\usepackage{babel}\babelprovide[import,main]{portuguese}}
+\usepackage[a4paper,top=21mm,bottom=20mm,left=22mm,right=20mm]{geometry}
+\usepackage{microtype,array,tabularx,longtable,booktabs,enumitem,xcolor,graphicx,amsmath,fancyhdr,lastpage,etoolbox,tikz,listings}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{navy}{HTML}{17384C}
+\definecolor{teal}{HTML}{007D8A}
+\definecolor{ice}{HTML}{EEF5F7}
+\definecolor{muted}{HTML}{52646F}
+\usepackage[unicode,colorlinks=true,linkcolor=navy,urlcolor=teal,citecolor=teal]{hyperref}
+\usepackage{titlesec}
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.65em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{0pt}{11pt}
+\titlespacing*{\subsection}{0pt}{9pt}{4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.16}
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=3pt,topsep=3pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\BeforeBeginEnvironment{tabularx}{\par\smallskip}\AfterEndEnvironment{tabularx}{\par\smallskip}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\scriptsize\color{muted}UFU | Sistemas Computacionais em Tempo Real}
+\fancyhead[R]{\scriptsize\color{muted}MEM-M3-001 | revisão 2.0}
+\fancyfoot[L]{\scriptsize\color{muted}Memorial de engenharia | Módulo 3}
+\fancyfoot[R]{\scriptsize\thepage/\pageref{LastPage}}
+\setlength{\headheight}{14pt}\renewcommand{\headrulewidth}{0.3pt}
+\hypersetup{pdftitle={Memorial de engenharia do Modulo 3 - revisao 2.0},pdfauthor={Matheus da Silva Fernandes}}
+\newcommand{\nota}[2]{\par\smallskip\noindent\colorbox{ice}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\color{navy}\textbf{#1}\par\color{black}#2}}\par\smallskip}
+\newcommand{\figcap}[3]{\par\refstepcounter{figure}\label{#1}\addcontentsline{lof}{figure}{\protect\numberline{\thefigure}#2}\smallskip{\small\textbf{Figura \thefigure.} #3\par}\medskip}
+\tikzset{st/.style={draw=navy,rounded corners=2mm,fill=ice,align=center,text width=31mm,minimum height=12mm,font=\small},stfocus/.style={st,draw=teal,thick},ar/.style={-{Stealth[length=2mm]},draw=teal,thick},lab/.style={font=\scriptsize,fill=white,inner sep=2pt,align=center},entry/.style={circle,fill=navy,inner sep=2.3pt}}
+\newcommand{\pagina}[1]{\clearpage\section{#1}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\lstset{basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,showstringspaces=false,breaklines=true,frame=single,rulecolor=\color{muted},backgroundcolor=\color{ice},aboveskip=5pt,belowskip=5pt}
+
+\newcommand{\id}[1]{\code{#1}}
+\newcommand{\campo}[2]{\textbf{#1}\par #2\par}
+\newcommand{\req}[2]{\par\textbf{\color{teal}#1}\quad #2\par}
+\setcounter{tocdepth}{2}
+\input{calculos/valores}
+\input{calculos/valores_integracao}
+\renewcommand{\contentsname}{Sumário}
+\renewcommand{\refname}{Referências}
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{secoes/00_capa}
+\clearpage\hypersetup{pageanchor=true}\pagenumbering{roman}
+\fancyfoot[R]{\scriptsize\thepage}
+\input{secoes/01_controle}
+\clearpage
+{\renewcommand{\contentsname}{Sumário}\fontsize{9.5}{10.5}\selectfont\tableofcontents}
+{\small\renewcommand{\listfigurename}{Lista de figuras}\clearpage\listoffigures}\clearpage\pagenumbering{arabic}\fancyfoot[R]{\scriptsize\thepage/\pageref{LastPage}}
+\input{secoes/01_contexto}
+\input{secoes/02_fontes}
+\input{secoes/03_requisitos}
+\input{secoes/04_arquitetura}
+\input{secoes/04_simulacao_m6}
+\input{secoes/04_escala_cep}
+\input{secoes/04_modelos}
+\input{secoes/05_contratos}
+\input{secoes/05_integracao}
+\input{secoes/06_dimensionamento}
+\input{secoes/06_calculos_integracao}
+\clearpage\section{Verificação, validação e evidências}\label{sec:vv}
+\input{secoes/07_matriz}
+\input{secoes/08_matriz_arquitetural}
+\input{secoes/09_campanha}
+\input{secoes/09_integracao_testes}
+\input{secoes/10_execucao}
+\input{secoes/11_referencias}
+\clearpage\appendix
+\section{Glossário e organização dos artefatos}
+\input{secoes/12_glossario}
+\input{secoes/12_exemplos}
+\input{secoes/13_exemplos_cep}
+\end{document}

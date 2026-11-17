@@ -1,0 +1,41 @@
+{
+  "document": "MEM-M3-001",
+  "revision": "2.0",
+  "date": "2026-10-31",
+  "requirements": {
+    "RF": 10,
+    "RI": 8,
+    "RQ": 6
+  },
+  "planned_product_cases": 20,
+  "executed_product_cases": 0,
+  "canonical_specification_checks_passed": 33,
+  "cep_wire_status": "Profile 0.4: periodic full states and SESSAO_CEP, no CEP acknowledgements; implementation unproven",
+  "peer_maximum_active_alarms": 50,
+  "design_margin_alarms": 100,
+  "reference_parts_per_second": [
+    3150,
+    6300
+  ],
+  "integration_conditions": [
+    "IC-01",
+    "IC-02",
+    "IC-03",
+    "IC-04",
+    "IC-05",
+    "IC-06"
+  ],
+  "editorial_scope": "Impersonal technical presentation; final engineering issue; scope, assumptions and test evidence preserved",
+  "editorial_audit": "passed: no administrative schedule history or conversational attribution",
+  "source_artifact_consistency": "24 requirements; 20 planned product cases; canonical schema and nine fixtures unchanged; external M1/M2 profiles added",
+  "cep_contract_consistency_checks": "Profile/configuration limits match; no CEP ACK fixture; additional two-house alarm present; revised network arithmetic consistent.",
+  "pdf_pages_with_frontmatter": 77,
+  "latex_references_resolved": true,
+  "latex_overfull_boxes": 0,
+  "additional_interface_model_checks_passed": 32,
+  "figure_count": 11,
+  "state_machine_count": 6,
+  "compiled_local_pdf_sha256": "413c519e08470f021f4c3b5e3a208a9ee722c48532b07b8522e14d7dd0054265",
+  "visual_review": "All rendered pages inspected; diagrams additionally reviewed at detail resolution; no clipping, overlap or orphan continuation pages",
+  "product_validation_status": "20 planned cases; 0 executed. Static checks do not establish runtime performance or interoperability."
+}

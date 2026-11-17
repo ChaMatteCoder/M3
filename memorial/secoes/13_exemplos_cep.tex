@@ -1,0 +1,33 @@
+\clearpage\section{Exemplos CEP de início e encerramento}
+Os objetos abaixo são sintéticos e usam o perfil externo CEP M5--M3. Início e fim são mensagens de parte única, sem ACK CEP. Os alarmes completos nos arquivos do pacote representam snapshots lógicos a serem divididos antes do envio.
+
+\subsection*{Início de sessão aceito em S-06}
+\lstinputlisting{contratos/examples_cep/inicio_sessao.tex.json}
+
+\subsection*{Fim em parte única por parada do M5, sem confirmar retomada elétrica}
+\lstinputlisting{contratos/examples_cep/fim_por_parada.tex.json}
+
+\clearpage\subsection*{Manifesto periódico de sessão}
+\lstinputlisting{contratos/examples_cep/sessao_ativa.json}
+O mesmo tipo é emitido com lista vazia quando não há alarmes ativos. A ausência de um ID é conciliada pela marca de sequência; o controle não fornece geometria nem comprova a causa do término de um alarme.
+
+\subsection*{Interpretação e alcance dos exemplos}
+Repetir o início da sessão ativa não apaga alarmes já admitidos e não produz resposta. O tipo de início não exige idAlarme. \code{qtdPacotes}, nos alarmes, representa pacotes de queda incluindo repetições. A codificação de \code{regra} em retomadas parciais é qualificada na condição IC-03. O fim com \code{regra=0} preserva a incerteza sobre fornecimento.
+
+As mensagens lógicas grandes usam o enquadramento em partes aceito em S-06. \path{contratos/examples_cep/parte_exemplo.json} demonstra a estrutura acordada com índices de parte. Os dados continuam sintéticos e não constituem teste de UDP. Os exemplos completos com 50 e 1000 casas estão no pacote para reprodução dos tamanhos e cálculos.
+
+\clearpage\section{Exemplos externos M1 e M2}
+O exemplo M1 reproduz os campos ilustrados em S-09. Os exemplos M2 demonstram as tabelas de S-10 com valores sintéticos. Nenhum objeto corresponde a captura de rede ou interoperabilidade ensaiada.
+\subsection*{M1: RMS por fase e contador local}
+\lstinputlisting{contratos/examples_peers/m1_heitor_documentado.json}
+Identidade é vinculada à origem distinguível. O contador não é tratado como UTC sem unidade/época declaradas. As flags não substituem o estado de proteção M2 ou a posição M6.
+\subsection*{M2: diagnóstico 200/4}
+\lstinputlisting{contratos/examples_peers/m2_200_4_exemplo_sintetico.json}
+A forma textual UTC deste exemplo é candidata. A serialização real de timeStamping será qualificada em IC-01.
+
+\clearpage\subsection*{M3 para M2: solicitação 100/11}
+\lstinputlisting{contratos/examples_peers/m3_100_11_solicitacao_proposta.json}
+Valor, unidade e limites dependem do perfil de parâmetro. O booleano falso na solicitação é convenção candidata, sujeita à qualificação bilateral. Não inferir aplicação real de um retorno compatível isolado.
+\subsection*{M2 para M3: evento 200/3}
+\lstinputlisting{contratos/examples_peers/m2_200_3_exemplo_proposto.json}
+O rótulo ilustrativo de tipoEvento não constitui enumeração aceita. Até configurar o mapa de valores reais do emissor, preservar o evento como diagnóstico sem inventar normal/trip. O M3 não retransmite esses eventos como comandos automáticos M6.

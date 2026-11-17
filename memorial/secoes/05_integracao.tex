@@ -1,0 +1,152 @@
+\clearpage\subsection{Base das interfaces externas}
+O perfil CEP estabelece a comunicação M5--M3 em JSON por UDP broadcast, sem confirmação de recepção, com sessão explícita e atualização integral do estado do alarme. As interfaces canônicas de medição, proteção, consulta e atuação são especificadas para desenvolvimento e qualificação de interoperabilidade.
+
+\begin{tabularx}{\linewidth}{@{}L{28mm}L{34mm}Y@{}}
+\toprule
+Interface / parâmetro & Base técnica & Definição de projeto\\
+\midrule
+CEP: transporte & Acordo M5--M3 & JSON UTF-8, UDP broadcast, porta 53005; LAN Ethernet cabeada com switch.\\
+CEP: mensagens & Acordo M5--M3 & Alarme, atualização completa, fim e início de sessão e manifesto periódico; alarmes em partes numeradas desde 1.\\
+CEP: entrega & Definição S-07 & Sem ACK ou retransmissão CEP. Perdas são diagnosticadas no receptor.\\
+CEP: porte & Cenário M5 & Até 1000 casas/alarme; alarmes adicionais podem ter menos de 50 casas, inclusive em áreas sobrepostas.\\
+CEP: simultaneidade & Cenário M5 & Até 50 eventos ativos; margem de dimensionamento para 100.\\
+CEP: atualização & Cenário M5 & Até uma atualização/s/alarme; aberturas e fins imediatos.\\
+Área de teste & Acordo M5--M3 & Retângulo de demonstração registrado em JSON, independente dos limites administrativos oficiais.\\
+Recursos locais & Dimensionamento M3 & Filas, cache, memória, apresentação e isolamento CEP qualificados por ensaio.\\
+M1/M2/M4 & Perfis documentados & M1 RMS achatado, M2 URI e projeção M3--M4; qualificação dos produtores/consumidor por interface.\\
+M6 & Contrato de atuação & Bancada simulada e eventual dispositivo externo com origem do feedback identificada.\\
+\bottomrule
+\end{tabularx}
+
+O registro das bases encontra-se em \path{calculos/registro_integracao.json}. Com 63 partes por atualização, 50 atualizações/s correspondem a 3150 partes/s, antes de rajadas adicionais. O cenário de 100 alarmes é margem de projeto, sujeita à caracterização de capacidade.
+
+\clearpage\subsection{Perfil CEP 0.4: campos e ciclo de vida}
+O perfil \code{m5-cep} 0.4 formaliza a interface CEP definida em S-04/S-06/S-07, e S-08, com enquadramento independente do envelope SCTR-JSON. O adaptador preserva casas e semântica do CEP; não comprime mil casas nos 16 IDs do exemplo canônico 1.0. Cada perfil mantém seu próprio enquadramento e limites.
+
+\begin{tabularx}{\linewidth}{@{}L{36mm}Y@{}}
+\toprule
+Mensagem / campo & Regra acordada ou significado informado\\
+\midrule
+Alarme/atualização & \code{ALARME_CEP} / \code{ATUALIZACAO_CEP}; identidade, regra, código, contagem, centro, raio e timestamp repetidos em cada parte.\\
+Identidade & Origem lógica configurada + \code{idSessao} + \code{idAlarme}; \code{numMsg} identifica a mensagem/versão e é comum às partes da mesma versão.\\
+Partes & \code{parte} de 1 a \code{totalPartes}; \code{casas} e \code{idsCasas} contêm o mesmo subconjunto naquela parte.\\
+\code{regra} & 1: abertura/atualização; 2: fim por retomadas; 0: parada do M5. O valor em retomada parcial integra a condição IC-03; o tipo e o conjunto completo determinam o estado aplicado.\\
+\code{codEvento} & 1: queda de energia; outros códigos exigem catálogo de interpretação.\\
+\code{qtdPacotes} & Pacotes de queda associados, incluindo repetidos. Não é quantidade de casas ou número de partes UDP.\\
+Casas e região & Cada casa: \code{id}, \code{lat}, \code{lon}. Área resumida: \code{centroLat}, \code{centroLon}, \code{raioM}.\\
+Fim & \code{FIM_ALARME_CEP}: sessão, alarme, numMsg, regra, timestamp; \code{parte=1}, \code{totalPartes=1}.\\
+Início & \code{INICIO_SESSAO_CEP}: sessão, numMsg, timestamp; parte única. Não exige ID de alarme ou lista de casas.\\
+\bottomrule
+\end{tabularx}
+
+Abertura/atualização completa e mais recente substitui o conjunto daquela ocorrência. Atualização pode criar a ocorrência se sua abertura tiver sido perdida, dentro de uma sessão admitida. Coalescer versões na fila do M5 é compatível com snapshots completos; não misturar partes de versões. A recuperação por atualização periódica e manifesto segue S-08 e as guardas de sequência especificadas a seguir.
+
+Fim por retomadas encerra o evento segundo o M5. Fim com regra 0 encerra acompanhamento por parada e mantém a incerteza sobre fornecimento. Versão antiga não reabre ocorrência encerrada. Áreas maiores que mil casas são representadas por alarmes independentes, inclusive com menos de 50 casas no adicional. Áreas adjacentes ou sobrepostas são preservadas. Uma casa vinculada a outro alarme ativo mantém esse outro vínculo. O círculo resume uma região; não prova que todas as casas em seu interior estão afetadas.
+
+\clearpage\subsection{Montagem, buffer de recepção e sessão}
+O acordo usa um JSON completo por parte, com todos os metadados e apenas seu subconjunto de casas/IDs. \textbf{Cerca de 16 casas por parte é estimativa, não limite de bytes garantido.} O alvo de 1200 bytes inclui a serialização UTF-8 e todos os campos. Se não couber, reduzir o subconjunto e recalcular \code{totalPartes}; o receptor não presume sempre 4 ou 63 partes.
+
+\begin{tabularx}{\linewidth}{@{}L{34mm}Y@{}}
+\toprule
+Elemento & Política de projeto\\
+\midrule
+Montagem & Mesma origem/sessão/alarme/numMsg, total e metadados consistentes; exigir todas as partes, IDs únicos e conjuntos correspondentes.\\
+Entrega & Sem ACK CEP e sem retransmissão. Aplicar somente mensagem completa validada e admitida.\\
+Repetição & Mensagem já admitida não é reaplicada; parte conflitante é rejeitada. Nenhuma aplicação parcial do conjunto.\\
+Limites candidatos & 128 KiB lógicos; até 128 partes; 256 montagens simultâneas; prazo de montagem de 1 s; cache CEP de 32768 registros por até 120 s.\\
+Filas candidatas & 32 snapshots completos pendentes; 128 controles. Início/fim não são descartados silenciosamente como atualização substituível.\\
+Tipos de parte única & INICIO e FIM têm parte 1/total 1; início não contém idAlarme. Nenhum dos tipos recebe confirmação CEP.\\
+\bottomrule
+\end{tabularx}
+
+O prazo de 1 s inicia na primeira parte válida observada, pelo relógio monotônico local; duplicações não o prorrogam. Expiração descarta apenas a versão incompleta, preserva o último estado completo e registra a perda. Partes tardias não reabrem a mesma montagem dentro da retenção limitada. O cache CEP distingue identidades concluídas/expiradas; cada parte não constitui um evento.
+
+\subsubsection{Buffer e drenagem do socket}
+Solicitar \code{SO_RCVBUF} de 4 MiB e consultar o valor efetivo com \code{getsockopt}; mínimo de projeto de 256 KiB. Esse buffer do sistema operacional é distinto da leitura de um datagrama e das montagens de aplicação \cite{winsock_buf,python_socket}. Registrar valores solicitados/efetivos e ensaiar rajadas. O prazo de montagem é temporizador de aplicação, não \code{SO_RCVTIMEO}. A recepção não aguarda o desenho; buffer maior não garante ausência de perda.
+
+\subsubsection{Admissão e retenção de sessões}
+A primeira mensagem completa, válida e vinculada ao produtor pode admitir a sessão, mesmo sem INICIO. Uma parte isolada não apaga a camada corrente. Sessões substituídas são registradas com retenção limitada para rejeitar pacotes antigos conhecidos. UUID não ordena sessões desconhecidas; reinício do receptor e expiração do registro exigem qualificação própria. A sincronização periódica está definida na seção seguinte.
+
+\clearpage\subsection{Sincronização periódica e coerência CEP}\label{sec:synccep}
+A interface envia, a cada 10 s configuráveis, uma atualização completa dos alarmes que não mudaram e um manifesto \code{SESSAO_CEP}, inclusive com lista vazia. O manifesto contém \code{idSessao}, \code{numMsg}, \code{idsAlarmesAtivos} e \code{timestamp}. É um datagrama único; o formato acordado não exige campos de parte.
+
+\begin{tabularx}{\linewidth}{@{}L{34mm}Y@{}}
+\toprule
+Condição & Regra de aplicação\\
+\midrule
+Manifesto mais recente & Guardar sua lista e \code{numMsg} como referência de sessão; manifesto antigo não substitui a referência.\\
+ID ausente & Encerrar por sincronização somente se a última versão local do alarme for menor ou igual à versão do manifesto. Não concluir automaticamente retomada elétrica.\\
+ID presente sem geometria & Registrar ocorrência pendente; aguardar mensagem completa com casas/centro/raio, sem desenhar posição fictícia.\\
+Dados anteriores ao manifesto & Rejeitar reabertura se o ID estiver ausente da lista; para ID presente, respeitar também a última versão do próprio alarme.\\
+Nova versão posterior & Aplicar estado completo válido conforme sua identidade, mesmo que ainda não conste de manifesto mais antigo.\\
+Sem sincronização & Após 25 s sem controle válido mais recente, limite local configurável, indicar degradação. Manter o último estado com idade; silêncio não encerra ocorrências.\\
+\bottomrule
+\end{tabularx}
+
+\textbf{Exemplo de ordem:} um ALARME de versão 121 não é removido por manifesto 120 recebido depois. Se manifesto 130 exclui esse ID, um ALARME 129 atrasado não o reabre. A comparação exige \code{numMsg} crescente para todas as mensagens do produtor na sessão e captura coerente da lista de ativos.
+
+O ciclo de 10 s representa oportunidade de ressincronização, não prazo máximo garantido. A convergência depende de recepção, montagem e admissão bem-sucedidas; sucessivas perdas podem adiá-la. O relógio de idade/expiração é monotônico local, independente do timestamp do emissor \cite{python_time,rfc8085}.
+
+O manifesto possui teto de recepção candidato de 1400 bytes; partes de alarmes mantêm 1200 bytes. O porte efetivo da lista e a MTU são verificados no ensaio, inclusive na margem de 100 alarmes. A confirmação de aplicação da UI permanece interna e não produz ACK CEP.
+
+\clearpage\subsection{Área da demonstração e apresentação por demanda}
+O recorte foi aceito bilateralmente em S-06. Centro \code{lat=-18.919}, \code{lon=-48.277}; limites de latitude -18.939 a -18.899 e longitude -48.302 a -48.252. O centro deriva do ponto de referência UNGEGN/IBGE; o retângulo é escolha de demonstração, cerca de 5,26 km por 4,45 km, não limite oficial de bairro ou município \cite{ungegn}.
+
+\path{contratos/config/area.demo.m3_m5.json} registra o acordo. Casas são sintéticas e preservam IDs/coordenadas no cenário. A base cartográfica local será preparada na implementação; nomes de regiões são rótulos, sem associação automática a polígonos de bairros ou quadras. O recorte orienta o gerador, sem travar a navegação ou implicar cadastro de toda Uberlândia/Brasil.
+
+\subsubsection{Representação coerente de 50--100 alarmes}
+Mil casas por alarme produzem até 50000 vínculos no cenário informado ou 100000 na margem pedida; casas repetidas entre ocorrências podem reduzir o número de posições únicas. Não materializar indiscriminadamente um elemento DOM por vínculo.
+
+\begin{tabularx}{\linewidth}{@{}L{31mm}Y@{}}
+\toprule
+Vista/canal & Decisão de projeto\\
+\midrule
+Visão geral & Resumos de todos os alarmes: contagem, origem, região, centro/raio, idade e estado; seleção para detalhar.\\
+Detalhe do mapa & Consultar casas por ocorrência/região e versão. Manter todos os IDs acessíveis em lista paginada e detalhe; agrupamento deve indicar contagens.\\
+Renderização & Candidato: vetores em Canvas e desenho por região/seleção, até 5000 marcadores detalhados simultâneos a ensaiar. Leaflet oferece Canvas para Paths; isso não prova desempenho nessa carga \cite{leaflet}.\\
+WebSocket & Revisões e mudanças resumidas por alarme, agregadas a cada 200 ms; não retransmitir cem mil coordenadas em todo lote de séries RMS.\\
+HTTP local & Detalhes paginados/versionados, até 256 KiB por resposta candidata. Não aplicar resposta antiga sobre revisão nova; atualizar indicação de detalhe pendente.\\
+Histórico & Último conjunto ativo e transições resumidas. Não guardar dois mil snapshots completos de mil casas.\\
+\bottomrule
+\end{tabularx}
+
+Os tetos de snapshot principal de 8 MiB e delta de 1 MiB permanecem candidatos; detalhes geográficos têm canal próprio. Limite de elementos visíveis não autoriza eliminar casas do domínio nem apresentar grupo incompleto sem indicação. Recepção, montagem completa, estado admitido e detalhe exibido recebem tempos distintos no ensaio.
+
+\clearpage\subsection{Compatibilidade das interfaces M1 e M2}\label{sec:peerinterfaces}
+O perfil M1 de S-09 e os recursos M2 de S-10 possuem estruturas diferentes do envelope canônico. Adotam-se adaptadores externos separados, com mapeamento explícito de identidade, grandeza e tempo. Os exemplos são especificações de integração, não evidência de execução dos produtores.
+
+\begin{tabularx}{\linewidth}{@{}L{33mm}YL{38mm}@{}}
+\toprule
+Origem / recurso & Interpretação no M3 & Condição técnica\\
+\midrule
+M1: \code{rms_fase_a/b/c} & Correntes RMS A/B/C em ampere; \code{pickup_ativo} e \code{anomalia} são estados declarados pelo M1. & Não substituem proteção M2 nem posição M6.\\
+M1: \code{timestamp} & Contador interno do microcontrolador; preservar valor bruto e usar recepção local na ausência de unidade/época definidas. & Não converter para UTC por suposição.\\
+M1: identidade & JSON ilustrado não contém \code{idMU}. Perfil por origem de rede com alias e vínculo de catálogo. & Uma MU por origem distinguível; multiplexação exige ID ou origem distinta.\\
+M1: cadência & 100 ms normal e 1 ms em anomalia; os campos RMS não se tornam instantâneos por aumento de frequência. & Regime urgente possui ensaio de capacidade próprio.\\
+M2: \code{200/3} & Evento de proteção: \code{idMU}, \code{timeStamping}, \code{tipoEvento}, \code{descricao}. & Enumeração início/fim mapeada no perfil.\\
+M2: \code{200/4} & Diagnóstico: \code{codigoErro}, \code{descricao}, \code{estadoSistema}, MU e tempo. & Diferenciar WDT/50BF, perda de visibilidade e posição física.\\
+M3--M2: \code{100/11} & Solicitação de parametrização de proteção, conforme M3-RI-08. & Tipos, curvas, faixas e reconhecimento em IC-06.\\
+\bottomrule
+\end{tabularx}
+
+Os códigos 99/1 e 99/2 permanecem referências do perfil esperado pelo M2, mas não aparecem no JSON achatado ilustrado por M1. A cadência normal de 50 ms no M2 também difere de 100 ms em M1. O M3 trata cada perfil declarado e registra essas diferenças na qualificação IC-01; não exige que a MU reproduza silenciosamente a referência anterior.
+
+\clearpage\subsection{Parametrização de proteção e alcance do retorno}
+O recurso 100/11 contém \code{URI}, \code{idMU}, \code{parametro}, \code{valor} e \code{reconhecimento}. A interface local fornece seleção da MU e do parâmetro, valor solicitado, diagnóstico de validação e histórico. Ações não mudam a posição de chave e não executam a proteção no M3.
+
+\begin{tabularx}{\linewidth}{@{}L{35mm}Y@{}}
+\toprule
+Etapa & Regra de projeto\\
+\midrule
+Preparação & Vincular MU, endpoint M2 e perfil de parâmetro. Sem vínculo ou tipo conhecido, bloquear envio e indicar a configuração necessária.\\
+Validação & Exigir número finito, tipo e faixa configurados. \code{tipo_curva} fica indisponível enquanto não houver codificação compatível com o campo numérico \code{valor}.\\
+Envio & Um pedido por par MU/parâmetro; uma transmissão, sem reenvio automático. Registrar valor solicitado antes de aguardar retorno.\\
+Reconhecimento & Indicar retorno compatível quando o perfil permitir correlacionar MU, parâmetro e valor. Booleano isolado não comprova aplicação persistente nem causalidade única.\\
+Expiração & Espera local de 1 s configurável; indicar resultado não confirmado. A expiração não cancela datagrama transmitido.\\
+Comprovação & Ensaiar VI-08 com consumidor controlado e, separadamente, com M2 real. Registrar configuração observada no produtor quando disponível.\\
+\bottomrule
+\end{tabularx}
+
+Os perfis externos estão em \path{contratos/profiles/}, com exemplos em \path{contratos/examples_peers/}. São contratos documentados; não ampliam os sete tipos do envelope canônico SCTR-JSON 1.0.
+
+\textbf{Separação semântica:} flags do M1 e eventos do M2 descrevem condições informadas por essas origens. Somente o retorno M6 representa a posição reportada da chave, acompanhado da origem do feedback. Corrente nula ou FIM de evento M2 não comprovam, por si sós, abertura mecânica.

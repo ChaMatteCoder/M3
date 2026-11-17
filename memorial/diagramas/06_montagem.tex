@@ -1,0 +1,13 @@
+\begin{tikzpicture}
+\node[st] (none) at (0,0) {SEM MONTAGEM};
+\node[stfocus] (part) at (0,-2.4) {MONTANDO};
+\node[st] (ready) at (0,-5) {COMPLETA};
+\node[stfocus] (ok) at (-3,-7.4) {ADMITIDA};
+\node[st] (bad) at (4.2,-5) {DESCARTADA /\\IDENTIDADE RETIDA};
+\draw[ar] (none)--node[lab,right]{primeira parte válida / iniciar 1 s}(part);
+\draw[ar] (part.west)--++(-2.3,0)|-node[lab,pos=.3,left]{nova parte ou duplicata\\sem renovar prazo}(part.north);
+\draw[ar] (part)--node[lab,left]{todas antes do prazo}(ready);
+\draw[ar] (part.east)-|node[lab,pos=.5,right]{1 s / conflito / limite}(bad.north);
+\draw[ar] (ready)--node[lab,above,sloped]{admitir}(ok);
+\draw[ar] (ready)--node[lab,above]{rejeição}(bad);
+\end{tikzpicture}

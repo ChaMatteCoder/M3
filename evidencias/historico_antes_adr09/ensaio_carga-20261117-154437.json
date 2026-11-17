@@ -1,0 +1,202 @@
+{
+  "ensaio": "prova antecipada de carga RMS + CEP (portas +200)",
+  "data": "2026-11-17T15:44:36",
+  "parametros": {
+    "duracao": 45.0,
+    "mus": 8,
+    "hz": 20,
+    "alarmes": 100,
+    "casas": 1000,
+    "aquecimento": 10.0
+  },
+  "ambiente": {
+    "sistema": "Windows-11-10.0.26200-SP0",
+    "cpu": "AMD64 Family 23 Model 17 Stepping 0, AuthenticAMD",
+    "python": "3.13.17",
+    "nucleos_logicos": 4
+  },
+  "alcance": "Cliente WebSocket sintético confirma após aplicar em memória; não inclui renderização do navegador. Loopback, não LAN. Gerador M5 é simulador.",
+  "rx_na_janela": {
+    "principal": {
+      "rx": 7546,
+      "rejeitado": 0,
+      "duplicado": 0,
+      "admitido": 7546,
+      "descartado_antes": 0
+    },
+    "cep": {
+      "rx": 220006,
+      "rejeitado": 0,
+      "duplicado": 0,
+      "admitido": 220006,
+      "descartado_antes": 0
+    }
+  },
+  "filas_acumulado": {
+    "telemetria": {
+      "cap": 512,
+      "max": 2,
+      "admitido": 8968,
+      "processado": 8968,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "eventos": {
+      "cap": 128,
+      "max": 0,
+      "admitido": 0,
+      "processado": 0,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "controle": {
+      "cap": 32,
+      "max": 2,
+      "admitido": 168,
+      "processado": 168,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "cep_snapshots": {
+      "cap": 32,
+      "max": 1,
+      "admitido": 791,
+      "processado": 791,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "cep_controle": {
+      "cap": 128,
+      "max": 1,
+      "admitido": 3,
+      "processado": 3,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    }
+  },
+  "latencia_cliente": {
+    "n": 7416,
+    "media_ms": 108.06,
+    "p50_ms": 114.0,
+    "p95_ms": 187.0,
+    "p99_ms": 202.0,
+    "max_ms": 265.71
+  },
+  "cliente_ws": {
+    "snapshots": 1,
+    "deltas": 241,
+    "lacunas": 0,
+    "bytes": 3639828,
+    "maior_lote": 219088
+  },
+  "revisoes": {
+    "enviadas": 232,
+    "confirmadas": 233,
+    "ressincronizacoes": 0
+  },
+  "memoria_mib": {
+    "inicio": 94.5,
+    "fim": 101.2,
+    "max": 101.2,
+    "serie": [
+      95.7,
+      96.0,
+      96.0,
+      96.7,
+      96.8,
+      96.9,
+      96.9,
+      97.4,
+      97.6,
+      98.0,
+      98.2,
+      98.8,
+      98.8,
+      99.4,
+      99.4,
+      99.7,
+      99.9,
+      99.9,
+      100.5,
+      100.7,
+      100.8,
+      101.2,
+      101.2
+    ]
+  },
+  "cep": {
+    "produtores": [
+      {
+        "id": "g1-m5",
+        "sessao": "21636369-8b52-4b4a-97b7-50923ceb3ffd",
+        "qualidade": "sincronizada",
+        "manifesto_n": 5107,
+        "idade_sync_s": 2.1,
+        "sessao_desde_ms": 1794941019284.1963,
+        "alarmes_ativos": 100,
+        "vinculos_casa_alarme": 100000,
+        "casas_distintas": 100000,
+        "sessoes_aposentadas": 0,
+        "contadores": {
+          "aplicados": 791,
+          "versao_antiga": 0,
+          "reabertura_antiga": 0,
+          "sessao_aposentada": 0,
+          "manifesto_antigo": 0,
+          "capacidade_alarmes": 0,
+          "fins": 0,
+          "manifestos": 2,
+          "inicios": 1,
+          "trocas_de_sessao": 0
+        }
+      }
+    ],
+    "montagens_abertas": 88,
+    "identidades_retidas": 5202,
+    "estatisticas": {
+      "partes_admitidas": 249868,
+      "versoes_completas": 791,
+      "latencia_montagem_ms_ultima": 12,
+      "montagens_expiradas": 4411
+    }
+  },
+  "degradacoes": [
+    {
+      "causa": "cep_montagem_expirada",
+      "detalhe": "4411 montagem(ns) CEP expirada(s) por partes ausentes; últimos estados completos preservados",
+      "desde_ms": 1794941027589,
+      "ocorrencias": 872,
+      "permanente": false
+    }
+  ],
+  "balanco_rx_fecha": {
+    "principal": true,
+    "cep": true
+  },
+  "balanco_filas_fecha": {
+    "telemetria": true,
+    "eventos": true,
+    "controle": true,
+    "cep_snapshots": true,
+    "cep_controle": true
+  },
+  "socket_cep": {
+    "bind": "127.0.0.1:53205",
+    "ok": true,
+    "erros": 0,
+    "rcvbuf_solicitado": 4194304,
+    "rcvbuf_efetivo": 4194304,
+    "dreno": "thread",
+    "fila_bruta_cap": 8192,
+    "fila_bruta_max": 634,
+    "descartados_fila_bruta": 0
+  },
+  "mus": 8,
+  "pontos": 26904,
+  "gerador_m5": []
+}

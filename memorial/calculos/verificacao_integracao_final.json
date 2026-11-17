@@ -1,0 +1,176 @@
+{
+  "scope": "Offline specification checks and reference-model scenarios; not the product implementation",
+  "document_revision": "2.0",
+  "date": "2026-10-31",
+  "checks_passed": 32,
+  "checks": [
+    {
+      "id": "IF-01",
+      "name": "M1 exact illustrated field names",
+      "result": "passed"
+    },
+    {
+      "id": "IF-02",
+      "name": "M1 three finite nonnegative RMS values in ampere",
+      "result": "passed"
+    },
+    {
+      "id": "IF-03",
+      "name": "M1 flags retain boolean semantics",
+      "result": "passed"
+    },
+    {
+      "id": "IF-04",
+      "name": "M1 local clock is not declared Unix UTC",
+      "result": "passed"
+    },
+    {
+      "id": "IF-05",
+      "name": "M1 no invented MU identifier",
+      "result": "passed"
+    },
+    {
+      "id": "IF-06",
+      "name": "M1 normal and urgent cadence keep RMS",
+      "result": "passed"
+    },
+    {
+      "id": "IF-07",
+      "name": "M2 field table 200/3",
+      "result": "passed"
+    },
+    {
+      "id": "IF-08",
+      "name": "M2 field table 200/4",
+      "result": "passed"
+    },
+    {
+      "id": "IF-09",
+      "name": "M2 unknown event labels are not mapped to trip",
+      "result": "passed"
+    },
+    {
+      "id": "IF-10",
+      "name": "M2 parameter request shape",
+      "result": "passed"
+    },
+    {
+      "id": "IF-11",
+      "name": "M2 curve encoding remains explicitly undefined",
+      "result": "passed"
+    },
+    {
+      "id": "IF-12",
+      "name": "M2 parameter no automatic retry",
+      "result": "passed"
+    },
+    {
+      "id": "IF-13",
+      "name": "Lost INICIO recovered by complete state",
+      "result": "passed"
+    },
+    {
+      "id": "IF-14",
+      "name": "Periodic full update can create missed alarm",
+      "result": "passed"
+    },
+    {
+      "id": "IF-15",
+      "name": "Older manifest cannot remove newer alarm",
+      "result": "passed"
+    },
+    {
+      "id": "IF-16",
+      "name": "Manifest absence recovers missed FIM",
+      "result": "passed"
+    },
+    {
+      "id": "IF-17",
+      "name": "Older full state cannot reopen absent alarm",
+      "result": "passed"
+    },
+    {
+      "id": "IF-18",
+      "name": "Older manifest is ignored",
+      "result": "passed"
+    },
+    {
+      "id": "IF-19",
+      "name": "Manifest-only ID has no invented geometry",
+      "result": "passed"
+    },
+    {
+      "id": "IF-20",
+      "name": "Later full state resolves pending geometry",
+      "result": "passed"
+    },
+    {
+      "id": "IF-21",
+      "name": "Late data cannot reverse explicit end",
+      "result": "passed"
+    },
+    {
+      "id": "IF-22",
+      "name": "Sync silence degrades quality without deleting alarms",
+      "result": "passed"
+    },
+    {
+      "id": "IF-23",
+      "name": "Empty coherent manifest clears eligible alarms",
+      "result": "passed"
+    },
+    {
+      "id": "IF-24",
+      "name": "New complete session retires previous known session",
+      "result": "passed"
+    },
+    {
+      "id": "IF-25",
+      "name": "Known retired session cannot return",
+      "result": "passed"
+    },
+    {
+      "id": "IF-26",
+      "name": "1000-house reference multipart reverses order and accepts equal duplicate",
+      "result": "passed"
+    },
+    {
+      "id": "IF-27",
+      "name": "Conflicting repeated metadata rejected by assembly oracle",
+      "result": "passed"
+    },
+    {
+      "id": "IF-28",
+      "name": "Fixed first-part deadline independent of duplicate arrivals",
+      "result": "passed"
+    },
+    {
+      "id": "IF-29",
+      "name": "CEP no ACK/retries and local design limits match profile",
+      "result": "passed"
+    },
+    {
+      "id": "IF-30",
+      "name": "100-ID synthetic manifest fits candidate single datagram",
+      "result": "passed"
+    },
+    {
+      "id": "IF-31",
+      "name": "24 distinct requirements traced with planned product status",
+      "result": "passed"
+    },
+    {
+      "id": "IF-32",
+      "name": "Eight source diagrams are present",
+      "result": "passed"
+    }
+  ],
+  "canonical_checks_separate": 33,
+  "planned_product_cases": 20,
+  "executed_product_cases": 0,
+  "oracle_limitations": [
+    "no real UDP, timers, queues, UI, peer executable, physical state or performance tested",
+    "session oracle uses a small finite scenario; actual cache capacity/retention must be tested",
+    "fixed-deadline arithmetic checks policy only, not a runtime timer implementation"
+  ]
+}

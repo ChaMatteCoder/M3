@@ -1,0 +1,112 @@
+\clearpage\subsection{Dimensionamento do tráfego CEP}
+O cenário de integração S-06 define até 50 alarmes ativos, uma atualização/s por alarme e margem de dimensionamento para 100. As taxas de aproximadamente 30 partes/s usuais e 3000 partes/s no pico são estimativas da fonte M5; as contas a seguir explicitam os valores de referência. ALARME e FIM saem imediatamente: a taxa de atualizações não limita sozinha suas rajadas.
+
+\begin{tabularx}{\linewidth}{@{}YL{30mm}L{30mm}@{}}
+\toprule
+Exemplo sintético compacto & 50 casas & 1000 casas\\
+\midrule
+Mensagem lógica (bytes) & \CepFiftyBytes & \CepThousandBytes\\
+Partes com até 16 casas e 1200 bytes & \CepFiftyParts & \CepThousandParts\\
+Maior JSON de parte (bytes) & \CepFiftyMaxPart & \CepThousandMaxPart\\
+\bottomrule
+\end{tabularx}
+
+O script mede somente esses exemplos. Precisão numérica, tamanho de IDs, espaços e metadados mudam a ocupação; testar os bytes realmente enviados. No regime de referência com 63 partes por atualização:
+\begin{equation}
+\lambda_{partes}=N_a f_a\,63,\qquad \lambda_{ACK,CEP}=0,\qquad f_a=1\ \mathrm{s}^{-1}.
+\end{equation}
+
+\begin{tabularx}{\linewidth}{@{}YL{30mm}L{30mm}@{}}
+\toprule
+Cenário de referência, sem rajadas adicionais & Informado: 50 & Margem: 100\\
+\midrule
+Vínculos casa--alarme & \CepPeerLinks & \CepMarginLinks\\
+Atualizações lógicas/s & 50 & 100\\
+Datagramas de dados/s & \CepPeerParts & \CepMarginParts\\
+ACKs CEP/s & 0 & 0\\
+Rede até 1200 bytes/parte, sem ACK (Mbit/s) & \CepPeerWire & \CepMarginWire\\
+Com reserva 2 (Mbit/s) & \CepPeerReserve & \CepMarginReserve\\
+\bottomrule
+\end{tabularx}
+
+O modelo inclui 66 bytes equivalentes Ethernet/IP/UDP por datagrama, sem parcela de ACK ou retransmissão CEP. A reserva de banda é fator 2 sobre a carga original. Tráfego M1/M2/M4/M6 e da UI não integra essa parcela. Os 300000 pacotes a cada 10 s da telemetria interna M5 equivalem a 30000 pacotes/s locais e não são recebidos pelo M3.
+
+A margem de 100 já excede 100 Mbit/s com reserva 2 nesse modelo. Registrar a velocidade e as condições reais da LAN; não prometer suporte em qualquer enlace. Se forem necessárias as 128 partes permitidas por mensagem, a sensibilidade passa a 6400/12800 partes/s. Essa condição exige reavaliar a capacidade; 63 não é um limite universal de enquadramento.
+
+Uma rajada de 63 partes de 1200 bytes contém 75600 bytes de JSON (73,83 KiB), sem estruturas do sistema operacional. Um buffer de 256 KiB representa cerca de 69,4 ms de chegada a 3150 partes/s sem drenagem e sem overhead de armazenamento. Adota-se solicitação de 4 MiB; o valor efetivo e a capacidade de absorver rajadas serão medidos. Buffer não substitui serviço suficiente de recepção e processamento.
+
+\clearpage\subsection{CPU, memória e retenção para 50--100 alarmes}
+A hipótese ilustrativa de 1 ms por entrada consumiria \CepPeerCpu\% de um recurso de execução em 3150 partes/s e \CepMarginCpu\% em 6300 partes/s. Logo, ela \textbf{não sustenta o pico CEP especificado}. Um candidato de processamento CEP isolado, com orçamento médio de 70\% de uma CPU, exigiria serviço amortizado inferior a \CepPeerService{} e \CepMarginService{} microssegundos/parte, incluindo montagem e custos por mensagem completa. São limites calculados, não tempos medidos.
+
+\begin{tabularx}{\linewidth}{@{}YL{28mm}L{28mm}@{}}
+\toprule
+Hipótese de dados & 50 alarmes & 100 alarmes\\
+\midrule
+Casas ativas no backend, 512 bytes/vínculo & \CepPeerMem{} MiB & \CepMarginMem{} MiB\\
+Se todas estivessem no browser, 1024 bytes/vínculo & 48,83 MiB & 97,66 MiB\\
+IDs completos por 120 s + margem 20\% & \CepPeerCache & \CepMarginCache\\
+\bottomrule
+\end{tabularx}
+
+São vínculos máximos; casas compartilhadas podem reduzir posições únicas. O modelo de objetos é hipótese e não inclui todo runtime, renderização, índices e cópias. A UI passa a usar resumos de ocorrências e detalhes por demanda; 5000 marcadores a 1024 bytes seriam 4,88 MiB de dados, sem comprovar custo gráfico.
+
+\begin{tabularx}{\linewidth}{@{}L{47mm}Y@{}}
+\toprule
+Estrutura candidata & Orçamento e limite de interpretação\\
+\midrule
+Montagens & $256\times128\times1200=37{,}5$ MiB brutos. Objetos Python simultâneos podem exceder isso; manter bytes/índices limitados.\\
+Cache CEP & $32768\times512=16$ MiB por hipótese. A capacidade cobre os valores calculados de retenção de IDs para os dois cenários.\\
+Fila de snapshots completos & $32\times128$ KiB = 4 MiB de payload; IPC pode criar cópias.\\
+Controle CEP & 128 entradas reservadas para início/fim e diagnósticos; overflow é falha explícita.\\
+Interface & Snapshot principal 8 MiB, delta 1 MiB e detalhe paginado até 256 KiB; nenhum deles é teto de UDP.\\
+\bottomrule
+\end{tabularx}
+
+Não somar essas parcelas a H8/H32 como se fossem medição de processo. Se houver adaptador CEP em outro processo, medir recursos individuais e total. O cache é separado do canônico e não registra cada parte como evento. A retenção finita e as estruturas transitórias devem ser verificadas em excesso de carga.
+
+Logs por parte também mudam de escala: com 80 bytes/registro, 30 min em 3150 partes/s produziriam cerca de 432,6 MiB; registrar metadados por mensagem lógica seria cerca de 6,87 MiB. Usar contadores agregados e logs rotacionados; payload detalhado só em diagnóstico limitado. Todos os resultados são reproduzíveis em \path{calculos/integracao_m5.json}.
+
+\clearpage\subsection{Cadência M1, sincronização e cenários combinados}
+O M1 especifica 100 ms em regime normal e 1 ms em anomalia, mantendo correntes RMS por fase (S-09). Sua aquisição interna de 7680 amostras/s por fase não é a cadência de datagramas recebidos pelo M3. Para dez MUs, cenário de integração dimensionado a partir do M2 (S-10):
+\begin{equation}
+\lambda_{normal}=10\times10=100\ \mathrm{datagramas/s},\quad
+\lambda_{urgente}=10\times1000=10000\ \mathrm{datagramas/s}.
+\end{equation}
+O regime urgente contém 30000 valores RMS/s com três fases. A hipótese ilustrativa de 1 ms por entrada consumiria 1000\% de um recurso de execução apenas nessa recepção. Não é uma hipótese válida de serviço para a capacidade urgente.
+
+\begin{tabularx}{\linewidth}{@{}YL{42mm}@{}}
+\toprule Cenário calculado & Chegada de referência\\\midrule
+Dez MUs M1 normais & 100 datagramas/s\\
+Dez MUs M1 urgentes & 10000 datagramas/s\\
+CEP: 50 alarmes de 63 partes, atualização/s & 3150 partes/s\\
+Urgente M1 + atualização máxima CEP informada & 13150 datagramas/s, além dos controles\\
+CEP estável: 50/100 alarmes, estado a cada 10 s & 315/630 partes/s médias, sem contar rajadas\\
+Manifesto periódico & 0,1 datagrama/s médio por produtor\\
+\bottomrule\end{tabularx}
+
+Um orçamento hipotético de 70\% de uma CPU, dividido entre 13150 chegadas/s, corresponde a aproximadamente 53,23 microssegundos por chegada. É limite amortizado para todo o trabalho incluído nesse orçamento, não medida de parsing nem prova de viabilidade. Controle, serialização e UI também consomem recursos.
+
+O manifesto de dois IDs possui 144 bytes compactos no exemplo de referência. A sensibilidade com 100 IDs de dez dígitos é calculada no relatório, sob teto candidato de 1400 bytes; IDs maiores exigem nova medição e podem ultrapassar esse limite. A lista não é dividida no perfil vigente. A taxa média de 0,1/s não exclui rajadas coincidentes de estados completos.
+
+H8/H32 continuam cenários sintéticos de 20 mensagens/s por MU. A integração normal com dez MUs e o perfil urgente são cenários adicionais de qualificação; o limite inicial de 32 MUs não constitui prova de capacidade em qualquer cadência. Os ensaios VQ-02/03 combinam RMS, CEP, comandos e dois clientes.
+
+\clearpage\subsection{Histórico RMS limitado no regime urgente}
+Os 1201 pontos por série calculados para 20 Hz não comportam 60 s de todos os valores a 1000 Hz. Preservar cada valor exigiria 60001 pontos/série e 1800030 pontos para dez MUs e três canais, antes de considerar estruturas e cópias.
+
+Adota-se no perfil urgente uma projeção temporal limitada por janelas de 50 ms: armazenar mínimo, máximo e último RMS válido, com seus instantes e contagem de contribuições. Valores com o mesmo instante são consolidados e os pontos são ordenados temporalmente. Isso preserva a faixa de RMS observada por janela; não reconstrói a forma de onda nem recalcula RMS a partir de instantâneos.
+\begin{equation}
+n_{serie,urg}\leq 3\lceil 60/0{,}05\rceil+1=3601,\qquad
+n_{10\,MU}=10\times3\times3601=108030.
+\end{equation}
+\begin{tabularx}{\linewidth}{@{}L{34mm}Y@{}}
+\toprule Fronteira & Política e limite\\\midrule
+Recepção & Cada datagrama requer validação. Agregação não remove custo de recepção/parsing nem impede perda no sistema operacional.\\
+Perfil urgente & Agregador por MU/canal em armazenamento limitado; fechar janela de 50 ms para o domínio. Contar recebidos, rejeitados, descartados e contribuições agregadas.\\
+Histórico & Janela móvel de 60 s com até três pontos por intervalo. Identificar como RMS agregado; disponibilizar contagem e intervalo. Não declarar armazenamento integral dos dados urgentes.\\
+Nominal H8/H32 & Preservar a estratégia de pontos completos de 20 Hz; não aplicar agregação silenciosa aos ensaios nominais.\\
+Falhas & Exibir lacuna/perda de origem quando identificável e perdas internas medidas. M1 sem sequência não permite calcular toda perda de rede.\\
+\bottomrule\end{tabularx}
+
+VQ-03/05 verificarão limites, ordem dos extremos, último valor do unifilar e ausência de falso RMS. O relatório diferencia perda de dados e redução de pontos da projeção. O ensaio de capacidade urgente antecede qualquer declaração de suporte; se o serviço for insuficiente, rever implementação/isolamento e o orçamento antes de expandir funções.
+
+A estimativa-base é de 30--51 h. A reserva condicional de 4--8 h para isolamento e apresentação por demanda eleva o envelope a 34--59 h quando utilizada; a alocação é revista no plano executivo.

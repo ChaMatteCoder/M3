@@ -1,0 +1,35 @@
+\subsection{Matriz de verificação por requisito}
+\textbf{Métodos:} I = inspeção; A = análise; T = teste; D = demonstração. Os procedimentos compõem a \textbf{campanha planejada de verificação do produto}. A matriz vincula as obrigações à origem e à sua verificação, adaptando as orientações públicas da NASA \cite{nasa_req,nasa_matrix,nasa_mgmt}.
+
+{\fontsize{9.5}{11}\selectfont\renewcommand{\arraystretch}{1.06}
+\begin{tabularx}{\linewidth}{@{}L{30mm}L{29mm}L{16mm}Y@{}}
+\toprule
+Requisito & Origem & Método / caso & Evidência esperada\\
+\midrule
+M3-RF-01/02 & ESC-01 & T/D; VD-01 & Inventário, amostras conhecidas e painéis individuais.\\
+M3-RF-03/04 & ESC-02 & T/D; VD-02 & Log de descoberta/criação e captura antes/depois.\\
+M3-RF-05/06 & ESC-03 & I/T; VD-03 & Topologia, catálogo e valores nas posições corretas.\\
+M3-RF-07 & ESC-04 & T/D; VD-04 & Estado emitido pelo simulador/M6 e estado indicado.\\
+M3-RF-08 & ESC-05 & T/D; VD-05 & Pacote enviado, destinatário, ação e retornos.\\
+M3-RF-09/10 & ESC-06 & I/T/D; VD-06 & Mapa, lista esperada de IDs e locais afetados.\\
+M3-RI-01 & ESC-03/04/06 & T; VI-01 & Vínculos válidos e erros de catálogo.\\
+M3-RI-02 & Integração independente & T; VI-02 & Perfis e comparação de estado normalizado.\\
+M3-RI-03 & S-01, M2 & T; VI-03 & Aviso, estado da condição e disponibilidade.\\
+M3-RI-04 & S-01, M4 & I/T; VI-04 & JSON emitido e consumo pelo validador M4.\\
+M3-RI-05 & ESC-04/05 & T; VI-05 & Timeline de comando, retorno e estado.\\
+M3-RI-06 & Verificabilidade & D; VI-06 & Roteiro local e logs de todos os papéis simulados.\\
+M3-RI-07 & S-04 / ESC-06 & T; VI-07 & Snapshots CEP, ordem, sessão, expiração e sincronização.\\
+M3-RI-08 & S-10 / integração & I/T; VI-08 & Parametrização 100/11, validação e alcance do retorno.\\
+M3-RQ-01 & Robustez derivada & T; VQ-01 & Entrada negativa, rejeição e continuidade.\\
+M3-RQ-02 & Meta de projeto / H-RQ & A/T; VQ-02 & CSV de tempos, percentis, carga e ambiente.\\
+M3-RQ-03 & Recursos finitos & A/T; VQ-03 & Capacidades, séries de uso e diagnóstico de excesso.\\
+M3-RQ-04 & Usabilidade e coerência & I/D; VQ-04 & Checklist de estados com capturas.\\
+M3-RQ-05 & Semântica de medição & T; VQ-05 & Conversões, unidades, origem temporal e rejeições.\\
+M3-RQ-06 & Evidência reproduzível & I/D; VQ-06 & Build/run documentado, versão e pacote.\\
+\bottomrule
+\end{tabularx}}
+
+\subsubsection{Ficha mínima de resultado futuro}
+Cada execução deverá registrar: ID do caso e requisito; data e responsável; versão/commit; ambiente; versão do perfil; entrada; resultado esperado e observado; artefatos; conclusão passou/falhou/inconclusivo; limitações. Uma captura sem entrada conhecida e sem vínculo ao requisito não basta para comprovar correção numérica.
+
+\nota{Dois níveis de evidência}{O simulador verifica o M3 contra um oráculo controlado; um módulo de terceiro acrescenta evidência daquela integração. A qualificação é registrada por interface, versão e condição de ensaio.}

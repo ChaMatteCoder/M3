@@ -1,0 +1,13 @@
+\begin{tikzpicture}
+\node[st] (none) at (0,0) {SEM ALARME LOCAL};
+\node[st] (pending) at (3.7,-2.5) {PENDENTE DE\\GEOMETRIA};
+\node[stfocus] (active) at (-3.7,-2.5) {ATIVO};
+\node[st] (closed) at (0,-5.5) {ENCERRADO};
+\draw[ar] (none)--node[lab,above,sloped]{estado válido}(active);
+\draw[ar] (none)--node[lab,above,sloped]{ID no manifesto}(pending);
+\draw[ar] (pending)--node[lab,above]{estado válido}(active);
+\draw[ar] (active)--node[lab,above,sloped]{FIM / ausência}(closed);
+\draw[ar] (pending)--node[lab,above,sloped]{FIM / ausência}(closed);
+\draw[ar] (active.west)--++(-1.2,0)|-node[lab,pos=.5,left]{atualização completa\\mais recente}(active.north);
+\draw[ar] (closed.south)--++(0,-1.2)-|node[lab,pos=.5,below]{estado posterior admissível}(active.south);
+\end{tikzpicture}

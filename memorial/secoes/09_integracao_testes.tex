@@ -1,0 +1,31 @@
+\clearpage\subsection{Verificação do ciclo CEP e interfaces associadas}
+\textbf{VI-07 -- ciclo CEP independente.} Requisito M3-RI-07; também suporta M3-RF-09/10 e M3-RQ-01/03/04. Estado: \textbf{planejado, sem execução do produto}.
+\begin{enumerate}
+\item Abrir uma ocorrência com posições conhecidas. Atualizar acrescentando e retirando casas; conferir a igualdade do conjunto mostrado, sem acumulação indevida. Admitir atualização completa sem receber a abertura.
+\item Repetir mensagens sem emitir ACK CEP; entregar versões fora de ordem e conteúdo conflitante com a mesma identidade. Conferir que a versão mais recente não regride.
+\item Encerrar por retomada e por parada, separadamente. Conferir as legendas; entregar uma atualização antiga após o fim. Manter outra ocorrência atingindo uma mesma casa e verificar seu vínculo remanescente.
+\item No modo acordado em partes, entregar 1000 casas em ordem invertida, repetir partes, omitir uma parte e fazer outra expirar. Sem todas as partes, não alterar o conjunto. Com todas válidas e admissão disponível antes de 1 s desde a primeira parte, aplicar uma vez, sem resposta UDP.
+\item Introduzir total de partes divergente, IDs repetidos, listas diferentes, coordenada inválida e excesso de capacidade. Registrar rejeição/expiração e preservação do último estado válido.
+\item Reiniciar o produtor com \code{INICIO_SESSAO_CEP} e repetir o mesmo início após haver alarmes ativos. Conferir que o histórico não é confundido com retomada elétrica e que sessões aposentadas não recuperam a camada ativa; repetir com outra origem independente.
+\item Expirar montagem incompleta após 1 s desde a primeira parte; duplicações não renovam o prazo. Preservar o estado completo anterior e rejeitar a mesma versão tardia dentro da retenção.
+\item Abrir alarme adicional com duas casas em área sobreposta; encerrar apenas uma ocorrência e conferir os vínculos remanescentes. Perder INICIO e FIM separadamente; admitir sessão por primeira mensagem completa válida e reconciliar ausências pela lista ativa de \code{SESSAO_CEP}, sem inferir retomada elétrica.
+\item Solicitar 4 MiB de \code{SO_RCVBUF}, registrar o valor efetivo e verificar o mínimo de 256 KiB na estação Windows. Ensaiar 63 partes consecutivas, rajadas simultâneas e carga nominal CEP com RMS ativo.
+\item Perder abertura e recuperar por atualização periódica; perder FIM e reconciliar por manifesto. Entregar manifesto antigo após alarme novo e dados antigos após manifesto de ausência. A versão mais recente deve prevalecer.
+\item Receber lista vazia, ID ativo sem geometria e silêncio por mais de 25 s. Conferir encerramento por sincronização, pendência espacial e qualidade degradada sem apagar dados pelo silêncio.
+\end{enumerate}
+
+\clearpage\subsubsection{Critérios complementares de VI-07}
+\textbf{Oráculo e evidência futura:} conjunto conhecido de casas por versão, identidade de sessão, manifesto e tempos das partes, contadores, logs e captura das vistas. O simulador deve produzir casos determinísticos; conferir ausência de resposta CEP do M3, preservando confirmações dos demais contratos. O perfil aceito está registrado; coerência global de numMsg, identificação da origem e regras locais de recursos integram o ensaio.
+
+\begin{tabularx}{\linewidth}{@{}L{24mm}Y@{}}
+\toprule
+Casos de verificação & Cobertura de integração\\
+\midrule
+VD-04/05, VI-05/06 & Executar M6 em processo separado; retorno tardio, ausência de retorno, conflito e feedback simulado explícito.\\
+VI-02, VQ-05 & Conferir semântica dos campos \code{99/1} e \code{99/2}; medição instantânea não entra como RMS.\\
+VQ-02/03 & Registrar RMS/CEP separadamente: mensagens lógicas, partes, casas ativas, fila de montagem, taxa, recursos e ACK de UI.\\
+VQ-03 & Ensaiar 50 alarmes e margem para 100, até mil casas/alarme; contar bytes/partes e testar limites antes de declarar suporte. Cenário urgente de 1 ms exige prova própria, verificando agregação RMS limitada, extremos, contagens e distinção entre projeção e perda.\\
+\bottomrule
+\end{tabularx}
+
+Os 20 casos de produto (VD-01--06, VI-01--08 e VQ-01--06) integram a campanha de implementação. As análises estáticas não constituem aprovação desses ensaios.

@@ -1,0 +1,190 @@
+{
+  "ensaio": "prova antecipada de carga RMS + CEP (portas +200)",
+  "data": "2026-11-17T15:42:38",
+  "parametros": {
+    "duracao": 45.0,
+    "mus": 8,
+    "hz": 20,
+    "alarmes": 100,
+    "casas": 1000,
+    "aquecimento": 10.0
+  },
+  "ambiente": {
+    "sistema": "Windows-11-10.0.26200-SP0",
+    "cpu": "AMD64 Family 23 Model 17 Stepping 0, AuthenticAMD",
+    "python": "3.13.17",
+    "nucleos_logicos": 4
+  },
+  "alcance": "Cliente WebSocket sintético confirma após aplicar em memória; não inclui renderização do navegador. Loopback, não LAN. Gerador M5 é simulador.",
+  "rx_na_janela": {
+    "principal": {
+      "rx": 7562,
+      "rejeitado": 0,
+      "duplicado": 0,
+      "admitido": 7562,
+      "descartado_antes": 0
+    },
+    "cep": {
+      "rx": 289147,
+      "rejeitado": 0,
+      "duplicado": 0,
+      "admitido": 289147,
+      "descartado_antes": 0
+    }
+  },
+  "filas_acumulado": {
+    "telemetria": {
+      "cap": 512,
+      "max": 2,
+      "admitido": 8992,
+      "processado": 8992,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "eventos": {
+      "cap": 128,
+      "max": 0,
+      "admitido": 0,
+      "processado": 0,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "controle": {
+      "cap": 32,
+      "max": 2,
+      "admitido": 168,
+      "processado": 168,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "cep_snapshots": {
+      "cap": 32,
+      "max": 1,
+      "admitido": 5029,
+      "processado": 5029,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "cep_controle": {
+      "cap": 128,
+      "max": 1,
+      "admitido": 6,
+      "processado": 6,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    }
+  },
+  "latencia_cliente": {
+    "n": 7392,
+    "media_ms": 101.49,
+    "p50_ms": 106.0,
+    "p95_ms": 179.0,
+    "p99_ms": 193.0,
+    "max_ms": 243.57
+  },
+  "cliente_ws": {
+    "snapshots": 1,
+    "deltas": 240,
+    "lacunas": 0,
+    "bytes": 4580207,
+    "maior_lote": 205360
+  },
+  "revisoes": {
+    "enviadas": 231,
+    "confirmadas": 232,
+    "ressincronizacoes": 0
+  },
+  "memoria_mib": {
+    "inicio": 93.0,
+    "fim": 94.2,
+    "max": 94.2,
+    "serie": [
+      93.2,
+      93.2,
+      93.1,
+      93.3,
+      93.3,
+      93.4,
+      93.6,
+      93.6,
+      93.7,
+      93.7,
+      93.8,
+      94.0,
+      94.0,
+      94.0,
+      94.0,
+      94.0,
+      94.0,
+      94.0,
+      94.2,
+      94.2,
+      94.2,
+      94.2,
+      94.2
+    ]
+  },
+  "cep": {
+    "produtores": [
+      {
+        "id": "g1-m5",
+        "sessao": "21636369-8b52-4b4a-97b7-50923ceb3ffd",
+        "qualidade": "sincronizada",
+        "manifesto_n": 5107,
+        "idade_sync_s": 2.9,
+        "sessao_desde_ms": 1794940900367.2114,
+        "alarmes_ativos": 100,
+        "vinculos_casa_alarme": 100000,
+        "casas_distintas": 100000,
+        "sessoes_aposentadas": 0,
+        "contadores": {
+          "aplicados": 5029,
+          "versao_antiga": 0,
+          "reabertura_antiga": 0,
+          "sessao_aposentada": 0,
+          "manifesto_antigo": 0,
+          "capacidade_alarmes": 0,
+          "fins": 0,
+          "manifestos": 5,
+          "inicios": 1,
+          "trocas_de_sessao": 0
+        }
+      }
+    ],
+    "montagens_abertas": 1,
+    "identidades_retidas": 5386,
+    "estatisticas": {
+      "partes_admitidas": 325365,
+      "versoes_completas": 5029,
+      "latencia_montagem_ms_ultima": 10,
+      "montagens_expiradas": 357
+    }
+  },
+  "degradacoes": [],
+  "balanco_rx_fecha": {
+    "principal": true,
+    "cep": true
+  },
+  "balanco_filas_fecha": {
+    "telemetria": true,
+    "eventos": true,
+    "controle": true,
+    "cep_snapshots": true,
+    "cep_controle": true
+  },
+  "socket_cep": {
+    "bind": "127.0.0.1:53205",
+    "ok": true,
+    "erros": 0,
+    "rcvbuf_solicitado": 4194304,
+    "rcvbuf_efetivo": 4194304
+  },
+  "mus": 8,
+  "pontos": 26976,
+  "gerador_m5": []
+}

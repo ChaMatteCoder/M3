@@ -1,0 +1,23 @@
+{
+  "profile_id": "external-rms-ma-demo-1",
+  "status": "declarative_design_not_implemented_loader",
+  "selector": {
+    "endpoint_profile": "external-rms-ma-demo-1"
+  },
+  "codec": "json",
+  "producer_id": "g1-mu-001",
+  "mu_id_map": {
+    "rele-01": "g1-mu-001"
+  },
+  "mu_id_path": "relay",
+  "time_path": "timestamp",
+  "quantity": "current_rms",
+  "unit_in": "mA",
+  "unit_out": "A",
+  "scale": 0.001,
+  "sample_paths": {
+    "A": "currents_rms_ma.a",
+    "B": "currents_rms_ma.b",
+    "C": "currents_rms_ma.c"
+  }
+}

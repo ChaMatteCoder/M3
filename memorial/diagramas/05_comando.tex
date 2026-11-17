@@ -1,0 +1,17 @@
+\begin{tikzpicture}
+\node[st] (req) at (0,0) {SOLICITADO};
+\node[stfocus] (sent) at (0,-2.2) {ENVIADO};
+\node[st] (acc) at (0,-4.4) {ACEITO};
+\node[stfocus] (obs) at (0,-6.8) {ESTADO OBSERVADO};
+\node[st] (rej) at (-4.8,-3.3) {REJEITADO};
+\node[st] (unc) at (4.8,-4.4) {NÃO CONFIRMADO};
+\draw[ar] (req)--node[lab,right]{válido / transmitir uma vez}(sent);
+\draw[ar] (req.west)-|node[lab,pos=.3,above]{inválido / não enviar}(rej.north);
+\draw[ar] (sent)--node[lab,right]{aceite correlacionado}(acc);
+\draw[ar] (sent.west)--node[lab,above,sloped]{retorno negativo}(rej.north east);
+\draw[ar] (sent.east)-|node[lab,pos=.6,right]{1 s sem aceite ou\\2 s sem estado}(unc.north);
+\draw[ar] (acc)--node[lab,right]{estado + ID compatíveis}(obs);
+\draw[ar] (acc)--node[lab,above]{2 s desde envio}(unc);
+\draw[ar] (sent.south west)--(-2.4,-2.95)--node[lab,left]{estado + ID\\sem aceite}(-2.4,-6.8)--(obs.west);
+\draw[ar] (unc.south)|-node[lab,pos=.75,below]{retorno compatível tardio}(obs.east);
+\end{tikzpicture}

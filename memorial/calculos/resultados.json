@@ -1,0 +1,147 @@
+{
+  "scope": "Reproducible planning arithmetic and serialized synthetic payload sizes, not product measurements.",
+  "payload_sizes_from_canonical_fixtures": {
+    "measurement": 485,
+    "protection": 330,
+    "geographic_event": 360,
+    "switch_state": 350,
+    "command": 283,
+    "command_ack": 305,
+    "supervisor_state": 497
+  },
+  "nominal": {
+    "mus": 8,
+    "rx_rates": {
+      "measurement": 160,
+      "protection": 2,
+      "geographic_event": 10,
+      "switch_state_heartbeat": 8,
+      "command_ack": 0.2,
+      "switch_state_after_command": 0.2
+    },
+    "tx_rates": {
+      "supervisor_state": 18,
+      "command": 0.2
+    },
+    "rx_total_per_second": 180.4,
+    "tx_total_per_second": 18.2,
+    "sample_total_per_second": 480,
+    "rx_payload_bytes_per_second": 84791.0,
+    "tx_payload_bytes_per_second": 9002.6,
+    "m3_payload_mbps": 0.7503488,
+    "m3_l3_mbps": 0.7948352,
+    "m3_wire_hypothesis_mbps": 0.8552096,
+    "m3_reserved_mbps": 1.7104192,
+    "m3_reserved_if_every_packet_1200_bytes_mbps": 4.0228416,
+    "project_fanout_wire_hypothesis_mbps": 2.2784416,
+    "project_fanout_reserved_mbps": 4.5568832,
+    "points_per_series": 1201,
+    "points_total": 28824,
+    "full_ui_snapshot_bytes_synthetic": 632447,
+    "delta_ui_bytes_synthetic": 4149,
+    "ui_delta_bytes_per_second_per_client": 20745.0,
+    "ui_ack_bytes_per_second_per_client": 300.0,
+    "ui_naive_full_snapshot_bytes_per_second_per_client": 3162235.0,
+    "memory_backend_budget_bytes": {
+      "series_python_budget": 3689472,
+      "projection_compact_budget": 691776,
+      "two_serialized_full_snapshot_buffers": 1264894,
+      "queue_capacity_budget": 3353600,
+      "event_history_budget": 1024000,
+      "command_history_budget": 512000,
+      "dedup_capacity_budget": 25600000,
+      "websocket_queue_budget": 16596,
+      "other_structures_reserve": 16777216
+    },
+    "memory_backend_subtotal_mib": 50.477556229,
+    "browser_data_budget_mib_per_client": 30.67736721,
+    "queue_required_under_hypotheses": {
+      "telemetry": 80,
+      "events": 103,
+      "control": 5,
+      "m4": 105
+    },
+    "telemetry_queue_equivalent_seconds": 3.2,
+    "dedup_entries_for_60s": 10824.0,
+    "dedup_entries_with_margin": 12989,
+    "old_10000_cache_effective_seconds": 55.432372506,
+    "cpu_utilization_hypothesis": 0.20904,
+    "test_records_30min": 324720,
+    "test_log_mib_hypothesis": 24.774169922
+  },
+  "stress": {
+    "mus": 32,
+    "rx_rates": {
+      "measurement": 640,
+      "protection": 2,
+      "geographic_event": 10,
+      "switch_state_heartbeat": 32,
+      "command_ack": 0.2,
+      "switch_state_after_command": 0.2
+    },
+    "tx_rates": {
+      "supervisor_state": 42,
+      "command": 0.2
+    },
+    "rx_total_per_second": 684.4,
+    "tx_total_per_second": 42.2,
+    "sample_total_per_second": 1920,
+    "rx_payload_bytes_per_second": 325991.0,
+    "tx_payload_bytes_per_second": 20930.6,
+    "m3_payload_mbps": 2.7753728,
+    "m3_l3_mbps": 2.9381312,
+    "m3_wire_hypothesis_mbps": 3.1590176,
+    "m3_reserved_mbps": 6.3180352,
+    "m3_reserved_if_every_packet_1200_bytes_mbps": 14.7180096,
+    "project_fanout_wire_hypothesis_mbps": 8.8139296,
+    "project_fanout_reserved_mbps": 17.6278592,
+    "points_per_series": 1201,
+    "points_total": 115296,
+    "full_ui_snapshot_bytes_synthetic": 2529647,
+    "delta_ui_bytes_synthetic": 16389,
+    "ui_delta_bytes_per_second_per_client": 81945.0,
+    "ui_ack_bytes_per_second_per_client": 300.0,
+    "ui_naive_full_snapshot_bytes_per_second_per_client": 12648235.0,
+    "memory_backend_budget_bytes": {
+      "series_python_budget": 14757888,
+      "projection_compact_budget": 2767104,
+      "two_serialized_full_snapshot_buffers": 5059294,
+      "queue_capacity_budget": 3353600,
+      "event_history_budget": 1024000,
+      "command_history_budget": 512000,
+      "dedup_capacity_budget": 25600000,
+      "websocket_queue_budget": 65556,
+      "other_structures_reserve": 16777216
+    },
+    "memory_backend_subtotal_mib": 66.677721024,
+    "browser_data_budget_mib_per_client": 74.709334373,
+    "queue_required_under_hypotheses": {
+      "telemetry": 320,
+      "events": 103,
+      "control": 17,
+      "m4": 111
+    },
+    "telemetry_queue_equivalent_seconds": 0.8,
+    "dedup_entries_for_60s": 41064.0,
+    "dedup_entries_with_margin": 49277,
+    "old_10000_cache_effective_seconds": 14.611338399,
+    "cpu_utilization_hypothesis": 0.79284,
+    "test_records_30min": 1231920,
+    "test_log_mib_hypothesis": 93.988037109
+  },
+  "local_latency_budget_hypothesis_ms": 270.0,
+  "auxiliary_interpreter_sample_not_product": {
+    "python": "3.12.14",
+    "platform": "Linux",
+    "pointer_bits": 64,
+    "tuple_bytes": 56,
+    "integer_bytes": 32,
+    "float_bytes": 24
+  },
+  "design_parameters": {
+    "dedup_capacity": "50000; modeled H32 window with 20% entry margin",
+    "telemetry_queue": "512; modeled H32 pause/burst requires 320 entries",
+    "telemetry_max_age_ms": 250,
+    "engineering_baseline": "Project engineering baseline: MEM-M3-001, revision 2.0, 2026-10-30"
+  }
+}

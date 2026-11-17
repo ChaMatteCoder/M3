@@ -1,0 +1,19 @@
+\begin{tikzpicture}
+\node[entry] (i) at (-5,0) {};
+\node[st] (p) at (-2.7,0) {PARADO};
+\node[st] (init) at (2.7,0) {INICIALIZANDO};
+\node[stfocus] (op) at (2.7,-2.7) {OPERACIONAL};
+\node[st] (fail) at (-2.7,-2.7) {FALHA DE\\CONFIGURAÇÃO};
+\node[st] (deg) at (2.7,-5.4) {DEGRADADO};
+\node[st] (end) at (-2.7,-5.4) {ENCERRANDO};
+\draw[ar] (i)--(p);
+\draw[ar] (p)--node[lab,above]{iniciar}(init);
+\draw[ar] (init)--node[lab,right]{configuração válida}(op);
+\draw[ar] (init.south west)--node[lab,above,sloped]{erro impeditivo}(fail.north east);
+\draw[ar] (fail.north)--node[lab,left]{corrigir e reiniciar}(p.south);
+\draw[ar] (op.south west)--node[lab,left]{perda de canal / excesso}(deg.north west);
+\draw[ar] (deg.north east)--++(1,0)|-node[lab,pos=.7,right]{recuperação verificada}(op.east);
+\draw[ar] (deg)--node[lab,above]{parar}(end);
+\draw[ar] (op.west)--++(-.8,0)|-node[lab,pos=.7,right]{parar}(end.north);
+\draw[ar] (end.west)--++(-1.5,0)|-node[lab,pos=.7,left]{recursos liberados}(p.west);
+\end{tikzpicture}

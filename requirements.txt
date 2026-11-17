@@ -1,0 +1,5 @@
+# Dependências de execução do supervisório M3 (backend).
+# As versões exatas efetivamente instaladas ficam em requirements.lock.txt (pip freeze).
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+websockets>=13,<17

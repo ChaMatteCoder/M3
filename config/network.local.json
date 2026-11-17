@@ -1,6 +1,10 @@
 {
   "status": "proposed_not_group_approved",
   "mode": "individual_loopback",
+  "node_id": "g1-m3",
+  "catalog": "catalog.demo.json",
+  "area": "area.demo.m3_m5.json",
+  "basemap": "geo/uberlandia_ibge.geojson",
   "m3_udp_bind": {
     "host": "127.0.0.1",
     "port": 53003
@@ -9,6 +13,12 @@
     "host": "127.0.0.1",
     "port": 8000
   },
+  "http_allowed_origins": [
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173"
+  ],
   "routes": {
     "m2_local": {
       "host": "127.0.0.1",
@@ -90,15 +100,24 @@
     "ui_snapshot_limit_bytes": 8388608,
     "ui_delta_limit_bytes": 1048576,
     "max_ws_clients": 2,
-    "ws_queue_per_client": 2
+    "ws_queue_per_client": 2,
+    "m4_summary_period_ms": 1000
   },
   "m5_cep_bind": {
     "host": "127.0.0.1",
     "port": 53005
   },
+  "m5_cep_producers": [
+    {
+      "id": "g1-m5",
+      "hosts": [
+        "*"
+      ]
+    }
+  ],
   "integration_profile_status": "CEP 0.4 without ACK, periodic full-state and session manifest; runtime capacity unproven",
   "m6_integration": {
-    "mode": "planned_separate_process_simulator",
+    "mode": "separate_process_simulator",
     "feedback": "simulated",
     "physical_integration": "requires_separate_qualification"
   },
@@ -128,8 +147,59 @@
     "M1": "profiles/m1_heitor_rms_v0_1.json",
     "M2": "profiles/m2_uri_v0_1.json"
   },
+  "m1_heitor": {
+    "enabled": true,
+    "bind": {
+      "host": "127.0.0.1",
+      "port": 53001
+    },
+    "accept_on_main_port": true,
+    "discover_unknown_origins": true,
+    "origins": []
+  },
+  "external_endpoints": [
+    {
+      "enabled": true,
+      "profile": "profiles/external_rms_ma.example.json",
+      "bind": {
+        "host": "127.0.0.1",
+        "port": 53013
+      }
+    }
+  ],
+  "m2": {
+    "mu_ids": {
+      "1": "g1-mu-001",
+      "2": "g1-mu-002",
+      "3": "g1-mu-003"
+    },
+    "parameter_wait_ms": 1000,
+    "parameters": {
+      "pickup_F50": {
+        "label": "Pickup ANSI 50 (instantâneo)",
+        "unit": "A",
+        "min": 0.1,
+        "max": 1000.0,
+        "status": "faixa_candidata_a_qualificar_IC-06"
+      },
+      "pickup_F51": {
+        "label": "Pickup ANSI 51 (temporizado)",
+        "unit": "A",
+        "min": 0.1,
+        "max": 1000.0,
+        "status": "faixa_candidata_a_qualificar_IC-06"
+      },
+      "dial_F51": {
+        "label": "Dial de tempo ANSI 51",
+        "unit": "",
+        "min": 0.01,
+        "max": 10.0,
+        "status": "faixa_candidata_a_qualificar_IC-06"
+      }
+    }
+  },
   "rms_urgent_projection": {
-    "status": "design_not_runtime_implementation",
+    "status": "implemented_bounded_bucket_projection",
     "bucket_ms": 50,
     "values": [
       "minimum",

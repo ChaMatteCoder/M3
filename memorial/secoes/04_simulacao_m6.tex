@@ -1,0 +1,23 @@
+\clearpage\subsection{Bancada de simulação e integração M6}
+Para desenvolvimento e verificação de M3-RF-07/08, especifica-se um \textbf{simulador M6 em processo separado}, utilizando o transporte e o contrato de atuação do M3. A integração com dispositivo físico externo utiliza o perfil correspondente e evidências próprias, preservando a identificação da origem do feedback.
+
+\begin{tabularx}{\linewidth}{@{}L{35mm}Y@{}}
+\toprule
+Elemento & Comportamento planejado\\
+\midrule
+Estado por chave & Catálogo de IDs e posição inicial explícita; publicar \code{switch_state} com \code{feedback: simulated}.\\
+Recepção & Escutar a porta candidata 53006 e conferir destino, ação absoluta e identidade do comando.\\
+Aceite e posição & Responder ao emissor; aceite e mudança de posição são eventos separados. Atraso determinístico configurável.\\
+Repetição/conflito & Repetir retorno sem reaplicar o mesmo comando; detectar conteúdo divergente sob o mesmo ID.\\
+Injeção de falhas & Rejeição, ausência de ACK, ausência de estado, resposta tardia, estado divergente e reinício.\\
+Proteção do M2 & Perfil específico poderá mapear MU--chave; a arbitragem com comando manual deve ser explícita e ensaiada.\\
+Evidência & Log do simulador e do M3, configuração, sequência de entradas e versão. Não atribuir ao simulador contato físico.\\
+\bottomrule
+\end{tabularx}
+
+\subsubsection{Critérios de saída e limitação}
+O caminho mínimo é: interface solicita ação; pacote chega ao processo M6 simulado; este registra e responde; M3 correlaciona aceite e posição; a interface apresenta origem simulada. Um teste de domínio que chama uma função internamente não substitui esse ensaio de rede entre processos.
+
+A integração com bancada externa terá perfil, origem, IDs e resultados próprios. Não será ativada simultaneamente à simulação para a mesma chave sem seleção explícita da fonte. Compartilhar uma porta com outro programa ou aceitar posições de duas origens sem critério produziria estado ambíguo.
+
+\nota{Alcance da verificação}{A bancada simulada verifica os caminhos de comando, recepção, correlação e apresentação do M3. A comprovação de atuação física exige integração com o dispositivo e ensaio específico; resultados simulados são identificados como tais.}

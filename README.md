@@ -1,105 +1,114 @@
-# M3 · Supervisório — Sistemas Computacionais em Tempo Real (UFU)
+# Supervisório do Módulo 3 (M3)
 
-Módulo 3 do "Sistema de monitoramento de plantas elétricas" (proposta de trabalho do
-Prof. Alan Petrônio Pinheiro). Implementa o projeto do memorial **MEM-M3-001 rev. 2.0**
-([PDF](docs/memorial/Memorial_Engenharia_Modulo3_v2_0.pdf)), que é a fonte de requisitos,
-arquitetura e contratos deste repositório. Fontes consultadas: [docs/REFERENCIAS.md](docs/REFERENCIAS.md).
+Implementação do produto especificado no memorial de engenharia **MEM-M3-001 rev. 2.0**: fontes LaTeX, contratos e
+scripts em [`memorial/`](memorial/); PDF compilado, ZIP original e referências da disciplina em [`docs/`](docs/).
+O supervisório recebe correntes RMS por MU, avisos de proteção, estados de chaves e alarmes geográficos,
+apresenta gráficos por MU, unifilar, estados e comandos M6 e o mapa de alarmes CEP, e publica estado ao M4.
 
-## O que esta base já faz
+> **Alcance desta versão (0.1.0):** os seis itens do escopo, os oito requisitos de integração e os de qualidade
+> estão implementados e verificados contra **simuladores controlados** em processos separados. A integração com os
+> módulos reais dos colegas (M1 Heitor, M2 Thiago, M4 Anderson, M5 Gabriel) e com um M6 físico **não foi ensaiada**:
+> continua dependendo das condições IC-01 a IC-06 do memorial.
 
-Caminho completo de corrente RMS (primeiro marco do cronograma do memorial):
+## Execução rápida (Windows)
 
-`MU (UDP, SCTR-JSON 1.0) → validação estrita → estado único → WebSocket → gráfico por MU`
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1   # .venv + dependências fixadas + build da interface
+powershell -ExecutionPolicy Bypass -File scripts\demo.ps1       # backend + M1, M2, M4, M5 e M6 simulados; abre o navegador
+powershell -ExecutionPolicy Bypass -File scripts\parar.ps1      # encerra a demonstração
+powershell -ExecutionPolicy Bypass -File scripts\testes.ps1     # campanha automatizada + relatório em evidencias\
+```
 
-- Inventário e um gráfico por MU, com descoberta automática pela primeira mensagem válida
-  (M3-RF-01 a 04); MU fora do catálogo aparece com "vínculo pendente".
-- Mensagens inválidas são rejeitadas com código de diagnóstico, sem afetar as válidas (M3-RQ-01).
-- Filas, histórico e clientes com limites explícitos (M3-RQ-03); dado antigo marcado como
-  desatualizado por texto e símbolo, não só cor (M3-RQ-04).
+Interface: <http://127.0.0.1:8000/> (somente loopback). Só o backend, sem simuladores: `.venv\Scripts\python.exe -m backend`.
 
-## O que ainda não existe
+Ferramentas instaladas nesta máquina: Python 3.13.17 (usuário), Node.js 26.13.1 LTS em `%LOCALAPPDATA%\Programs\nodejs`
+(zip oficial com SHA-256 conferido) e Git 2.56. Versões exatas das bibliotecas: [`requirements.lock.txt`](requirements.lock.txt)
+e [`frontend/package-lock.json`](frontend/package-lock.json).
 
-| Item do escopo | Situação |
+### Roteiro de demonstração
+
+| Item do escopo | O que fazer na interface |
 |---|---|
-| Unifilar com últimos valores (ESC-03) | não implementado |
-| Estado das chaves M6 (ESC-04) e comandos (ESC-05) | não implementado; `switch_state`/`command_ack` são validados e apenas contados |
-| Mapa de eventos M5 / perfil CEP 0.4 (ESC-06) | não implementado |
-| Perfis externos M1 (Heitor) e M2, saída para M4, parametrização 100/11 | não implementado; só o contrato canônico é aceito |
-| Projeção por janelas para a cadência urgente de 1 ms | não implementada (há apenas um teto de pontos por série) |
-| Medição de latência p95 (VQ-02) e ensaios de carga | não realizados |
+| ESC-01/02 gráficos por MU e descoberta | Aba **Medições RMS**. Com a demo no ar, rode `.venv\Scripts\python.exe -m simulators.m1_mu --ids g2-mu-099 --invalida-primeiro`: a MU nova aparece sozinha, com "vínculo pendente". |
+| ESC-03 unifilar | Aba **Unifilar e comandos**: valores por fase junto de cada casa, qualidade e idade. |
+| ESC-04/05 estados e comandos M6 | Clique numa chave → *Abrir…* → confirmar. Andamento: Enviado → Aceito → Estado observado (latências em ms). A corrente da carga vai a 0 A (modelo da bancada simulada). |
+| Proteção M2 | Aba **Proteção e parâmetros**: `pickup_F50 = 25` para `g1-mu-003` → 100/11 reconhecido → trip → o M6 simulado abre Q3; *Fechar* Q3 é rejeitado enquanto houver trip. |
+| ESC-06 mapa CEP | Aba **Mapa de eventos**: 3 alarmes (50 casas, 1000 casas em 63 partes, 2 casas sobrepostas), retomadas parciais a cada 15 s, manifesto `SESSAO_CEP` a cada 10 s. |
+| Falhas do M6 | `.venv\Scripts\python.exe -m simulators.m6_chaves --falha sem_ack` (ou `rejeitar`, `sem_estado`, `tardio`, `divergente`, `mudo`) no lugar do M6 da demo. |
+| Diagnóstico | Aba **Diagnóstico**: balanço de recepção por endpoint, filas, rejeições por código, latência por ACK, memória, sockets; botão *Baixar evidência*. |
 
-Nenhum resultado aqui é ensaio físico: os dados vêm de simulador.
+## Arquitetura (conforme o memorial)
 
-## Como executar (Windows)
-
-Requisitos: Python ≥ 3.12 e Node.js ≥ 20. Versões usadas no primeiro build: Python 3.14.7, Node 24.21.0.
-
-```bash
-python -m venv .venv
 ```
-
-```bash
-.venv\Scripts\python -m pip install -r requirements.lock.txt
+UDP 53003 (SCTR-JSON, M2 por URI, M1 achatado) ─┐
+UDP 53001 (M1 Heitor) · 53013 (perfil em mA) ───┤→ perfis/validação → Coordenador (único dono do estado) → saída UDP: M6 53006, M4 53004, M2 53002
+UDP 53005 CEP → [processo dedicado: parse + montagem] ─(versões completas)─┘            │
+                                                                                         └→ API local HTTP/WebSocket 8000 → interface React
 ```
-
-```bash
-npm --prefix frontend ci
-```
-
-```bash
-npm --prefix frontend run build
-```
-
-Iniciar o supervisório (HTTP em `127.0.0.1:8000`, UDP em `127.0.0.1:53003`) e abrir http://127.0.0.1:8000:
-
-```bash
-.venv\Scripts\python -m backend
-```
-
-Em outro terminal, simular 3 MUs (10, 20 e 30 A, como no caso VD-01):
-
-```bash
-.venv\Scripts\python -m simulators.m1_mu --mus 3 --rate 10
-```
-
-Para ver a descoberta de uma MU nova sem reiniciar (VD-02):
-
-```bash
-.venv\Scripts\python -m simulators.m1_mu --mus 1 --prefix g2-mu- --start-index 99 --no-clock
-```
-
-Testes e validação estática dos contratos:
-
-```bash
-.venv\Scripts\python -m pytest
-```
-
-```bash
-.venv\Scripts\python contratos/tools/validar_contratos.py
-```
-
-Desenvolvimento da UI com recarga: `npm --prefix frontend run dev` (porta 5173, com proxy para o backend).
-
-## Organização (seção "Organização do código" do memorial)
 
 | Pasta | Conteúdo |
 |---|---|
-| `backend/domain` | modelo interno e estado (inventário, séries RMS, retenção) — sem I/O |
-| `backend/application` | coordenador: único dono das mutações, filas limitadas, lotes para a UI |
-| `backend/adapters` | UDP, contrato SCTR-JSON (schema + checagens), API HTTP/WebSocket |
-| `frontend` | React + ECharts; aplica snapshot e deltas, pede ressincronização em lacunas |
-| `config` | rotas/limites (`network.local.json`) e catálogo de vínculos (`catalog.demo.json`) usados na execução |
-| `contratos` | cópia fiel dos contratos do memorial: schema, exemplos, perfis e validador |
-| `simulators` | fontes determinísticas dos papéis externos (por ora, M1) |
-| `tests` | verificação por requisito (contrato, domínio, caminho UDP→UI) |
-| `docs` | memorial (PDF e LaTeX) e referências |
+| `backend/domain` | Inventário/séries RMS, catálogo, chaves e comandos, proteção, eventos, parametrização 100/11, ciclo CEP |
+| `backend/application` | Coordenador: filas limitadas por classe, contabilidade auditável, projeção M4, snapshot/deltas por revisão, latência por ACK |
+| `backend/adapters` | JSON estrito, contrato SCTR-JSON 1.0, perfis M1/M2/mA, perfil CEP 0.4, adaptador CEP dedicado, UDP, API |
+| `frontend/` | React 18 + ECharts (um gráfico por MU) + Leaflet (Canvas), servida pronta em `frontend/dist` |
+| `simulators/` | M1 (canônico, Heitor, mA), M2 (proteção, 200/3, 200/4, 100/11), M4 (validador), M5 (CEP demo e carga), M6 (falhas injetáveis) |
+| `config/` | Rede/limites, catálogo `demo-1`, área M3–M5, perfis, contorno municipal do IBGE com proveniência |
+| `tests/` | 106 testes por requisito (domínio, API/WebSocket e rede entre processos) |
+| `scripts/` | Instalação, build, demo, testes, relatório, ensaio de carga e perfil de CPU do CEP |
 
-Decisões que vêm do memorial: um único worker (ADR-02), JSON canônico + perfis (ADR-03),
-UDP configurável (ADR-04), retenção só em memória com limites (ADR-08). Os limites em
-`config/network.local.json` são hipóteses de dimensionamento a qualificar em ensaio.
+## Verificação e evidências
 
-## Entregáveis da disciplina
+`scripts\testes.ps1` gera `evidencias/relatorio-testes-*.md` com a matriz VD/VI/VQ. Última execução:
+**106 testes, 0 falhas**, cobrindo VD-01..06, VI-01..08 e VQ-01..05 (VQ-06 é verificado por inspeção deste pacote).
+O ensaio VI-06 sobe o backend e o M6 simulado como processos reais e conclui o ciclo
+comando → aceite → estado correlacionado por UDP, além de montar 1000 casas recebidas em ordem invertida sem enviar ACK ao M5.
 
-Código em repositório Git, relatório técnico em PDF (requisitos com foco em STR, diagramas,
-algoritmos; modelo de sala ou IEEE 830) e apresentação de 10 a 20 min com demonstração.
-Avaliação: protótipo 70 %, projeto 30 %.
+### Prova antecipada de carga (`scripts/ensaio_carga.py`, 60 s de medição, loopback, mesma máquina)
+
+AMD Ryzen 3 PRO 2200G (4 núcleos), 8 GB, Windows 11. Cliente WebSocket sintético (sem renderização de navegador).
+
+| Cenário | Entrada no M3 | Latência local p50 / p95 / máx. | Versões CEP | Memória do backend |
+|---|---|---|---|---|
+| H8 + CEP 50 alarmes × 1000 casas | 163 msg/s + **3169 partes/s** | 106 / 191 / 231 ms | 3460 completas, **0 expiradas** em todo o ensaio, 0 rejeições | 74 MiB |
+| H8 + CEP 100 alarmes (margem) | 164 msg/s + **6450 partes/s** | 104 / 201 / 233 ms | janela de 60 s: 6073 completas, **131 expiradas (2,1%)** | 89 MiB |
+
+Na margem de 100 alarmes, o gerador M5 (também em Python, ~60 Mbit/s de JSON) disputa os mesmos 4 núcleos.
+Por isso, essa perda caracteriza o conjunto todo nesta máquina, e não só o M3. Com o M5 em outro computador, o ensaio
+precisa ser repetido na LAN (IC-03). As expirações aparecem como degradação na interface e preservam o último estado completo.
+Arquivos: `evidencias/ensaio_carga-*.json`.
+
+Navegador real (aba aberta durante a demo): p95 de 204 ms, 201/201 revisões confirmadas. A meta do memorial é p95 ≤ 500 ms.
+O ensaio de 30 min do VQ-02 ainda não foi executado; para isso, rode `scripts/ensaio_carga.py --duracao 1800 --alarmes 0`.
+
+## Decisões tomadas na implementação
+
+- **ADR-09 ativada (adaptador CEP em processo dedicado).** Num único processo, a margem de 100 alarmes perdia cerca de 30%
+  dos datagramas no sistema operacional, por falta de CPU. O perfil mostrou ~106 µs por parte depois de duas otimizações
+  (verificação de profundidade e finitude em uma passada; caminho rápido para coordenadas).
+  Uma thread de dreno foi testada e descartada, porque a disputa do GIL piorava a recepção.
+  Os resultados anteriores estão em `evidencias/historico_antes_adr09/`. Para operar sem o processo dedicado:
+  `"m5_cep_isolation": "local"`.
+- **Ordem de aplicação CEP = ordem de admissão.** Um manifesto recebido depois de um alarme completo era aplicado antes dele.
+  Isso deixava o alarme sem geometria até a sincronização seguinte. Encontrado no ensaio de rede, corrigido e coberto por teste.
+- **Latência por cliente** conta só as revisões publicadas depois da conexão. O snapshot inicial mediria o tempo até a aba
+  abrir, não o caminho de atualização.
+- **Base cartográfica:** contorno municipal de Uberlândia (IBGE, API de malhas v3), salvo localmente com SHA-256 e proveniência.
+  Ruas do OpenStreetMap são uma camada opcional, desligada por padrão.
+- **Convenções candidatas, ainda a qualificar com os colegas:** retorno 100/11 = mesmo objeto com `reconhecimento: true`;
+  faixas de pickup/dial (0,1 a 1000 A; 0,01 a 10); mapa `idMU` 1..3 → `g1-mu-001..003`; `tipo_curva` indisponível
+  enquanto não houver codificação numérica (IC-06).
+
+## Pendências para a integração real
+
+| Condição | O que falta |
+|---|---|
+| IC-01 M1/M2 | Capturar amostras reais; configurar `m1_heitor.origins` (origem de rede → MU) e o `event_value_map` do 200/3 |
+| IC-02 M4 | Confirmar campos e endpoint consumidos pelo M4 do Anderson |
+| IC-03/04 M5 | Ensaiar com o M5 do Gabriel na LAN (broadcast 53005), medir rajadas reais e identificar o produtor em `m5_cep_producers` |
+| IC-05 M6 | Contrato de retorno, idempotência e arbitragem com o dispositivo real; posição física ≠ feedback de software |
+| IC-06 M2 | Faixas, codificação de curva e semântica do reconhecimento 100/11 |
+| VQ-02 | Ensaio H8 de 30 min com navegador e registro do ambiente |
+
+Para a LAN, ajuste `config/network.local.json`: hosts/broadcast em `routes`, `broadcast_enabled` e os `bind` de entrada.
+O HTTP continua em loopback.

@@ -1,0 +1,32 @@
+\begin{tabularx}{\linewidth}{@{}L{29mm}Y@{}}
+\toprule
+Termo & Definição no projeto\\
+\midrule
+MU & Unidade de medição identificada nas mensagens. Seu vínculo com o ativo é configurado.\\
+Ativo & Elemento do circuito ou casa/carga identificada no catálogo.\\
+RMS & Valor eficaz declarado pelo produtor, distinto de amostra instantânea de forma de onda.\\
+Perfil & Regras de interpretação de estrutura, identidade, unidade, tempo e estados de um formato conhecido.\\
+Catálogo & Relações MU--ativo--chave, conexões do circuito e posições geográficas.\\
+Snapshot / delta & Projeção completa coerente / lote incremental identificado por revisão.\\
+Estado observado & Posição reportada pelo M6, com origem do feedback e qualidade identificadas.\\
+ACK & Retorno de aplicação; a semântica depende do contrato: aceite de comando ou aplicação de revisão na interface. O perfil CEP não utiliza ACK.\\
+Working set & Memória residente do processo observada no ambiente de ensaio.\\
+WCET & Pior tempo de execução estabelecido por análise ou garantia, distinto do maior tempo observado em um ensaio.\\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Organização dos artefatos}
+\begin{tabularx}{\linewidth}{@{}L{42mm}Y@{}}
+\toprule
+Arquivo/pasta & Função\\
+\midrule
+\path{main.tex} & Entrada do projeto LaTeX. Compilação com pdfLaTeX.\\
+\path{diagramas/} & Figuras vetoriais e modelos de comportamento editáveis em TikZ.\\
+\path{secoes/} & Requisitos, arquitetura, interfaces, cálculos e plano de verificação/execução.\\
+\path{contratos/} & Especificações JSON, schemas, fixtures, perfis, configurações e validação estática.\\
+\path{calculos/} & Parâmetros, resultados e valores incorporados ao documento.\\
+\path{tools/calcular.py} & Dimensionamento H8/H32 e tamanhos dos exemplos sintéticos.\\
+\path{tools/analisar_integracao.py} & Análise CEP de bytes, partes, remontagem e recursos.\\
+\path{README.md} & Instruções de compilação e reprodução das análises.\\
+\bottomrule
+\end{tabularx}

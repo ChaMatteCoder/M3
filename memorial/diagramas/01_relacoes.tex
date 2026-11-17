@@ -1,0 +1,19 @@
+\begin{tikzpicture}
+\node[st] (m1) at (0,0) {M1 / Heitor\\RMS e flags};
+\node[st] (m2) at (-4,-2.4) {M2 / Thiago\\Proteção};
+\node[st] (m4) at (4,-2.4) {M4 / Anderson\\Consultas e filtro};
+\node[stfocus] (m3) at (0,-5.2) {M3 / Matheus\\Supervisão};
+\node[st] (m6) at (-4,-8) {M6 / externo\\Atuação e retorno};
+\node[st] (m5) at (4,-8) {M5 / Gabriel\\Eventos CEP};
+\draw[ar] (m1.west)-|node[lab,pos=.3,above]{medidas}(m2.north);
+\draw[ar] (m1.east)-|node[lab,pos=.3,above]{medidas}(m4.north);
+\draw[ar] (m1)--node[lab,pos=.62]{RMS}(m3);
+\draw[ar] (m2)--node[lab,above]{eventos / falhas}(m4);
+\draw[ar] (m2.south east)--node[lab,above,sloped]{200/3 e 200/4}(m3.north west);
+\draw[ar] (m3.north east)--node[lab,above,sloped]{estado M3}(m4.south west);
+\draw[ar] (m3.west)--++(-2.3,0)|-node[lab,pos=.75,below]{100/11}(m2.south);
+\draw[ar] (m2.west)--++(-.9,0)|-node[lab,pos=.75,above]{trip M2}(m6.west);
+\draw[ar] (m3.south west)--node[lab,above,sloped]{abrir / fechar}(m6.north east);
+\draw[ar] (m6.east)-|node[lab,pos=.32,below]{estado / retorno}(m3.south);
+\draw[ar] (m5.north west)--node[lab,above,sloped]{CEP / 53005}(m3.south east);
+\end{tikzpicture}

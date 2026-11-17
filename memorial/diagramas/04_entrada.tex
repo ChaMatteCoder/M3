@@ -1,0 +1,17 @@
+\begin{tikzpicture}
+\node[st] (rx) at (0,0) {Datagrama + origem\\tempo local};
+\node[st] (check) at (0,-1.9) {Limite, \mbox{UTF-8}, JSON\\e perfil explícito};
+\node[st] (cep) at (-3.7,-4.1) {CEP em partes\\montagem limitada};
+\node[st] (other) at (3.7,-4.1) {Mensagem completa\\ou controle único};
+\node[st] (norm) at (0,-6.3) {Validação semântica\\normalização};
+\node[stfocus] (dom) at (0,-8.3) {Admissão e estado\\UI / efeitos M4};
+\node[st,text width=23mm] (diag) at (5.6,-.8) {Rejeição / diagnóstico};
+\draw[ar] (rx)--(check);
+\draw[ar] (check)--node[lab,above,sloped]{multipartes}(cep);
+\draw[ar] (check)--node[lab,above,sloped]{demais perfis}(other);
+\draw[ar] (cep)--node[lab,above,sloped]{todas válidas}(norm);
+\draw[ar] (other)--(norm);
+\draw[ar] (norm)--node[lab,right]{dados admitidos}(dom);
+\draw[ar] (check.east)-|node[lab,pos=.4,above]{inválido}(diag.south);
+\draw[ar] (norm.east)--++(5.6,0)--node[lab,right]{inválido / sem recurso}(diag.south);
+\end{tikzpicture}

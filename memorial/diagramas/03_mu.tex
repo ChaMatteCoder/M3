@@ -1,0 +1,11 @@
+\begin{tikzpicture}
+\node[entry] (i) at (-4.8,0) {};
+\node[st] (none) at (0,0) {SEM DADO VÁLIDO};
+\node[stfocus] (fresh) at (-3,-3) {ATUAL};
+\node[st] (old) at (3,-3) {DESATUALIZADA};
+\draw[ar] (i)--node[lab,above]{origem identificada}(none);
+\draw[ar] (none)--node[lab,above,sloped]{RMS válida}(fresh);
+\draw[ar] (fresh)--node[lab,above]{idade local $>2$ s}(old);
+\draw[ar] (old.south)--++(0,-1.2)-|node[lab,pos=.5,below]{nova RMS válida / atualizar}(fresh.south);
+\draw[ar] (fresh.west)--++(-1,0)|-node[lab,pos=.5,left]{nova RMS}(fresh.north);
+\end{tikzpicture}

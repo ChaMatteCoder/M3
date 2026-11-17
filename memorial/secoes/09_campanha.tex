@@ -1,0 +1,96 @@
+\clearpage\subsection{Campanha independente e oráculos}
+O plano combina inspeção, análise, teste e demonstração, com origem e resultado por requisito \cite{nasa_matrix,nasa_plan}. Simuladores controlados tornam os resultados esperados conhecidos; não comprovam automaticamente interoperabilidade com um emissor real ainda não ensaiado.
+
+\begin{tabularx}{\linewidth}{@{}L{26mm}YL{36mm}@{}}
+\toprule
+Nível & Procedimento e propósito & Registro necessário\\
+\midrule
+Especificação & Validar schema, fixtures, vínculos e aritmética. Já executado, com alcance delimitado abaixo. & Scripts, parâmetros e relatórios.\\
+Domínio & Injetar dados normalizados sem rede; conferir identidade, buffers, ordem, vínculos, estado e correlação. & Entradas conhecidas e asserções por regra.\\
+UDP local & Reproduzir fontes sintéticas M1/M2/M5/M6; consumir saída M4 e comandos M6; conferir o caminho completo do M3. & Manifesto de envio, recepção, capturas e resultados por caso.\\
+Falhas/carga & H8 por 30 min, H32 de estresse, rajadas, dados inválidos, fonte ausente, cliente lento e retorno perdido. & Contadores, filas, memória, tempos e limites observados.\\
+Integração real & Testar amostras/perfis concretos do grupo ou de outro produtor conhecido, inclusive LAN/broadcast e origem do feedback M6. & Versões de ambos os lados, rede, entrada e conclusão limitada à integração.\\
+\bottomrule
+\end{tabularx}
+
+\subsubsection{Oráculos de correção}
+\begin{itemize}
+\item \textbf{Numérico:} valores de referência distintos por MU/fase; equivalência declarada entre 12300 mA e 12,3 A. Arredondamento visual não altera o dado do domínio.
+\item \textbf{Estado:} aberto/fechado é comparado ao estado reportado pelo M6; clique, trip e silêncio não são usados como posição por inferência.
+\item \textbf{Comando:} ID, ação e destino são conferidos no consumidor de teste; aceite, retorno de posição, rejeição e ausência de retorno recebem conclusões distintas.
+\item \textbf{Geográfico:} o conjunto de locais destacados corresponde à lista conhecida de ativos; um ID sem posição gera pendência explícita.
+\item \textbf{Tempo e perdas:} revisão aplicada e ACK causal relacionam recepção e apresentação. Fonte ``enviou N'' não equivale a receptor ``recebeu N''.
+\end{itemize}
+
+H8 exige que o produto exponha perdas e mantenha suas metas candidatas sem descartes internos nominais. H32 é ensaio adicional, não alegação de capacidade confirmada. Na LAN, lacunas anteriores à recepção e drops do sistema operacional serão investigados e reportados separadamente das rejeições internas do M3.
+
+\clearpage\subsection{Instrumentação, balanço e aceitação}
+\subsubsection{Contabilidade auditável}
+Cada datagrama recebido é classificado uma vez antes da fila, evitando que o mesmo descarte apareça em duas parcelas:
+\begin{equation}
+N_{rx}=N_{rejeitado}+N_{duplicado}+N_{admitido}+N_{descartado\ antes}.
+\end{equation}
+Para uma fila com ocupação inicial $Q_i$ e final $Q_f$:
+\begin{equation}
+N_{admitido}=N_{processado}+N_{descartado\ na\ fila}+Q_f-Q_i.
+\end{equation}
+Datagramas, amostras e eventos são contagens distintas. Um pacote de três fases pode gerar três amostras; um alarme com três casas é uma ocorrência com três locais afetados. Processamento pode resultar em diagnóstico/localização pendente, sem produzir ponto no gráfico.
+
+\subsubsection{Procedimento temporal proposto para VQ-02}
+\begin{enumerate}
+\item Fixar build, configuração, perfis, H8 e clientes; medir aquecimento separadamente e executar a janela de 30 min.
+\item Gerar ID e sequência conhecidos; registrar recepção monotônica, admissão, revisão, publicação e ACK de aplicação por cliente.
+\item Vincular o ACK aos pontos/estados aplicados. O frontend deve confirmar após o marco de atualização das vistas definido no ensaio; recebimento da mensagem, por si só, não basta.
+\item Calcular percentis empíricos, máximo e quantidade; publicar perdas, descartes, revisões não aplicadas e uso de recursos. Não chamar máximo observado de WCET.
+\end{enumerate}
+
+O M3 tem metas de apresentação de tempo real brando e observação de comandos; não implementa no supervisório a proteção crítica de M2. O orçamento de 270 ms não é um resultado experimental nem uma garantia de prazo para atuação física.
+
+\subsubsection{Portões de aceitação}
+\textbf{Projeto de engenharia:} mínimo rastreado; decisões/hipóteses justificadas; interfaces propostas identificadas; contas reproduzíveis; plano de comprovação e riscos; arquivos compiláveis e revisão de coerência.
+
+\textbf{Produto implementado:} executar os 20 casos VD/VI/VQ associados aos 24 requisitos, registrar passou/falhou/inconclusivo com evidências e limitações; demonstrar os seis itens mínimos e o pacote reproduzível. Falhas não desaparecem do relatório quando um caso é repetido; registrar motivo e versão da correção.
+
+\textbf{Validação de uso:} um operador deve localizar MU/ativo, interpretar último valor e qualidade, reconhecer evento geográfico, selecionar a chave correta e distinguir a solicitação de sua confirmação. A validação complementa a verificação de campos e tempos; não é substituída por uma tela esteticamente concluída.
+
+\clearpage\subsection{Evidências de projeto e registros de verificação}
+{\fontsize{9.5}{11.2}\selectfont\setlength{\parskip}{3pt}\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}L{16mm}YL{37mm}@{}}
+\toprule
+ID & Evidência desta revisão & Limite da conclusão\\
+\midrule
+E-01 & 33 checagens dos artefatos: nove fixtures válidas, 23 casos inválidos rejeitados e consistência cruzada de catálogo/correlação/perfil. & Não executa o M3, UDP ou UI.\\
+E-02 & Tamanho compacto das fixtures por classe, entre 283 e 497 bytes nos exemplos de referência usados nas taxas. & Não é tamanho máximo de todo payload válido nem média de tráfego real.\\
+E-03 & Aritmética reproduzida para H8/H32, snapshots/deltas sintéticos e inspeção auxiliar de objetos do interpretador. & Modela concepção; não mede processos do produto, rede ou navegador.\\
+E-05 & Análise estática do perfil CEP: tamanhos, divisão proposta e remontagem em memória. Relatório em \path{calculos/integracao_m5.json}. & Sem UDP, mapa ou simulador M6 executável.\\
+E-06 & 32 verificações offline de perfis externos e oráculos de sequência, manifesto e atualidade CEP. Relatório em \path{calculos/verificacao_integracao_final.json}. & Executa modelos de referência; não é teste do produto.\\
+E-04 & Compilação e inspeção do PDF e correspondência dos fontes/artefatos do pacote. & Verifica o documento, não o atendimento funcional do produto.\\
+\bottomrule
+\end{tabularx}
+
+\subsubsection{Registro padronizado de ensaio}
+\begin{tabularx}{\linewidth}{@{}L{39mm}Y@{}}
+\toprule
+Campo & Conteúdo obrigatório\\
+\midrule
+ID / origem / responsável & Caso, requisito, data e executor.\\
+Versão e ambiente & Commit/build, versões de runtime e bibliotecas, CPU/RAM, sistema, navegador e carga concorrente.\\
+Configuração & Perfil/contrato, endpoints, catálogo, capacidade, carga e duração.\\
+Entrada e oráculo & Fixture ou gerador determinístico, sequência e valores esperados.\\
+Resultado & Dados observados, contagens, tempos, arquivos e capturas com identificação.\\
+Conclusão & Passou/falhou/inconclusivo, divergência, limitação e ação corretiva.\\
+\bottomrule
+\end{tabularx}
+
+\textbf{VD-01 a VD-06, VI-01 a VI-08 e VQ-01 a VQ-06 integram a campanha planejada de verificação do produto.} A validação estática E-01 a E-06 possui alcance documental e não substitui a execução desses casos.
+
+\subsubsection{Reprodução das verificações documentais}
+Na raiz do projeto, instalar a dependência do validador e executar:\par
+\code{python contratos/tools/gerar_dados.py}\par
+\code{python contratos/tools/validar_contratos.py}\par
+\code{python tools/calcular.py}\par
+\code{python tools/analisar_integracao.py}\par
+\code{python tools/verificar_integracao_final.py}\par
+O gerador atualiza fixtures; o validador confere o contrato canônico. Os demais scripts reproduzem contas e modelos de referência. Nenhum deles inicia um atuador ou o supervisório.
+
+}

@@ -1,0 +1,194 @@
+"""Perfis externos documentados (M3-RI-02): conversão para o modelo interno comum.
+
+A seleção de perfil é sempre explícita (endpoint configurado ou discriminador
+declarado). Não se tenta "o parser que der certo": formato desconhecido gera
+diagnóstico, nunca inferência de grandeza.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from ..domain.measurements import MeasurementIn
+from .canonical import _ID, parse_time
+from .strict_json import Reject
+
+
+def _rms(value: Any, where: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise Reject("valor_invalido", where)
+    value = float(value)
+    if not math.isfinite(value):
+        raise Reject("numero_nao_finito", where)
+    if value < 0:
+        raise Reject("rms_negativo", where)
+    return value
+
+
+class HeitorM1Profile:
+    """M1 (S-09): JSON achatado rms_fase_a/b/c, sem idMU e com contador local.
+
+    Identidade: origem de rede distinguível -> alias configurado; origem não
+    configurada recebe chave temporária de descoberta (vínculo pendente). O
+    contador `timestamp` é preservado bruto e NÃO é convertido para UTC; o
+    eixo do tempo usa a recepção local, rotulada como tal.
+    """
+
+    def __init__(self, profile: dict[str, Any], cfg: dict[str, Any]) -> None:
+        self.profile_id = f"{profile['profile']}-{profile['revision']}"
+        self.channel_paths: dict[str, str] = profile["channel_paths"]
+        self.wire_fields = frozenset(profile["wire_fields"])
+        self.unit = profile["unit"]
+        self.discover = bool(cfg.get("discover_unknown_origins", True))
+        self.by_endpoint: dict[tuple[str, int], str] = {}
+        self.by_host: dict[str, str] = {}
+        for origin in cfg.get("origins", []):
+            if origin.get("port") is None:
+                self.by_host[origin["host"]] = origin["mu_id"]
+            else:
+                self.by_endpoint[(origin["host"], int(origin["port"]))] = origin["mu_id"]
+
+    def matches(self, obj: dict[str, Any]) -> bool:
+        """Discriminador declarado: presença dos campos RMS do perfil, sem protocolo/URI."""
+        return "protocol" not in obj and "URI" not in obj and any(p in obj for p in self.channel_paths.values())
+
+    def normalize(self, obj: dict[str, Any], addr: tuple[str, int], now: float) -> MeasurementIn:
+        samples = tuple((ch, _rms(obj[path], path)) for ch, path in self.channel_paths.items() if path in obj)
+        if not samples:
+            raise Reject("sem_canal_rms", "nenhum campo rms_fase_* presente")
+        for flag in ("pickup_ativo", "anomalia"):
+            if flag in obj and not isinstance(obj[flag], bool):
+                raise Reject("campo_invalido", flag)
+        raw_clock = obj.get("timestamp")
+        if raw_clock is not None and (isinstance(raw_clock, bool) or not isinstance(raw_clock, (int, float))):
+            raise Reject("campo_invalido", "timestamp")
+        host, port = addr[0], addr[1]
+        mu_id = self.by_endpoint.get((host, port)) or self.by_host.get(host)
+        if mu_id is None:
+            if not self.discover:
+                raise Reject("origem_sem_perfil", f"{host}:{port}")
+            mu_id = f"m1-{host.replace(':', '.')}-{port}"   # chave temporária de descoberta
+        flags = {k: obj[k] for k in ("pickup_ativo", "anomalia") if k in obj}
+        extras = sorted(set(obj) - self.wire_fields)
+        if extras:
+            flags["campos_extras"] = extras[:8]
+        return MeasurementIn(t_rx=now, profile=self.profile_id, origin=f"{host}:{port}", mu_id=mu_id,
+                             samples=samples, node_id=None, session_id=None, sequence=None,
+                             producer_time=None if raw_clock is None else str(raw_clock),
+                             producer_time_kind="contador_bruto" if raw_clock is not None else "desconhecido",
+                             flags=flags or None, unit_in=self.unit)
+
+
+def _path(obj: Any, dotted: str) -> Any:
+    for part in dotted.split("."):
+        if not isinstance(obj, dict) or part not in obj:
+            raise Reject("campo_ausente", dotted)
+        obj = obj[part]
+    return obj
+
+
+class DeclarativeRmsProfile:
+    """Carregador genérico de perfil declarativo (ex.: correntes RMS em mA).
+
+    Declara caminho do ID, dos canais e do horário, e a conversão de unidade.
+    Só aceita `quantity: current_rms`: um valor instantâneo não vira RMS por
+    mudança de rótulo ou escala.
+    """
+
+    def __init__(self, profile: dict[str, Any]) -> None:
+        if profile.get("quantity") != "current_rms":
+            raise ValueError("perfil declarativo: somente current_rms é admitido")
+        if profile.get("unit_out") != "A" or profile.get("codec") != "json":
+            raise ValueError("perfil declarativo: saída deve ser ampere em JSON")
+        scale = profile.get("scale")
+        if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not math.isfinite(scale) or scale <= 0:
+            raise ValueError("perfil declarativo: escala inválida")
+        self.profile_id = profile["profile_id"]
+        self.producer_id: str | None = profile.get("producer_id")   # produtor lógico declarado no perfil
+        self.scale = float(scale)
+        self.unit_in = profile["unit_in"]
+        self.mu_id_path = profile["mu_id_path"]
+        self.mu_id_map: dict[str, str] = profile.get("mu_id_map", {})
+        self.time_path = profile.get("time_path")
+        self.sample_paths: dict[str, str] = profile["sample_paths"]
+
+    def normalize(self, obj: dict[str, Any], addr: tuple[str, int], now: float) -> MeasurementIn:
+        raw_id = _path(obj, self.mu_id_path)
+        if not isinstance(raw_id, str):
+            raise Reject("id_invalido", self.mu_id_path)
+        mu_id = self.mu_id_map.get(raw_id, raw_id)
+        if not (1 <= len(mu_id) <= 64) or not _ID.match(mu_id):
+            raise Reject("id_invalido", self.mu_id_path)
+        samples = []
+        for channel, path in self.sample_paths.items():
+            try:
+                raw = _path(obj, path)
+            except Reject:
+                continue                       # fase ausente permanece ausente
+            samples.append((channel, _rms(raw, path) * self.scale))
+        if not samples:
+            raise Reject("sem_canal_rms", "nenhum canal declarado presente")
+        producer_time = None
+        if self.time_path:
+            try:
+                producer_time = parse_time(_path(obj, self.time_path), self.time_path)
+            except Reject as exc:
+                if exc.code != "campo_ausente":
+                    raise
+        return MeasurementIn(t_rx=now, profile=self.profile_id, origin=f"{addr[0]}:{addr[1]}", mu_id=mu_id,
+                             samples=tuple(samples), node_id=self.producer_id or f"{self.profile_id}:{raw_id}",
+                             session_id=None,
+                             sequence=None, producer_time=producer_time,
+                             producer_time_kind="utc" if producer_time else "desconhecido", unit_in=self.unit_in)
+
+
+class M2UriProfile:
+    """M2 (S-10): recursos selecionados pelo campo URI.
+
+    200/3 evento de proteção e 200/4 diagnóstico entram no M3; 100/11 é a
+    solicitação de parametrização que o M3 envia e cujo retorno reconhece.
+    Rótulos de tipoEvento sem mapeamento no perfil são preservados como
+    diagnóstico: não se inventa estado trip/normal.
+    """
+
+    def __init__(self, profile: dict[str, Any], mu_ids: dict[str, str]) -> None:
+        self.profile_id = f"{profile['profile']}-{profile['revision']}"
+        self.fields_200_3 = frozenset(profile["inputs_to_m3"]["200/3"]["fields"])
+        self.fields_200_4 = frozenset(profile["inputs_to_m3"]["200/4"]["fields"])
+        self.event_map: dict[str, str] = profile["inputs_to_m3"]["200/3"].get("event_value_map", {})
+        self.m2_to_mu = {int(k): v for k, v in mu_ids.items()}
+
+    def _mu(self, obj: dict[str, Any]) -> tuple[int, str | None]:
+        id_mu = obj.get("idMU")
+        if isinstance(id_mu, bool) or not isinstance(id_mu, int):
+            raise Reject("campo_invalido", "idMU")
+        return id_mu, self.m2_to_mu.get(id_mu)
+
+    def normalize(self, obj: dict[str, Any], addr: tuple[str, int], wall_ms: float) -> tuple[str, dict[str, Any]]:
+        """Devolve (classe, registro): classe em evento | diagnostico | retorno_parametro."""
+        uri = obj.get("URI")
+        if uri == "100/11":
+            return "retorno_parametro", obj
+        if uri not in ("200/3", "200/4"):
+            raise Reject("uri_desconhecida", str(uri)[:40])
+        expected = self.fields_200_3 if uri == "200/3" else self.fields_200_4
+        missing = expected - obj.keys()
+        if missing:
+            raise Reject("campo_ausente", ", ".join(sorted(missing)))
+        id_mu, mu_id = self._mu(obj)
+        description = obj.get("descricao")
+        if not isinstance(description, str):
+            raise Reject("campo_invalido", "descricao")
+        base = {"uri": uri, "id_mu": id_mu, "mu": mu_id, "tempo_m2": str(obj.get("timeStamping"))[:40],
+                "descricao": description[:200], "rx_ms": wall_ms, "origem": f"{addr[0]}:{addr[1]}"}
+        if uri == "200/3":
+            label = obj.get("tipoEvento")
+            if not isinstance(label, (str, int)) or isinstance(label, bool):
+                raise Reject("campo_invalido", "tipoEvento")
+            base.update(classe="evento", tipo_evento=str(label)[:60], estado_mapeado=self.event_map.get(str(label)))
+            return "evento", base
+        code = obj.get("codigoErro")
+        if not isinstance(code, (str, int)) or isinstance(code, bool):
+            raise Reject("campo_invalido", "codigoErro")
+        base.update(classe="diagnostico", codigo_erro=str(code)[:60], estado_sistema=str(obj.get("estadoSistema"))[:40])
+        return "diagnostico", base

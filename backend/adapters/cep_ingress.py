@@ -1,0 +1,173 @@
+"""Adaptador CEP: recepção 53005, limites de bytes, parsing, validação e montagem (sem ACK).
+
+ADR-09 (memorial, 'Isolamento e prova antecipada de carga CEP'): a prova de carga do
+primeiro build mostrou que, num único processo, a margem de 100 alarmes (~6300 partes/s)
+satura a CPU do laço do coordenador e o sistema operacional descarta datagramas. Por isso
+o adaptador roda, por padrão, em PROCESSO DEDICADO (`run_worker`) e entrega ao coordenador
+somente versões completas e controles de parte única, em lotes, por um pipe anônimo
+privado entre os dois processos. Threads de I/O não resolveriam (disputa do GIL).
+
+`CepIngress` é a mesma lógica nos dois modos: no processo do coordenador (testes de
+domínio e modo `local`) e no processo dedicado.
+"""
+from __future__ import annotations
+
+import time
+from collections import Counter, deque
+from dataclasses import asdict
+from typing import Any
+
+from .cep_wire import CepAssembler, CepLimits, CepPart, parse_cep
+from .strict_json import Reject, loads_strict
+
+
+def new_endpoint() -> dict[str, int]:
+    return {"rx": 0, "rejeitado": 0, "duplicado": 0, "admitido": 0, "descartado_antes": 0}
+
+
+class CepIngress:
+    def __init__(self, limits: CepLimits, producers: list[dict[str, Any]], max_depth: int,
+                 endpoint: dict[str, int] | None = None, reject_codes: Counter | None = None,
+                 recent: deque | None = None, stats: Counter | None = None, wall_ms=None) -> None:
+        self.limits = limits
+        self.max_depth = max_depth
+        self.assembler = CepAssembler(limits)
+        self.ep = endpoint if endpoint is not None else new_endpoint()
+        self.reject_codes = reject_codes if reject_codes is not None else Counter()
+        self.recent = recent if recent is not None else deque(maxlen=200)
+        self.stats = stats if stats is not None else Counter()
+        self.wall_ms = wall_ms or (lambda mono: time.time() * 1000.0)
+        self.hosts: dict[str, str] = {}
+        self.default: str | None = None
+        for prod in producers:
+            for host in prod.get("hosts", []):
+                if host == "*":
+                    self.default = prod["id"]
+                else:
+                    self.hosts[host] = prod["id"]
+
+    def _reject(self, addr: tuple, exc: Reject, nbytes: int, mono: float) -> None:
+        self.ep["rejeitado"] += 1
+        self.reject_codes[exc.code] += 1
+        self.recent.append({"t": round(self.wall_ms(mono)), "endpoint": "cep", "origem": f"{addr[0]}:{addr[1]}",
+                            "codigo": exc.code, "detalhe": exc.detail[:160], "bytes": nbytes})
+
+    def handle(self, data: bytes, addr: tuple, mono: float) -> list[tuple]:
+        """Classifica um datagrama uma única vez. Saídas: ('snap', CepSnapshot) | ('ctl', msg) |
+        ('degrade', causa, detalhe). Nenhuma saída é resposta UDP ao M5."""
+        ep = self.ep
+        ep["rx"] += 1
+        limits = self.limits
+        try:
+            producer = self.hosts.get(addr[0], self.default)
+            if producer is None:
+                raise Reject("cep_origem_nao_configurada", addr[0])
+            obj = loads_strict(data, limits.session_manifest_max_bytes, self.max_depth)
+            msg = parse_cep(obj, len(data), producer, mono, limits)
+            if isinstance(msg, CepPart):
+                if not msg.timestamp_ok:
+                    self.stats["timestamp_fora_do_perfil"] += 1
+                if msg.sem_campos_de_parte:
+                    self.stats["sem_campos_de_parte"] += 1
+                try:
+                    snap = self.assembler.add(producer, msg, mono)
+                except Reject as exc:
+                    if exc.code in ("cep_parte_duplicada", "cep_versao_repetida"):
+                        ep["duplicado"] += 1           # repetição não cria alarme nem renova o prazo
+                        self.stats[exc.code] += 1
+                        return []
+                    if exc.code == "cep_capacidade_montagens":
+                        ep["descartado_antes"] += 1
+                        self.reject_codes[exc.code] += 1
+                        return [("degrade", "cep_montagens", "limite de montagens CEP simultâneas atingido")]
+                    raise
+                ep["admitido"] += 1
+                self.stats["partes_admitidas"] += 1
+                if snap is None:
+                    return []
+                self.stats["versoes_completas"] += 1
+                return [("snap", snap)]
+            ep["admitido"] += 1
+            return [("ctl", msg)]
+        except Reject as exc:
+            self._reject(addr, exc, len(data), mono)
+            return []
+
+    def expire(self, mono: float) -> list[dict[str, Any]]:
+        expired = self.assembler.expire(mono)
+        self.stats["montagens_expiradas"] += len(expired)
+        return expired
+
+    def remote_stats(self) -> dict[str, Any]:
+        return {"ep": dict(self.ep), "rejeicoes": dict(self.reject_codes), "recentes": list(self.recent)[-50:],
+                "estatisticas": dict(self.stats), "montagens_abertas": self.assembler.open_count,
+                "identidades_retidas": self.assembler.retained_count}
+
+
+def run_worker(conn, cfg: dict[str, Any]) -> None:
+    """Processo dedicado do adaptador CEP. Termina quando o pipe com o coordenador se fecha."""
+    import socket
+    import sys
+
+    from .udp import bind_udp
+
+    limits = CepLimits(**cfg["limits"])
+    clock = time.monotonic          # QueryPerformanceCounter no Windows: comparável entre processos
+    ingress = CepIngress(limits, cfg["producers"], cfg["max_depth"])
+    try:
+        sock, info = bind_udp(cfg["host"], cfg["port"], cfg["rcvbuf"])
+    except OSError as exc:
+        conn.send([("socket", {"bind": f"{cfg['host']}:{cfg['port']}", "ok": False, "erro": str(exc)})])
+        return
+    info.update(isolamento="processo dedicado")
+    sock.setblocking(True)
+    sock.settimeout(0.01)
+    conn.send([("socket", info)])
+    out: list = []
+    last_flush = last_expire = last_stats = clock()
+    try:
+        while True:
+            try:
+                data, addr = sock.recvfrom(65535)
+                out.extend(ingress.handle(data, addr, clock()))
+                # drena o que já está no buffer antes de olhar temporizadores
+                sock.setblocking(False)
+                for _ in range(256):
+                    try:
+                        data, addr = sock.recvfrom(65535)
+                    except (BlockingIOError, socket.timeout):
+                        break
+                    except ConnectionResetError:
+                        continue
+                    out.extend(ingress.handle(data, addr, clock()))
+                sock.settimeout(0.01)
+            except (socket.timeout, BlockingIOError, ConnectionResetError):
+                pass
+            now = clock()
+            if now - last_expire >= 0.05:
+                last_expire = now
+                expired = ingress.expire(now)
+                if expired:
+                    out.append(("expired", expired))
+            if now - last_stats >= 0.25:
+                last_stats = now
+                out.append(("stats", ingress.remote_stats()))
+            if out and (len(out) >= 32 or now - last_flush >= 0.01):
+                conn.send(out)
+                out = []
+                last_flush = now
+            if conn.poll():
+                if conn.recv() == "parar":
+                    break
+    except (EOFError, BrokenPipeError, OSError):
+        pass                                       # coordenador encerrado: o adaptador encerra junto
+    finally:
+        sock.close()
+        sys.exit(0)
+
+
+def worker_config(settings) -> dict[str, Any]:
+    net = settings.network
+    return {"limits": asdict(settings.cep_limits), "producers": net.get("m5_cep_producers", [{"id": "m5", "hosts": ["*"]}]),
+            "max_depth": settings.limits["max_json_depth"], "host": net["m5_cep_bind"]["host"],
+            "port": int(net["m5_cep_bind"]["port"]), "rcvbuf": settings.cep_limits.socket_receive_buffer_requested_bytes}

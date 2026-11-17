@@ -1,0 +1,202 @@
+{
+  "document": "ARQ-M3-001 / ICD-M3-001",
+  "checked_at_utc": "2026-10-31T23:20:17.930092+00:00",
+  "jsonschema_version": "4.26.0",
+  "scope": "Static specification artifacts only. No UDP receiver, UI, command actuator, latency or product test executed.",
+  "cases": [
+    {
+      "case": "01_measurement.json",
+      "category": "canonical_fixture",
+      "result": "pass",
+      "compact_bytes": 485
+    },
+    {
+      "case": "02_protection.json",
+      "category": "canonical_fixture",
+      "result": "pass",
+      "compact_bytes": 330
+    },
+    {
+      "case": "03_geographic_event.json",
+      "category": "canonical_fixture",
+      "result": "pass",
+      "compact_bytes": 360
+    },
+    {
+      "case": "04_switch_state_initial.json",
+      "category": "canonical_fixture",
+      "result": "pass",
+      "compact_bytes": 335
+    },
+    {
+      "case": "05_command_open.json",
+      "category": "canonical_fixture",
+      "result": "pass",
+      "compact_bytes": 283
+    },
+    {
+      "case": "06_command_ack.json",
+      "category": "canonical_fixture",
+      "result": "pass",
+      "compact_bytes": 305
+    },
+    {
+      "case": "07_switch_state_after_command.json",
+      "category": "canonical_fixture",
+      "result": "pass",
+      "compact_bytes": 350
+    },
+    {
+      "case": "08_supervisor_state.json",
+      "category": "canonical_fixture",
+      "result": "pass",
+      "compact_bytes": 497
+    },
+    {
+      "case": "09_new_mu_without_clock.json",
+      "category": "canonical_fixture",
+      "result": "pass",
+      "compact_bytes": 449
+    },
+    {
+      "case": "unsupported_version",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "unsupported_type",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "source_role_mismatch",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "timestamp_without_offset",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "invalid_calendar_date",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValueError"
+    },
+    {
+      "case": "unknown_offset",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValueError"
+    },
+    {
+      "case": "negative_rms",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "boolean_as_number",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "wrong_canonical_unit",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "instantaneous_as_rms",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "duplicate_channel",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValueError"
+    },
+    {
+      "case": "unknown_extra_field",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "negative_sequence",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "duplicate_affected_id",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "unknown_command_target",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValueError"
+    },
+    {
+      "case": "non_idempotent_toggle_not_supported",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "rejected_ack_without_reason",
+      "category": "negative_fixture",
+      "result": "pass",
+      "rejected_by": "ValidationError"
+    },
+    {
+      "case": "duplicate_keys",
+      "category": "negative_syntax",
+      "result": "pass"
+    },
+    {
+      "case": "nonfinite_literal",
+      "category": "negative_syntax",
+      "result": "pass"
+    },
+    {
+      "case": "overflow_float",
+      "category": "negative_syntax",
+      "result": "pass"
+    },
+    {
+      "case": "invalid_utf8",
+      "category": "negative_syntax",
+      "result": "pass"
+    },
+    {
+      "case": "truncated_json",
+      "category": "negative_syntax",
+      "result": "pass"
+    },
+    {
+      "case": "oversized_datagram",
+      "category": "negative_syntax",
+      "result": "pass"
+    },
+    {
+      "case": "catalog_correlations_and_static_mapping",
+      "category": "cross_artifact",
+      "result": "pass"
+    }
+  ],
+  "total": 33,
+  "passed": 33,
+  "max_canonical_compact_bytes": 497
+}

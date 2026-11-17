@@ -1,0 +1,29 @@
+\clearpage\subsection{Alocação arquitetural e interfaces}
+{\small
+\begin{tabularx}{\linewidth}{@{}L{34mm}YL{27mm}@{}}
+\toprule
+Requisito(s) & Elemento arquitetural/contratual & Caso futuro\\
+\midrule
+M3-RF-01/02 & Inventário, buffers e painel por MU & VD-01\\
+M3-RF-03/04 & Descoberta pela primeira medição válida & VD-02\\
+M3-RF-05/06 & Catálogo + unifilar SVG + mesma projeção de dados & VD-03\\
+M3-RF-07 & \code{switch_state}, origem do feedback e qualidade & VD-04\\
+M3-RF-08 & API local, fila e adaptador de \code{command} & VD-05\\
+M3-RF-09/10 & Leaflet/GeoJSON + IDs de todos os ativos do alarme & VD-06\\
+M3-RI-01 & Catálogo versionado MU--ativo--chave--posição & VI-01\\
+M3-RI-02 & Schema e perfil declarativo de JSON externo & VI-02\\
+M3-RI-03 & \code{protection} separado de posição & VI-03\\
+M3-RI-04 & \code{supervisor_state} por ativo ao M4 & VI-04\\
+M3-RI-05 & ID de solicitação, ack e estado independentes & VI-05\\
+M3-RI-06 & Interfaces de aplicação e fixtures para simuladores & VI-06\\
+M3-RI-07 & Adaptador CEP, montagem limitada, manifesto e ciclo de vida & VI-07\\
+M3-RI-08 & Formulário de parâmetros e perfil externo M2 100/11 & VI-08\\
+M3-RQ-01 & Parser estrito, schema e diagnósticos & VQ-01\\
+M3-RQ-02 & Instrumentação do caminho local; 500 ms ainda é meta & VQ-02\\
+M3-RQ-03 & Filas, buffers, limites e ressincronização & VQ-03\\
+M3-RQ-04 & Posição, qualidade e comando como estados distintos & VQ-04\\
+M3-RQ-05 & RMS, ampere e proveniência temporal no modelo & VQ-05\\
+M3-RQ-06 & Configuração, exemplos, relatório e build futuro & VQ-06\\
+\bottomrule
+\end{tabularx}}
+

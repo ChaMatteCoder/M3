@@ -1,0 +1,23 @@
+\clearpage\subsection{Isolamento e prova antecipada de carga CEP}
+O dimensionamento CEP utiliza até 50 alarmes ativos, margem para 100, mil casas por ocorrência e uma atualização/s por alarme, conforme S-06. A escolha de um único worker FastAPI continua válida para o estado da aplicação; isso não implica executar todo parsing CEP no mesmo loop da UI/RMS.
+
+\begin{tabularx}{\linewidth}{@{}L{31mm}Y@{}}
+\toprule
+Componente & Responsabilidade e condição de revisão\\
+\midrule
+Backend principal & Único coordenador do estado, HTTP/WebSocket, M1/M2/M6, comandos e projeção M4. Recebe snapshots CEP completos por interface interna limitada.\\
+Adaptador CEP & Recepção 53005, limites de bytes, parsing, validação, montagem e entrega de mensagens completas, sem ACK CEP. Manter fora do caminho de desenho.\\
+ADR-09 candidato & Se a prova inicial bloquear RMS/controle, isolar CEP em processo dedicado, com comunicação interna limitada e medição de cópias/filas. Processos permitem separar CPU além do GIL; threads de I/O não demonstram esse ganho \cite{python_udp}.\\
+Admissão & Entregar apenas versões completas ao coordenador; admissão interna não produz resposta UDP ao M5. Registrar rejeição e perda de capacidade.\\
+Falha do adaptador & Indicar indisponibilidade CEP e preservar estado com idade/qualidade. Recomeço não pode apagar a evidência de erro ou indicar retomada elétrica.\\
+\bottomrule
+\end{tabularx}
+
+O processo dedicado é um candidato condicionado à medição, não uma alegação de que um processo extra resolverá qualquer taxa. Uma única tarefa de parsing também pode exceder sua própria CPU. A decisão será tomada na prova do primeiro build, com a carga em partes reais e o restante do M3 funcionando.
+
+\subsubsection{Contenção de recursos e evolução}
+As propostas são: 256 montagens transitórias, no máximo 128 partes por montagem, 32 snapshots completos pendentes e 128 mensagens de controle. Reter bytes de partes e índices com limite, liberando objetos transitórios, evita multiplicar dicionários de casas em toda montagem. Duplicações não criam novos alarmes nem renovam o prazo de montagem de 1 s.
+
+Se houver processo adicional, a configuração e a instrumentação devem declarar memória de cada processo e custo total. A meta de 512 MiB para o backend principal deve ser verificada separadamente do orçamento total dos processos. O M6 simulado continua outro processo com recursos próprios, distinto desse adaptador.
+
+A prova antecipada combina gráficos RMS com CEP: primeiro cerca de 30 partes/s, depois 50 alarmes e, separadamente, margem para 100. Medir rajadas, descarte e tempo de montagem; verificar o buffer efetivo do socket. Falha da prova exige revisar taxa, serviço, distribuição ou apresentação; não apenas aumentar a fila.

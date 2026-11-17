@@ -1,0 +1,44 @@
+\clearpage
+\subsection{Método de engenharia}
+O memorial relaciona necessidades, requisitos, decisões, cálculos e procedimentos de verificação. A estrutura utiliza as orientações públicas de engenharia de requisitos e planejamento da NASA e o enquadramento público de ISO/IEC/IEEE 29148 como referências metodológicas \cite{nasa_req,nasa_matrix,nasa_plan,iso29148}.
+
+Estabelecem-se requisitos verificáveis, interfaces versionadas e hipóteses explícitas de capacidade. Os cálculos fundamentam os parâmetros iniciais; os ensaios previstos qualificam a implementação e as integrações nas condições registradas.
+
+\subsection{Bases de especificação}
+{\fontsize{9.5}{11.2}\selectfont\renewcommand{\arraystretch}{1.08}\begin{tabularx}{\linewidth}{@{}L{12mm}Y@{}}
+\toprule
+Fonte & Conteúdo utilizado\\
+\midrule
+S-01 & Escopo mínimo dos módulos apresentado em aula: seis funções do M3 e relações com medição, proteção, consultas, eventos geográficos e atuação.\\
+S-02 & Definição de JSON como formato de intercâmbio de dados entre os módulos.\\
+S-03 & Distribuição de responsabilidades dos módulos M1 a M5 e definição da interface externa de atuação M6.\\
+S-04 & Especificação da interface CEP M5--M3: tipos de mensagem, significado de campos, atualização completa e encerramento de alarmes; a política vigente de entrega é definida em S-07/S-08.\\
+S-05 & Modelo técnico de requisitos e mensagens MU utilizado como referência de análise de compatibilidade; seus exemplos são referência histórica, distinta dos perfis externos atualizados S-09/S-10.\\
+S-06 & Complemento da interface CEP: partes numeradas, início de sessão, recorte da demonstração, limite de 50 alarmes ativos, margem para 100 e taxa de atualização por alarme.\\
+S-07 & Definição de integração CEP: retirada de ACK/reenvios, LAN cabeada com switch, subdivisão de áreas em alarmes independentes e carga bruta local ao M5.\\
+S-08 & Complemento CEP: atualização completa de alarmes sem mudança e lista \code{SESSAO_CEP} a cada 10 s configuráveis, inclusive com lista vazia.\\
+S-09 & \emph{IEEE830\_Requisitos\_Modulo1.pdf}, Heitor Carvalho Andrade, 2026: RMS por fase, JSON achatado, contador de tempo local e envio a 100 ms/1 ms.\\
+S-10 & Documento de interface M2, consultado na fonte compartilhada em 31/10/2026: recursos 200/3, 200/4 e parametrização 100/11.\\
+\bottomrule
+\end{tabularx}}
+
+Os requisitos de escopo constituem a base funcional. Os acordos de interface definem a integração bilateral correspondente. Parâmetros locais, limites de recursos e mecanismos derivados são decisões de projeto, com critérios próprios de verificação.
+
+\clearpage\subsection{Necessidades funcionais do escopo}
+\begin{tabularx}{\linewidth}{@{}L{17mm}L{11mm}YL{32mm}@{}}
+\toprule
+ID de origem & Item & Necessidade & Requisitos\\
+\midrule
+ESC-01 & 1 & Identificar todas as MUs presentes e apresentar um gráfico por MU para as curvas de corrente. & M3-RF-01/02\\
+ESC-02 & 2 & Incorporar automaticamente o gráfico de uma nova MU e exibir suas medidas RMS. & M3-RF-03/04\\
+ESC-03 & 3 & Apresentar o unifilar do circuito adotado, com os últimos valores dos ativos monitorados. & M3-RF-05/06\\
+ESC-04 & 4 & Indicar o estado aberto/fechado das chaves do M6. & M3-RF-07\\
+ESC-05 & 5 & Permitir abrir/fechar os dispositivos do M6 por pacotes de atuação. & M3-RF-08\\
+ESC-06 & 6 & Apresentar em mapa os eventos indicados pelo M5. & M3-RF-09/10\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Delimitação funcional}
+O escopo compreende gráficos RMS, unifilar, estados de chaves, comandos e mapa de eventos. As relações MU--ativo--chave são configuradas no catálogo. A descoberta de MUs independe de cadastro prévio de sua posição no circuito.
+
+O M3 publica informações de estado para consulta pelo M4. A avaliação de condições permanece no M4; um eventual fluxo de resultados M4--M3 constitui extensão de interface, sujeita à definição de mensagem, finalidade e verificação específicas. A lógica de proteção do M2 e a detecção CEP do M5 permanecem externas ao supervisório.

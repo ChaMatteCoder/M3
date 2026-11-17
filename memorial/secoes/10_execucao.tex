@@ -1,0 +1,106 @@
+\clearpage\section{Plano executivo, recursos e gestão de riscos}\label{sec:exec}
+\subsection{Entregáveis e critérios de conclusão}
+\begin{tabularx}{\linewidth}{@{}L{29mm}YL{41mm}@{}}
+\toprule
+Etapa & Entregável & Critério de conclusão\\
+\midrule
+Projeto de engenharia & Memorial, fontes LaTeX, contratos, parâmetros e scripts de análise. & Escopo rastreado, interfaces especificadas, contas reproduzíveis, riscos tratados e documento compilado.\\
+Implementação & Backend, interface, adaptadores, configurações e simuladores. & Build reproduzível e execução dos caminhos funcionais previstos.\\
+Verificação do produto & Registros dos 20 casos VD/VI/VQ e caracterização de desempenho. & Resultado por caso, versão, ambiente, evidência e limite de validade identificados.\\
+Demonstração & Pacote local com instruções, dados e cenário controlado. & Execução dos seis itens do escopo e identificação das fontes reais ou simuladas.\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Estimativa de esforço}
+O dimensionamento inicial de implementação é de 30--51 h. Os intervalos representam estimativas de engenharia por pacote de trabalho e incluem integração e ensaios; serão atualizados pelo esforço realizado e pelos resultados da prova de viabilidade. A reserva condicional de 4--8 h destina-se ao isolamento do processamento CEP e à otimização da apresentação, quando necessários.
+
+\begin{tabularx}{\linewidth}{@{}YL{25mm}@{}}
+\toprule
+Pacote de trabalho & Esforço estimado\\
+\midrule
+Build, configuração, API local e canal da interface & 2--4 h\\
+Rede, normalização, validação e diagnósticos & 4--6 h\\
+Inventário, gráficos dinâmicos e histórico & 3--5 h\\
+Unifilar, vínculos e estados M6 & 3--5 h\\
+Mapa, perfil CEP, sessões e montagem de mensagens & 5--10 h\\
+Comandos/retornos M6, projeção M4 e simuladores & 6--9 h\\
+Parametrização de proteção M2 e ensaio VI-08 & 2--3 h\\
+Ensaios, recursos, evidências e pacote reproduzível & 5--9 h\\
+\bottomrule
+Total base & 30--51 h\\
+Reserva condicional & 4--8 h\\
+\end{tabularx}
+
+Em quatro semanas, o esforço base corresponde a 7,5--12,75 h/semana. Caso a reserva seja necessária, o envelope total passa a 34--59 h. O controle de execução compara esforço restante, capacidade alocada e marcos concluídos; desvios acionam replanejamento e contenção das extensões de escopo.
+
+\clearpage\subsection{Cronograma de implementação e verificação}
+\begin{tabularx}{\linewidth}{@{}L{23mm}YL{39mm}@{}}
+\toprule
+Período de 2026 & Marco & Evidência de conclusão\\
+\midrule
+02--06/11 & Build, caminho completo RMS e prova antecipada de recepção/montagem CEP. & Versões fixadas, gráfico RMS e perfil de custo CEP nas taxas especificadas.\\
+09--13/11 & Descoberta dinâmica, catálogo, unifilar, estados M6 e preparação cartográfica. & Casos VD-01 a VD-04 em execução inicial e proveniência da base geográfica.\\
+16--20/11 & Mapa CEP, comandos/retornos, parametrização M2 e saída M4. & Casos VD-05/06 e VI executados; correlação e falhas de retorno registradas.\\
+23--27/11 & Carga, falhas, correções, regressão e empacotamento. & Matriz de resultados, limites observados e demonstração reproduzível.\\
+Encerramento de novembro & Consolidação do produto e de suas evidências. & Pacote de demonstração, instruções de execução e relatório de verificação.\\
+\bottomrule
+\end{tabularx}
+
+\subsubsection{Controle de escopo e replanejamento}
+Os seis itens mínimos permanecem obrigatórios. Editor de topologia, XML/CSV, persistência de longo prazo, temas visuais adicionais, mapas de maior detalhe e empacotamento avançado são extensões. A primeira implementação utiliza um circuito definido e uma base cartográfica local, sem dependência de editor completo.
+
+A revisão do plano é obrigatória quando o caminho completo RMS não for demonstrável no primeiro marco, quando a carga CEP comprometer a supervisão, quando o esforço restante exceder a capacidade alocada ou quando uma interface exigir alteração estrutural. Cada revisão registra impacto, decisão e ensaios afetados.
+
+\subsection{Recursos e condições de integração}
+\begin{tabularx}{\linewidth}{@{}L{30mm}Y@{}}
+\toprule
+Recurso & Especificação e procedimento\\
+\midrule
+Computador & Estação Windows de desenvolvimento e apresentação. CPU, memória e condições de execução serão registradas no primeiro build e nos ensaios de capacidade.\\
+Software & Python, ferramentas de frontend, navegador e bibliotecas definidas na arquitetura; versões e licenças registradas no build reproduzível.\\
+Dados & Fixtures sintéticas, catálogo versionado e base cartográfica com origem e condições de uso identificadas.\\
+Interface M6 & Simulador em processo separado na bancada de desenvolvimento. Integração física externa utiliza perfil e relatório de ensaio específicos.\\
+Custo incremental & Premissa de aquisição de R\$ 0 para o software do M3, condicionada à adequação da estação disponível. Tempo de desenvolvimento e recursos operacionais não integram essa estimativa de aquisição.\\
+\bottomrule
+\end{tabularx}
+
+\subsubsection{Condições de integração a verificar}
+\begin{tabularx}{\linewidth}{@{}L{13mm}YL{44mm}@{}}
+\toprule
+ID & Condição técnica & Responsabilidade e fechamento\\
+\midrule
+IC-01 & Campos, unidades, tempo e taxa reais dos produtores M1/M2. & Integração M1/M2--M3: amostras válidas e aprovação dos casos VI-02/03 e VQ-05.\\
+IC-02 & Campos consumidos e endpoint da projeção M3--M4. & Integração M3--M4: contrato de consumo e aprovação de VI-04.\\
+IC-03 & Serialização CEP, coerência de manifesto e numMsg, regra em retomada parcial, buffer efetivo e rajadas. & Integração M5--M3: complemento de perfil e aprovação de VI-07 com carga registrada.\\
+IC-04 & Identidade de produtor em múltiplas instâncias M5. & Configuração de origem no M3 e cenário determinístico de troca de sessão em VI-07.\\
+IC-05 & Retorno, idempotência e arbitragem da interface M6. & Bancada M6: contrato de atuação e aprovação de VD-04/05 e VI-05/06.\\
+IC-06 & Faixas M2, codificação de curva e semântica/correlação do reconhecimento 100/11. & Integração M3--M2: perfil habilitado e aprovação de VI-08.\\
+\bottomrule
+\end{tabularx}
+
+O desenvolvimento utiliza os contratos desta especificação e simuladores controlados. A qualificação de interoperabilidade ocorre por interface e versão, com registro do resultado; a execução independente não equivale à comprovação de uma integração externa.
+
+\clearpage\subsection{Gestão de riscos e mudanças}
+As prioridades são qualitativas e orientam a ordem de tratamento. O controle de riscos associa cada condição ao seu gatilho, resposta e evidência de encerramento.
+{\fontsize{9.5}{11.5}\selectfont\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}L{12mm}L{34mm}YL{34mm}@{}}
+\toprule
+ID & Risco / prioridade & Tratamento & Gatilho e resposta\\
+\midrule
+R-01 & Divergência de interface / alta & Contratos versionados, perfis e fixtures de integração. & Mensagem externa incompatível: ajustar adaptador e repetir casos afetados.\\
+R-02 & Sobrecarga CEP / alta & Prova antecipada de taxas, partes, montagem e descarte. & Supervisão degradada: revisar serviço, isolamento e apresentação.\\
+R-03 & Inviabilidade do build / alta & Caminho completo RMS no primeiro marco. & Falha de execução: revisar arquitetura e estimativa antes de expandir.\\
+R-04 & Retorno M6 insuficiente / alta & Separar solicitação, aceite, posição e origem do feedback. & Timeout ou estado sem correlação: indicar incerteza e ensaiar falha.\\
+R-05 & Perda, repetição e ordem UDP / alta & Identidades, sessões, sequência, cache e diagnósticos. & Lacuna ou overflow: localizar a etapa e registrar incompletude.\\
+R-06 & Crescimento de recursos / alta & Limites de retenção, idade de fila e deltas. & Crescimento não estabilizado: revisar retenção, índices e cópias.\\
+R-07 & Base geográfica inadequada / média & Preparação local e inspeção de proveniência/legibilidade. & Cobertura ou leitura insuficiente: adequar a base e repetir o caso geográfico.\\
+R-08 & Desvio de esforço / alta & Estimativa por pacote e revisão em cada marco. & Esforço restante acima da capacidade: conter extensões e replanejar.\\
+R-09 & Erro temporal ou semântico / alta & Relógio monotônico comum; RMS e unidade explícitos. & Inconsistência: corrigir o método e repetir a medição.\\
+R-10 & Incoerência de artefatos / média & Parâmetros centralizados, scripts e revisão de correspondência. & Mudança de formato/carga: recalcular, compilar e verificar vínculos.\\
+\bottomrule
+\end{tabularx}}
+
+\subsubsection{Controle de mudanças}
+Requisitos, contratos, catálogo, código e parâmetros possuem controle de versão. Cada alteração registra origem, motivação, elementos afetados, impacto em dimensionamento e ensaios de regressão. A evidência é vinculada à versão efetivamente verificada.
+
+A concepção estabelece as funções, os mecanismos de integração e os critérios de comprovação do M3. A etapa de implementação deverá produzir os executáveis e as evidências experimentais conforme os marcos e os critérios deste plano.

@@ -1,0 +1,26 @@
+{
+  "arquivo": "uberlandia_ibge.geojson",
+  "conteudo": "Malha municipal de Uberlândia/MG (código IBGE 3170206), qualidade intermediária",
+  "fonte": "IBGE — API de Malhas Geográficas v3",
+  "url": "https://servicodados.ibge.gov.br/api/v3/malhas/municipios/3170206?formato=application/vnd.geo%2Bjson&qualidade=intermediaria",
+  "obtido_em": "2026-11-17",
+  "sha256": "38b51ead98c96b423452eab03c1f59d1f94c93bb31868d9f4306d7594c15a9fa",
+  "sistema_de_coordenadas": "WGS84 / GeoJSON (longitude, latitude) conforme RFC 7946",
+  "condicoes_de_uso": "Dados públicos do IBGE; citar a fonte (IBGE). Verificar os termos vigentes em https://www.ibge.gov.br antes de redistribuir.",
+  "limitacoes": [
+    "Contorno municipal apenas: não contém ruas, bairros, quadras ou rede elétrica.",
+    "Retângulo de demonstração M3–M5 é escolha de projeto, não limite oficial."
+  ],
+  "inspecao": {
+    "vertices": 309,
+    "lon": [
+      -48.8236,
+      -47.903
+    ],
+    "lat": [
+      -19.4146,
+      -18.5931
+    ],
+    "centro_demo_dentro_do_municipio": true
+  }
+}

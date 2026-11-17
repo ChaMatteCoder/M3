@@ -1,0 +1,65 @@
+{
+  "document": "MEM-M3-001",
+  "revision": "2.0",
+  "date": "2026-10-31",
+  "module_owners": {
+    "1": "Heitor",
+    "2": "Thiago",
+    "3": "Matheus da Silva Fernandes",
+    "4": "Anderson",
+    "5": "Gabriel"
+  },
+  "source_register": {
+    "S-01": "Course functional scope: six M3 functions and external module roles",
+    "S-02": "JSON data interchange definition",
+    "S-03": "Module responsibility allocation",
+    "S-04": "M5-M3 CEP message semantics and lifecycle agreement",
+    "S-05": "Technical reference: Modelo requisitos - exemplo modulo1.docx",
+    "S-06": "M5-M3 multipart/session/load/geographic scenario complement",
+    "S-07": "CEP integration revision: no acknowledgements/retries; wired switch LAN; independent overlapping alarms; raw telemetry confined to M5",
+    "S-08": "M5 periodic full-state refresh and SESSAO_CEP active-ID manifest, 10 seconds configurable",
+    "S-09": "Heitor Carvalho Andrade, IEEE830_Requisitos_Modulo1.pdf, 2026, attached 31/10/2026",
+    "S-10": "M2 shared DOCX source read by exact Drive ID on 31/10/2026"
+  },
+  "reference_attachment": {
+    "name": "Modelo requisitos - exemplo modulo1.docx",
+    "sha256": "0265aff084838ba4ca3d99dcb539cfea8cd590348e272ff2862a7d740790e605",
+    "role": "M2 interface definition; not a runtime proof",
+    "source_modified_time": "2026-10-31T22:56:11.824Z",
+    "source_read": "exact Google Drive locator; current bytes matched attached snapshot"
+  },
+  "counts": {
+    "functional_requirements": 10,
+    "integration_requirements": 8,
+    "quality_requirements": 6,
+    "planned_product_tests": 20,
+    "executed_product_tests": 0
+  },
+  "wire_agreement": "CEP JSON format and port retained, acknowledgements/retransmissions removed; wired Ethernet LAN",
+  "performance_status": "To be qualified by product implementation tests",
+  "integration_conditions": {
+    "IC-01": "M1 producer identity, local clock units, endpoints; M1/M2 JSON and nominal-rate differences",
+    "IC-02": "M3-M4 consumer fields and endpoint",
+    "IC-03": "CEP global numMsg/list coherence, byte sizes, partial-return regra and real burst/processing qualification",
+    "IC-04": "Logical producer identity for concurrent M5 instances",
+    "IC-05": "M6 feedback, idempotence and arbitration",
+    "IC-06": "M2 parameter ranges, curve encoding, request/recognition semantics and correlation"
+  },
+  "cep_peer_load": {
+    "active_alarms": 50,
+    "design_margin": 100,
+    "houses_per_alarm": 1000,
+    "updates_per_second_per_alarm": 1,
+    "usual_parts_per_second_approx": 30,
+    "reference_parts_per_second": 3150,
+    "margin_parts_per_second": 6300
+  },
+  "receiver_design": {
+    "assembly_timeout_seconds": 1,
+    "timeout_origin": "first valid part",
+    "requested_socket_receive_buffer_bytes": 4194304,
+    "minimum_effective_bytes": 262144,
+    "effective_bytes_measured": false
+  },
+  "m1_reference_sha256": "665e5f38ec19981e2e4b7ae907c5f6f32af2e2fb2b21dfcab2a2f470a62323c6"
+}

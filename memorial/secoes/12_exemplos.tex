@@ -1,0 +1,27 @@
+\clearpage
+
+\section{Exemplos de medição e proteção}
+Os exemplos desta seção e das três seguintes utilizam o perfil canônico SCTR-JSON; a interface externa CEP é exemplificada separadamente. Todos os exemplos são sintéticos. As versões completas e o schema estão no pacote; os objetos abaixo mantêm o mesmo conteúdo, com formatação compacta para leitura.
+\subsection*{M1: corrente RMS de uma MU}
+\lstinputlisting{contratos/examples_tex/01_measurement.json}
+\subsection*{M2: estado de uma proteção}
+\lstinputlisting{contratos/examples_tex/02_protection.json}
+
+\clearpage\section{Alarme geográfico e posição inicial}
+\subsection*{M5: todos os ativos afetados por um alarme}
+\lstinputlisting{contratos/examples_tex/03_geographic_event.json}
+\subsection*{M6: estado conhecido antes do comando}
+\lstinputlisting{contratos/examples_tex/04_switch_state_initial.json}
+
+\clearpage\section{Solicitação e aceite de comando}
+\subsection*{M3 para M6: ação explícita na chave selecionada}
+\lstinputlisting{contratos/examples_tex/05_command_open.json}
+\subsection*{M6: aceite correlacionado, ainda separado da posição}
+\lstinputlisting{contratos/examples_tex/06_command_ack.json}
+
+\clearpage\section{Estado após comando e saída ao M4}
+\subsection*{M6: posição reportada e origem do feedback}
+\lstinputlisting{contratos/examples_tex/07_switch_state_after_command.json}
+\subsection*{M3: projeção consolidada de um ativo para M4}
+\lstinputlisting{contratos/examples_tex/08_supervisor_state.json}
+

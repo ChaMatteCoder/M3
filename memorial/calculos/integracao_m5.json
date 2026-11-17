@@ -1,0 +1,170 @@
+{
+  "scope": "Offline arithmetic and example packetization for the agreed CEP format. No product/network/map tests.",
+  "status": "CEP profile 0.4, no acknowledgements/retransmissions; resource hypotheses unproven",
+  "source_estimate": "M5 interface reference: approximately 3-54 KB; computed sizes refer to synthetic fixtures only.",
+  "rows": [
+    {
+      "houses": 50,
+      "logical_bytes": 2591,
+      "datagrams": 4,
+      "maximum_json_datagram_bytes": 1023,
+      "sum_udp_json_bytes": 3433,
+      "network_equivalent_bytes_no_ack": 3697,
+      "reserved_mbps_at_1_update_per_second": 0.059152,
+      "reserved_mbps_at_10_updates_per_second": 0.59152,
+      "input_cpu_fraction_if_1ms_per_datagram_at_1_update_per_second": 0.004,
+      "input_cpu_fraction_if_1ms_per_datagram_at_10_updates_per_second": 0.04
+    },
+    {
+      "houses": 1000,
+      "logical_bytes": 47026,
+      "datagrams": 63,
+      "maximum_json_datagram_bytes": 1027,
+      "sum_udp_json_bytes": 64157,
+      "network_equivalent_bytes_no_ack": 68315,
+      "reserved_mbps_at_1_update_per_second": 1.09304,
+      "reserved_mbps_at_10_updates_per_second": 10.9304,
+      "input_cpu_fraction_if_1ms_per_datagram_at_1_update_per_second": 0.063,
+      "input_cpu_fraction_if_1ms_per_datagram_at_10_updates_per_second": 0.63
+    }
+  ],
+  "limits_candidate": {
+    "udp_json_bytes": 1200,
+    "logical_message_bytes": 131072,
+    "parts_per_message": 128,
+    "parallel_assemblies": 256,
+    "assembly_timeout_seconds": 1,
+    "houses_per_alarm": 1000,
+    "active_alarms": 100,
+    "m5_completed_message_cache_entries": 32768,
+    "completed_and_closed_retention_seconds": 120,
+    "ui_snapshot_bytes": 8388608,
+    "ui_delta_bytes": 1048576,
+    "complete_snapshot_queue": 32,
+    "control_queue": 128,
+    "visible_house_markers": 5000,
+    "detail_http_page_bytes": 262144,
+    "socket_receive_buffer_requested_bytes": 4194304,
+    "socket_receive_buffer_minimum_bytes": 262144,
+    "session_manifest_max_bytes": 1400,
+    "cep_sync_stale_seconds": 25
+  },
+  "memory_hypotheses": {
+    "raw_assembly_capacity_mib": 37.5,
+    "active_houses_backend_hypothesis_mib": 48.828125,
+    "cep_completed_cache_hypothesis_mib": 16.0,
+    "four_maximum_ui_delta_buffers_mib": 4.0,
+    "two_maximum_ui_snapshot_buffers_mib": 16.0,
+    "active_houses_browser_hypothesis_mib": 97.65625
+  },
+  "urgent_reference_sensitivity": {
+    "mus": 10,
+    "packets_per_second_per_mu": 1000,
+    "packets_per_second": 10000,
+    "cpu_fraction_if_1ms_each": 10,
+    "status": "ten-MU sensitivity using M1 specified urgent cadence; not measured; old average-cost model cannot support this load"
+  },
+  "reassembly_example_properties": [
+    "all houses within demonstration rectangle",
+    "whole-message IDs consistent",
+    "JSON datagrams fit 1200 bytes",
+    "reversed order and repeated part reconstruct same snapshot",
+    "missing part is not accepted by the offline oracle"
+  ],
+  "product_tests_executed": 0,
+  "capacity_scenarios": [
+    {
+      "active_alarms": 50,
+      "house_alarm_links": 50000,
+      "logical_updates_per_second": 50,
+      "parts_per_update_reference": 63,
+      "data_datagrams_per_second": 3150,
+      "acknowledgements_per_second": 0,
+      "data_upper_mbps": 31.9032,
+      "total_network_upper_mbps": 31.9032,
+      "reserved_network_upper_mbps": 63.8064,
+      "cpu_fraction_at_old_1ms_per_part": 3.15,
+      "average_service_us_for_70_percent_cep_cpu": 222.2222222222222,
+      "backend_active_houses_budget_mib": 24.4140625,
+      "browser_full_houses_budget_mib": 48.828125,
+      "completed_ids_for_120_seconds_with_20pct_margin": 7200,
+      "fragment_debug_log_30min_mib_at_80bytes": 432.586669921875,
+      "logical_log_30min_mib_at_80bytes": 6.866455078125
+    },
+    {
+      "active_alarms": 100,
+      "house_alarm_links": 100000,
+      "logical_updates_per_second": 100,
+      "parts_per_update_reference": 63,
+      "data_datagrams_per_second": 6300,
+      "acknowledgements_per_second": 0,
+      "data_upper_mbps": 63.8064,
+      "total_network_upper_mbps": 63.8064,
+      "reserved_network_upper_mbps": 127.6128,
+      "cpu_fraction_at_old_1ms_per_part": 6.3,
+      "average_service_us_for_70_percent_cep_cpu": 111.1111111111111,
+      "backend_active_houses_budget_mib": 48.828125,
+      "browser_full_houses_budget_mib": 97.65625,
+      "completed_ids_for_120_seconds_with_20pct_margin": 14400,
+      "fragment_debug_log_30min_mib_at_80bytes": 865.17333984375,
+      "logical_log_30min_mib_at_80bytes": 13.73291015625
+    }
+  ],
+  "sizing_notes": [
+    "1200-byte part limit includes UTF-8 metadata; 16 houses is approximate, not a universal packing rule",
+    "3150 parts/s = 50 updates/s times 63 parts; 3000/s is the peer approximate estimate",
+    "50 logical updates/s excludes unquantified ALARME/FIM/start bursts",
+    "100 alarms is design margin requested by peer, not measured product support",
+    "CPU threshold is amortized and must include all CEP work; no service times measured",
+    "No CEP acknowledgements or retransmissions; the receiver uses a 1-second assembly deadline"
+  ],
+  "socket_buffer_design": {
+    "requested_bytes": 4194304,
+    "minimum_bytes": 262144,
+    "effective_bytes": null,
+    "measurement_status": "requires Windows runtime test",
+    "logical_burst_63_parts_bytes": 75600,
+    "payload_only_pause_cover_ms_at_3150_parts_per_second": 69.35026455026455
+  },
+  "producer_internal_telemetry": {
+    "packets_per_10_seconds": 300000,
+    "packets_per_second": 30000,
+    "reaches_m3": false
+  },
+  "long_id_precision_sensitivity": {
+    "scope": "extra synthetic values, not M5 real packets",
+    "logical_bytes": 85753,
+    "parts": 100,
+    "maximum_part_bytes": 1142
+  },
+  "periodic_sync": {
+    "period_seconds": 10,
+    "manifest_datagrams_per_second": 0.1,
+    "normal_manifest_json_bytes": 144,
+    "empty_manifest_json_bytes": 141,
+    "synthetic_100_10digit_ids_json_bytes": 1247,
+    "maximum_id_digits_in_sensitivity": 10,
+    "control_receive_limit_bytes": 1400,
+    "quiet_50_alarms_reference_parts_per_second": 315.0,
+    "quiet_100_alarms_reference_parts_per_second": 630.0,
+    "hard_recovery_deadline_guaranteed": false,
+    "stale_seconds_candidate": 25
+  },
+  "m1_source_sensitivity": {
+    "source": "S-09 plus ten-MU scenario from S-10",
+    "mus": 10,
+    "rms_channels_per_mu": 3,
+    "normal_datagrams_per_second": 100,
+    "urgent_datagrams_per_second": 10000,
+    "urgent_rms_values_per_second": 30000,
+    "internal_adc_samples_per_second_per_phase": 7680,
+    "internal_adc_is_m3_network_rate": false,
+    "urgent_plus_peer_cep_datagrams_per_second": 13150,
+    "average_service_us_for_70_percent_one_cpu": 53.2319391634981,
+    "rms_bucket_seconds_candidate": 0.05,
+    "maximum_extrema_points_per_bucket": 3,
+    "points_per_series_60_seconds": 3601,
+    "points_10_mus_3_channels": 108030,
+    "status": "calculated thresholds and bounded-retention design; no measured runtime"
+  }
+}
