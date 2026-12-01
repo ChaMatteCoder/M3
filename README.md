@@ -101,6 +101,8 @@ O ensaio de 30 min do VQ-02 ainda não foi executado; para isso, rode `scripts/e
 
 ## Pendências para a integração real
 
+Guia específico para o M2: [`docs/INTEGRACAO_M2.md`](docs/INTEGRACAO_M2.md).
+
 | Condição | O que falta |
 |---|---|
 | IC-01 M1/M2 | Capturar amostras reais; configurar `m1_heitor.origins` (origem de rede → MU) e o `event_value_map` do 200/3 |

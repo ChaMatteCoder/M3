@@ -46,7 +46,7 @@ class Runtime:
             self.gateway = UdpGateway(self.settings.routes, bool(net.get("broadcast_enabled", False)))
             coord.sender = self.gateway.send
             await self._open("principal", net["m3_udp_bind"], coord.on_main,
-                             self.settings.limits.get("main_socket_receive_buffer_bytes", 1048576))
+                             self.settings.limits.get("main_socket_receive_buffer_bytes", 1048576), primary=True)
             cep = self.settings.cep_limits
             if net.get("m5_cep_isolation", "processo") == "processo":
                 self._start_cep_worker()
@@ -118,10 +118,11 @@ class Runtime:
         self._cep_conn.close()
         self._cep_proc = None
 
-    async def _open(self, name: str, bind: dict[str, Any], handler, rcvbuf: int | None = None) -> dict[str, Any] | None:
+    async def _open(self, name: str, bind: dict[str, Any], handler, rcvbuf: int | None = None,
+                    primary: bool = False) -> dict[str, Any] | None:
         assert self.gateway is not None
         try:
-            info = await self.gateway.open_input(bind["host"], int(bind["port"]), handler, rcvbuf)
+            info = await self.gateway.open_input(bind["host"], int(bind["port"]), handler, rcvbuf, primary)
         except OSError as exc:
             # Erro de uma interface isolada bloqueia só essa interface e é diagnosticado.
             self.coord.sockets[name] = {"bind": f"{bind['host']}:{bind['port']}", "ok": False, "erro": str(exc)}

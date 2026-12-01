@@ -150,13 +150,51 @@ def test_vi06_medicoes_udp_descoberta_e_saida_m4(stack):
     from backend.adapters import canonical
     from backend.adapters.strict_json import loads_strict
     got = []
+    sources = set()
     end = time.monotonic() + 2.5
     while time.monotonic() < end and len(got) < 3:
         try:
-            got.append(canonical.validate(loads_strict(stack["m4"].recvfrom(65535)[0])))
+            data, addr = stack["m4"].recvfrom(65535)
+            got.append(canonical.validate(loads_strict(data)))
+            sources.add(addr[1])
         except socket.timeout:
             pass
     assert len(got) >= 3 and all(m["type"] == "supervisor_state" for m in got)
+    assert sources == {53003 + OFFSET}                       # saídas partem da porta principal do M3
+
+
+def test_vi08_destino_desligado_nao_derruba_recepcao_e_resposta_ao_remetente(stack):
+    """M2 ausente (ICMP de porta inalcançável) não interrompe a recepção; depois, um M2 que
+    responde ao endereço de origem do pedido 100/11 atinge o M3."""
+    status, first = api("/api/parameters", {"mu_id": "g1-mu-001", "parametro": "pickup_F50", "valor": 30})
+    assert status == 202                                      # ninguém escuta a porta do M2 ainda
+    time.sleep(0.3)
+    before = api("/api/evidence")[1]["estatisticas"]["rx"]["principal"]["rx"]
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    for seq in range(1, 6):
+        sock.sendto(json.dumps(measurement("g2-mu-078", seq, a=3.0)).encode(), ("127.0.0.1", 53003 + OFFSET))
+    sock.close()
+    assert wait_for(lambda: api("/api/evidence")[1]["estatisticas"]["rx"]["principal"]["rx"] >= before + 5)
+
+    m2 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    m2.bind(("127.0.0.1", 53002 + OFFSET))
+    m2.settimeout(3)
+    try:
+        status, req = api("/api/parameters", {"mu_id": "g1-mu-002", "parametro": "pickup_F51", "valor": 12.5})
+        assert status == 202
+        data, addr = m2.recvfrom(65535)
+        asked = json.loads(data)
+        assert asked == {"URI": "100/11", "idMU": 2, "parametro": "pickup_F51", "valor": 12.5, "reconhecimento": False}
+        assert addr[1] == 53003 + OFFSET
+        m2.sendto(json.dumps(dict(asked, reconhecimento=True)).encode(), addr)   # responde ao remetente
+    finally:
+        m2.close()
+
+    def recognized():
+        for r in api("/api/evidence")[1]["parametros"]:
+            if r["id"] == req["id"] and r["status"] == "reconhecido":
+                return r
+    assert wait_for(recognized)
 
 
 def test_vi06_cep_sem_ack_e_montagem_em_rede(stack):
