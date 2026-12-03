@@ -92,6 +92,7 @@ export const CEP_KIND = {
   aberto: 'Alarme aberto',
   geometria_resolvida: 'Geometria recebida',
   pendente: 'ID ativo sem geometria',
+  parcial: 'Versão parcial aplicada',
   fim_retomada: 'Fim por retomadas (regra 2)',
   fim_parada: 'Fim por parada do M5 (regra 0)',
   fim_outro: 'Fim (regra sem interpretação)',
@@ -99,7 +100,7 @@ export const CEP_KIND = {
   sessao_substituida: 'Encerrado por troca de sessão',
 }
 
-export const COD_EVENTO_CEP = { 1: 'Queda de energia' }
+export const COD_EVENTO_CEP = { 1: 'Queda de energia', 2: 'Retomada parcial' }
 
 export const SYNC_CEP = {
   sincronizada: { texto: 'Sincronizada', icone: '✓', cls: 's-ok' },

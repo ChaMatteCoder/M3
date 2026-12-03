@@ -28,8 +28,13 @@ class CepLimits:
     logical_message_bytes: int = 131072
     parts_per_message: int = 128
     parallel_assemblies: int = 256
-    assembly_timeout_seconds: float = 1.0
+    assembly_timeout_seconds: float = 1.0      # perfil 0.5: inatividade (sem parte nova) da montagem
+    assembly_max_seconds: float = 5.0          # perfil 0.5: duração máxima de uma montagem
+    accept_partial: bool = False               # perfil 0.5: aplica a versão com as partes recebidas
+    assembly_budget_bytes: int = 33554432      # teto global de bytes em montagens abertas
     houses_per_alarm: int = 1000
+    max_house_links: int = 200000              # teto global de vínculos casa–alarme ativos por produtor
+    unconfirmed_retention_seconds: float = 25.0
     active_alarms: int = 100
     completed_cache_entries: int = 32768
     completed_retention_seconds: float = 120.0
@@ -43,6 +48,7 @@ class CepLimits:
 
     @classmethod
     def from_config(cls, cfg: dict[str, Any]) -> "CepLimits":
+        d = cls()
         return cls(
             udp_json_bytes=cfg["udp_json_bytes"],
             session_manifest_max_bytes=cfg["session_manifest_max_bytes"],
@@ -50,7 +56,12 @@ class CepLimits:
             parts_per_message=cfg["parts_per_message"],
             parallel_assemblies=cfg["parallel_assemblies"],
             assembly_timeout_seconds=float(cfg["assembly_timeout_seconds"]),
+            assembly_max_seconds=float(cfg.get("assembly_max_seconds", d.assembly_max_seconds)),
+            accept_partial=bool(cfg.get("accept_partial", d.accept_partial)),
+            assembly_budget_bytes=int(cfg.get("assembly_budget_bytes", d.assembly_budget_bytes)),
             houses_per_alarm=cfg["houses_per_alarm"],
+            max_house_links=int(cfg.get("max_house_links", d.max_house_links)),
+            unconfirmed_retention_seconds=float(cfg.get("unconfirmed_retention_seconds", d.unconfirmed_retention_seconds)),
             active_alarms=cfg["active_alarms"],
             completed_cache_entries=cfg["m5_completed_message_cache_entries"],
             completed_retention_seconds=float(cfg["completed_and_closed_retention_seconds"]),
@@ -81,7 +92,8 @@ class CepPart:
 
 @dataclass(slots=True)
 class CepSnapshot:
-    """Versão completa de um alarme (abertura ou atualização integral)."""
+    """Versão de um alarme (abertura ou atualização integral). `partial` indica que só
+    `parts_received` de `n_partes` partes chegaram (perfil 0.5, montagem encerrada por prazo)."""
     producer: str
     sessao: str
     alarme: int
@@ -99,6 +111,8 @@ class CepSnapshot:
     nbytes: int
     t_first: float
     t_complete: float
+    partial: bool = False
+    parts_received: int = 0
 
 
 @dataclass(slots=True)
@@ -254,6 +268,7 @@ def parse_cep(obj: dict[str, Any], nbytes: int, producer: str, now: float, limit
 @dataclass(slots=True)
 class _Assembly:
     first_t: float
+    last_t: float
     total: int
     meta: tuple
     parts: dict = field(default_factory=dict)
@@ -262,18 +277,32 @@ class _Assembly:
 
 
 class CepAssembler:
-    """Montagem limitada de versões CEP (diagrama 'Montagem de uma versão')."""
+    """Montagem limitada de versões CEP (diagrama 'Montagem de uma versão').
+
+    Perfil 0.4: prazo de 1 s desde a primeira parte; versão incompleta é descartada.
+    Perfil 0.5 (`accept_partial`): a montagem termina após `assembly_timeout_seconds` sem parte
+    nova ou `assembly_max_seconds` no total; se incompleta, a versão é entregue PARCIAL, com as
+    partes recebidas, e o domínio a marca como tal (não remove casas com base nela).
+    Uma versão mais nova do mesmo alarme encerra a montagem mais antiga ainda aberta.
+    """
 
     def __init__(self, limits: CepLimits) -> None:
         self.limits = limits
         self._open: dict[tuple, _Assembly] = {}
-        # identidade -> (situação, instante): completa | expirada | descartada
+        self._by_alarm: dict[tuple, tuple] = {}          # (produtor, sessão, alarme) -> montagem aberta
+        self._open_bytes = 0
+        # identidade -> (situação, instante): completa | parcial | expirada | descartada | superada
         self._done: OrderedDict[tuple, tuple[str, float]] = OrderedDict()
         self.expired_log: list[dict[str, Any]] = []
+        self.ready: list[CepSnapshot] = []
 
     @property
     def open_count(self) -> int:
         return len(self._open)
+
+    @property
+    def open_bytes(self) -> int:
+        return self._open_bytes
 
     @property
     def retained_count(self) -> int:
@@ -294,10 +323,37 @@ class CepAssembler:
             else:
                 break
 
+    def _pop(self, key: tuple) -> _Assembly | None:
+        asm = self._open.pop(key, None)
+        if asm is not None:
+            self._open_bytes -= asm.nbytes
+            if self._by_alarm.get(key[:2] + (key[3],)) == key:
+                del self._by_alarm[key[:2] + (key[3],)]
+        return asm
+
     def _discard(self, key: tuple, now: float, code: str, detail: str) -> Reject:
-        self._open.pop(key, None)
+        self._pop(key)
         self._retain(key, "descartada", now)
         return Reject(code, detail)
+
+    def _late(self, asm: _Assembly, now: float) -> bool:
+        lim = self.limits
+        if lim.accept_partial:
+            return now - asm.last_t >= lim.assembly_timeout_seconds or now - asm.first_t >= lim.assembly_max_seconds
+        return now - asm.first_t >= lim.assembly_timeout_seconds
+
+    def _build(self, key: tuple, asm: _Assembly, now: float, partial: bool) -> CepSnapshot | None:
+        casas: list[tuple] = []
+        for index in sorted(asm.parts):
+            casas.extend(asm.parts[index])
+        if len(casas) > self.limits.houses_per_alarm:
+            raise self._discard(key, now, "cep_casas_excedidas", f"{len(casas)} casas")
+        if len({c[0] for c in casas}) != len(casas):
+            raise self._discard(key, now, "cep_id_repetido", "casa repetida entre partes")
+        producer, sessao, num_msg, alarme, tipo = key
+        regra, cod, qtd, clat, clon, raio, ts = asm.meta
+        return CepSnapshot(producer, sessao, alarme, num_msg, tipo, regra, cod, qtd, clat, clon, raio, ts, tuple(casas),
+                           asm.total, asm.nbytes, asm.first_t, now, partial, len(asm.parts))
 
     def add(self, producer: str, part: CepPart, now: float) -> CepSnapshot | None:
         """Admite uma parte válida. Devolve a versão completa quando fecha o conjunto."""
@@ -305,19 +361,28 @@ class CepAssembler:
         done = self._done.get(key)
         if done is not None:
             if now - done[1] <= self.limits.completed_retention_seconds:
-                code = {"completa": "cep_versao_repetida", "expirada": "cep_parte_tardia"}.get(done[0], "cep_identidade_retida")
+                code = {"completa": "cep_versao_repetida", "expirada": "cep_parte_tardia",
+                        "parcial": "cep_parte_tardia", "superada": "cep_parte_tardia"}.get(done[0], "cep_identidade_retida")
                 raise Reject(code, f"alarme {part.alarme} numMsg {part.num_msg}")
             del self._done[key]
         asm = self._open.get(key)
+        lim = self.limits
         if asm is None:
-            if part.total > 1 and len(self._open) >= self.limits.parallel_assemblies:
-                raise Reject("cep_capacidade_montagens", str(len(self._open)))
-            asm = _Assembly(first_t=now, total=part.total, meta=part.meta)
+            alarm_key = (producer, part.sessao, part.alarme)
+            older = self._by_alarm.get(alarm_key)
+            if older is not None and older[2] < part.num_msg:
+                self._finish(older, self._open[older], now, superseded=True)
+            if part.total > 1:
+                if len(self._open) >= lim.parallel_assemblies or self._open_bytes + part.nbytes > lim.assembly_budget_bytes:
+                    raise Reject("cep_capacidade_montagens", f"{len(self._open)} montagens, {self._open_bytes} bytes")
+            asm = _Assembly(first_t=now, last_t=now, total=part.total, meta=part.meta)
             if part.total > 1:
                 self._open[key] = asm
-        elif now - asm.first_t >= self.limits.assembly_timeout_seconds:
+                if older is None or older[2] < part.num_msg:
+                    self._by_alarm[alarm_key] = key
+        elif self._late(asm, now):
             # Venceu entre duas verificações periódicas: a parte tardia não reabre a versão.
-            self._expire_one(key, asm, now)
+            self._finish(key, asm, now)
             raise Reject("cep_parte_tardia", f"alarme {part.alarme} numMsg {part.num_msg}")
         if part.total != asm.total or part.meta != asm.meta:
             raise self._discard(key, now, "cep_metadados_divergentes", f"alarme {part.alarme} numMsg {part.num_msg}")
@@ -325,38 +390,55 @@ class CepAssembler:
         if previous is not None:
             if previous != part.casas:
                 raise self._discard(key, now, "cep_parte_conflitante", f"alarme {part.alarme} parte {part.parte}")
-            asm.duplicates += 1
+            asm.duplicates += 1                       # repetição não renova nenhum prazo
             raise Reject("cep_parte_duplicada", f"alarme {part.alarme} parte {part.parte}")
+        if key in self._open:
+            if self._open_bytes + part.nbytes > lim.assembly_budget_bytes:
+                # teto global de memória das montagens: a parte é recusada e a versão termina parcial
+                raise Reject("cep_capacidade_montagens", f"{self._open_bytes} bytes em montagem")
+            self._open_bytes += part.nbytes
         asm.nbytes += part.nbytes
-        if asm.nbytes > self.limits.logical_message_bytes:
+        if asm.nbytes > lim.logical_message_bytes:
             raise self._discard(key, now, "cep_tamanho_logico_excedido", f"alarme {part.alarme}")
         asm.parts[part.parte] = part.casas
+        asm.last_t = now
         if len(asm.parts) < asm.total:
             return None
-        self._open.pop(key, None)
-        casas: list[tuple] = []
-        for index in range(1, asm.total + 1):
-            casas.extend(asm.parts[index])
-        if len(casas) > self.limits.houses_per_alarm:
-            raise self._discard(key, now, "cep_casas_excedidas", f"{len(casas)} casas")
-        if len({c[0] for c in casas}) != len(casas):
-            raise self._discard(key, now, "cep_id_repetido", "casa repetida entre partes")
+        self._pop(key)
+        snap = self._build(key, asm, now, partial=False)
         self._retain(key, "completa", now)
-        regra, cod, qtd, clat, clon, raio, ts = asm.meta
-        return CepSnapshot(producer, part.sessao, part.alarme, part.num_msg, part.tipo, regra, cod, qtd,
-                           clat, clon, raio, ts, tuple(casas), asm.total, asm.nbytes, asm.first_t, now)
+        return snap
 
-    def _expire_one(self, key: tuple, asm: _Assembly, now: float) -> None:
-        self._open.pop(key, None)
-        self._retain(key, "expirada", now)
+    def _finish(self, key: tuple, asm: _Assembly, now: float, superseded: bool = False) -> None:
+        """Encerra uma montagem incompleta. No perfil 0.5 ela vira versão PARCIAL, inclusive quando
+        uma versão mais nova do mesmo alarme começa (as partes de uma mensagem vêm em sequência,
+        então a anterior já terminou). No perfil 0.4 é descartada ('expirada' ou 'superada')."""
+        self._pop(key)
+        applied = False
+        if self.limits.accept_partial and asm.parts:
+            try:
+                snap = self._build(key, asm, now, partial=True)
+            except Reject:
+                return                                 # _build já descartou e reteve a identidade
+            self.ready.append(snap)
+            status, applied = "parcial", True
+        else:
+            status = "superada" if superseded else "expirada"
+        self._retain(key, status, now)
         self.expired_log.append({"producer": key[0], "sessao": key[1], "num_msg": key[2], "alarme": key[3],
-                                 "tipo": key[4], "partes_recebidas": len(asm.parts), "total_partes": asm.total})
+                                 "tipo": key[4], "partes_recebidas": len(asm.parts), "total_partes": asm.total,
+                                 "situacao": status, "aplicada_parcial": applied,
+                                 "motivo": "versao_mais_nova" if superseded else "prazo"})
+
+    def take_ready(self) -> list[CepSnapshot]:
+        out, self.ready = self.ready, []
+        return out
 
     def expire(self, now: float) -> list[dict[str, Any]]:
-        """Descarta montagens vencidas; devolve os diagnósticos gerados desde a última chamada."""
-        timeout = self.limits.assembly_timeout_seconds
-        for key, asm in [item for item in self._open.items() if now - item[1].first_t >= timeout]:
-            self._expire_one(key, asm, now)
+        """Encerra montagens vencidas; devolve os diagnósticos gerados desde a última chamada.
+        Versões parciais produzidas ficam em `take_ready()`."""
+        for key, asm in [item for item in self._open.items() if self._late(item[1], now)]:
+            self._finish(key, asm, now)
         self._purge(now)
         out, self.expired_log = self.expired_log, []
         return out

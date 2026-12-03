@@ -213,6 +213,8 @@ details summary { cursor: pointer; margin-top: 8px; color: var(--teal); font-wei
 .asset-tip { font-size: 11px; padding: 1px 5px; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .dot.ring { background: #999; border: 2px solid #000; }
+.dot.unconf { background: transparent; border: 1.5px dashed #C0392B; }
+.dot.group { width: 14px; height: 14px; background: #C0392B; opacity: 0.6; }
 .dot.asset { background: #F4B400; border: 2px solid #17384C; }
 .circle-ico { display: inline-block; width: 14px; height: 14px; border: 2px solid #8E44AD; border-radius: 50%; vertical-align: middle; }
 .rect-ico { display: inline-block; width: 16px; height: 10px; border: 2px dashed #007D8A; vertical-align: middle; }

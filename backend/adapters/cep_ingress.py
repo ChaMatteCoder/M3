@@ -55,6 +55,18 @@ class CepIngress:
     def handle(self, data: bytes, addr: tuple, mono: float) -> list[tuple]:
         """Classifica um datagrama uma única vez. Saídas: ('snap', CepSnapshot) | ('ctl', msg) |
         ('degrade', causa, detalhe). Nenhuma saída é resposta UDP ao M5."""
+        out = self._handle(data, addr, mono)
+        ready = self.assembler.take_ready()          # versões parciais encerradas nesta chegada
+        if ready:
+            self.stats["versoes_parciais"] += len(ready)
+            out = [("snap", s) for s in ready] + out
+        if self.assembler.expired_log and any(d.get("motivo") == "versao_mais_nova" for d in self.assembler.expired_log):
+            out.append(("expired", self.assembler.expired_log))   # diagnóstico imediato da versão encerrada
+            self.stats["montagens_superadas"] += sum(1 for d in self.assembler.expired_log if d.get("motivo") == "versao_mais_nova")
+            self.assembler.expired_log = []
+        return out
+
+    def _handle(self, data: bytes, addr: tuple, mono: float) -> list[tuple]:
         ep = self.ep
         ep["rx"] += 1
         limits = self.limits
@@ -93,14 +105,19 @@ class CepIngress:
             self._reject(addr, exc, len(data), mono)
             return []
 
-    def expire(self, mono: float) -> list[dict[str, Any]]:
-        expired = self.assembler.expire(mono)
-        self.stats["montagens_expiradas"] += len(expired)
-        return expired
+    def expire(self, mono: float) -> tuple[list[dict[str, Any]], list[tuple]]:
+        """Diagnósticos das montagens encerradas por prazo e as versões parciais a aplicar."""
+        diag = self.assembler.expire(mono)
+        ready = self.assembler.take_ready()
+        self.stats["montagens_expiradas"] += sum(1 for d in diag if d["situacao"] == "expirada")
+        self.stats["montagens_superadas"] += sum(1 for d in diag if d.get("motivo") == "versao_mais_nova")
+        self.stats["versoes_parciais"] += len(ready)
+        return diag, [("snap", s) for s in ready]
 
     def remote_stats(self) -> dict[str, Any]:
         return {"ep": dict(self.ep), "rejeicoes": dict(self.reject_codes), "recentes": list(self.recent)[-50:],
                 "estatisticas": dict(self.stats), "montagens_abertas": self.assembler.open_count,
+                "bytes_em_montagem": self.assembler.open_bytes,
                 "identidades_retidas": self.assembler.retained_count}
 
 
@@ -146,7 +163,8 @@ def run_worker(conn, cfg: dict[str, Any]) -> None:
             now = clock()
             if now - last_expire >= 0.05:
                 last_expire = now
-                expired = ingress.expire(now)
+                expired, partial = ingress.expire(now)
+                out.extend(partial)
                 if expired:
                     out.append(("expired", expired))
             if now - last_stats >= 0.25:

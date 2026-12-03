@@ -108,6 +108,8 @@ def test_passo4_mil_casas_ordem_invertida_duplicatas_e_parte_ausente(env):
 
 
 def test_passo7_expiracao_preserva_estado_e_rejeita_versao_tardia(env):
+    """Perfil 0.4 (sem aplicação parcial): prazo de 1 s desde a primeira parte."""
+    env.coord.cep_limits.accept_partial = False
     hs = houses(40)
     send_full(env, 7, 41, hs)
     newer = split_parts(alarm_message(S, 7, 42, hs[:20], tipo="ATUALIZACAO_CEP", timestamp="2026-10-29T18:30:00Z"))
@@ -122,7 +124,7 @@ def test_passo7_expiracao_preserva_estado_e_rejeita_versao_tardia(env):
     assert env.coord.reject_codes["cep_parte_tardia"] == 1 and alarms(env)[7].version == 41
     send_full(env, 7, 43, hs[:20], tipo="ATUALIZACAO_CEP")             # nova versão completa substitui
     assert len(alarms(env)[7].casas) == 20
-    assert any("Montagem expirada" in d["texto"] for d in env.coord.journal.items)
+    assert any("Montagem incompleta" in d["texto"] and "descartada" in d["texto"] for d in env.coord.journal.items)
 
 
 def test_passo5_entradas_invalidas_preservam_ultimo_estado(env):
@@ -153,8 +155,8 @@ def test_passo5_entradas_invalidas_preservam_ultimo_estado(env):
     assert codes["cep_partes_invalidas"] == 1 and codes["json_invalido"] == 1 and codes["cep_tipo_desconhecido"] == 1
     assert codes["cep_metadados_divergentes"] == 1
     assert ids_of(env, 7) == {h["id"] for h in hs} and alarms(env)[7].version == 41
-    # Excesso de capacidade: mais de 1000 casas no conjunto completo é rejeitado.
-    send_full(env, 9, 60, houses(1001, 20000))
+    # Excesso de capacidade: mais casas que o limite do perfil (20.000 no 0.5) é rejeitado.
+    send_full(env, 9, 60, houses(20001, 30000))
     assert 9 not in alarms(env) and codes["cep_casas_excedidas"] == 1
     ep = env.coord.rx["cep"]
     assert ep["rx"] == ep["rejeitado"] + ep["duplicado"] + ep["admitido"] + ep["descartado_antes"]

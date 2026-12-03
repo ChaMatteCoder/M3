@@ -104,7 +104,7 @@
     "m4_summary_period_ms": 1000
   },
   "m5_cep_bind": {
-    "host": "127.0.0.1",
+    "host": "0.0.0.0",
     "port": 53005
   },
   "m5_cep_producers": [
@@ -115,20 +115,20 @@
       ]
     }
   ],
-  "integration_profile_status": "CEP 0.4 without ACK, periodic full-state and session manifest; runtime capacity unproven",
+  "integration_profile_status": "CEP 0.5: 20000 casas/alarme, montagem por inatividade com versões parciais, recepção em 0.0.0.0 (broadcast)",
   "m6_integration": {
     "mode": "separate_process_simulator",
     "feedback": "simulated",
     "physical_integration": "requires_separate_qualification"
   },
-  "m5_cep_profile": "profiles/m5_cep_v0_4.json",
+  "m5_cep_profile": "profiles/m5_cep_v0_5.json",
   "m5_cep_limits": {
     "udp_json_bytes": 1200,
-    "logical_message_bytes": 131072,
-    "parts_per_message": 128,
+    "logical_message_bytes": 2621440,
+    "parts_per_message": 2048,
     "parallel_assemblies": 256,
     "assembly_timeout_seconds": 1,
-    "houses_per_alarm": 1000,
+    "houses_per_alarm": 20000,
     "active_alarms": 100,
     "m5_completed_message_cache_entries": 32768,
     "completed_and_closed_retention_seconds": 120,
@@ -141,7 +141,12 @@
     "socket_receive_buffer_requested_bytes": 4194304,
     "socket_receive_buffer_minimum_bytes": 262144,
     "session_manifest_max_bytes": 1400,
-    "cep_sync_stale_seconds": 25
+    "cep_sync_stale_seconds": 25,
+    "assembly_max_seconds": 5,
+    "accept_partial": true,
+    "assembly_budget_bytes": 33554432,
+    "max_house_links": 200000,
+    "unconfirmed_retention_seconds": 25
   },
   "external_profiles": {
     "M1": "profiles/m1_heitor_rms_v0_1.json",

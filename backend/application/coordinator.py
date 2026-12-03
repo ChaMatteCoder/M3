@@ -393,6 +393,8 @@ class Coordinator:
                 self._queue_cep("cep_controle", ("cep_ctl", out[1].t_rx, out[1]), mono)
             elif kind == "degrade":
                 self.degrade(out[1], out[2], mono)
+            elif kind == "expired":
+                self._on_expired(out[1], mono)
 
     def on_cep_batch(self, batch: list[tuple]) -> None:
         """Lote do adaptador CEP em processo dedicado (ordem de admissão preservada)."""
@@ -431,17 +433,26 @@ class Coordinator:
                 self.sockets["cep"]["ok"] = False
 
     def _on_expired(self, expired: list[dict[str, Any]], mono: float) -> None:
+        """Montagens encerradas incompletas: parciais aplicadas (perfil 0.5), expiradas ou superadas."""
         if not expired:
             return
-        self.degrade("cep_montagem_expirada", f"{self.cep_stats['montagens_expiradas']} montagem(ns) CEP expirada(s) por "
-                     "partes ausentes; últimos estados completos preservados", mono)
         self.cep_meta_dirty = True
+        lost = [e for e in expired if e["situacao"] in ("parcial", "expirada")]
+        if lost:
+            partial = sum(1 for e in lost if e["situacao"] == "parcial")
+            self.degrade("cep_partes_perdidas", f"{len(lost)} versão(ões) CEP com partes ausentes no último ciclo"
+                         + (f" ({partial} aplicada(s) parcialmente; casas não recebidas ficam 'não confirmadas')" if partial
+                            else "; últimos estados completos preservados"), mono)
         for item in expired[:20]:
-            self.log("aviso", "CEP", "Montagem expirada (1 s desde a primeira parte): alarme %s numMsg %s, %s/%s partes; "
-                     "último estado completo preservado" % (item["alarme"], item["num_msg"], item["partes_recebidas"],
-                                                             item["total_partes"]), mono)
+            what = {"parcial": ("encerrada pela versão seguinte; " if item.get("motivo") == "versao_mais_nova" else "")
+                    + "aplicada parcialmente; casas da versão anterior não recebidas ficam 'não confirmadas'",
+                    "expirada": "descartada; último estado completo preservado",
+                    "superada": "encerrada por versão mais nova do mesmo alarme"}[item["situacao"]]
+            self.log("aviso" if item["situacao"] != "superada" else "info", "CEP",
+                     "Montagem incompleta: alarme %s numMsg %s, %s/%s partes; %s" % (
+                         item["alarme"], item["num_msg"], item["partes_recebidas"], item["total_partes"], what), mono)
         if len(expired) > 20:
-            self.log("aviso", "CEP", f"... e mais {len(expired) - 20} montagem(ns) expirada(s) neste ciclo", mono)
+            self.log("aviso", "CEP", f"... e mais {len(expired) - 20} montagem(ns) incompleta(s) neste ciclo", mono)
 
     def _queue_cep(self, cls: str, item: tuple, mono: float) -> None:
         q = self.queues[cls]
@@ -574,7 +585,9 @@ class Coordinator:
         self.inventory.refresh_quality(mono)
         self.params.tick(mono)
         if self.cep_remote is None:                 # adaptador local; o dedicado expira no próprio processo
-            self._on_expired(self.cep_ingress.expire(mono), mono)
+            expired, partial = self.cep_ingress.expire(mono)
+            self._cep_outputs(partial, mono)
+            self._on_expired(expired, mono)
         for name, state in self.cep_producers.items():
             quality = state.sync_quality(mono)
             if self._cep_quality.get(name) != quality:
@@ -843,8 +856,11 @@ class Coordinator:
         offset = max(0, int(offset))
         page = alarm.casas[offset:offset + limit]
         links = state.house_links
+        unconfirmed = alarm.unconfirmed
+        # Cada casa: [id, lat, lon, 1 se "não confirmada" na versão parcial mais recente, senão 0]
         return {"key": key, "versao": alarm.version, "total": len(alarm.casas), "offset": offset,
-                "casas": [[c[0], c[1], c[2]] for c in page],
+                "parcial": alarm.partial, "partes_recebidas": alarm.parts_received, "partes_total": alarm.n_partes,
+                "casas": [[c[0], c[1], c[2], 1 if c[0] in unconfirmed else 0] for c in page],
                 "multiplos": [[c[0], links.get(c[0], 1)] for c in page if links.get(c[0], 1) > 1],
                 "pendente": False}
 

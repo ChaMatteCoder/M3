@@ -5,6 +5,9 @@ import { Badge, CEP_KIND, COD_EVENTO_CEP, SYNC_CEP, age, clock, int } from '../f
 
 const PALETTE = ['#C0392B', '#8E44AD', '#D35400', '#1565C0', '#00897B', '#6D4C41', '#AD1457', '#2E7D32', '#5E35B1', '#EF6C00']
 
+const FETCH_BUDGET = 200000 // casas buscadas para desenho (pontos + grade)
+const CELL_DEG = 0.0005     // ~55 m: célula da grade de agrupamento de alarmes grandes
+
 function colorOf(key, order) {
   return PALETTE[(order.get(key) ?? 0) % PALETTE.length]
 }
@@ -14,18 +17,20 @@ async function fetchHouses(key, versao) {
   const casas = []
   const multiplos = new Map()
   let offset = 0
+  let parcial = false
   for (;;) {
-    const res = await fetch(`/api/cep/houses?key=${encodeURIComponent(key)}&offset=${offset}&limit=1000`)
+    const res = await fetch(`/api/cep/houses?key=${encodeURIComponent(key)}&offset=${offset}&limit=5000`)
     if (!res.ok) return null
     const page = await res.json()
     if (page.versao !== versao) return null
     if (page.pendente) return { versao, casas: [], multiplos, pendente: true }
-    casas.push(...page.casas)
+    parcial = !!page.parcial
+    for (const c of page.casas) casas.push(c)
     for (const [id, n] of page.multiplos) multiplos.set(id, n)
     offset += page.casas.length
     if (!page.casas.length || offset >= page.total) break
   }
-  return { versao, casas, multiplos, pendente: false }
+  return { versao, casas, multiplos, pendente: false, parcial }
 }
 
 export default function Mapa() {
@@ -48,29 +53,34 @@ export default function Mapa() {
   )
   const order = useMemo(() => new Map(alarms.map((a, i) => [a.key, i])), [alarms])
 
-  // Quais alarmes têm casas detalhadas no mapa: seleção do operador + orçamento de marcadores.
+  // Como cada alarme aparece: casas individuais enquanto cabem no orçamento de marcadores;
+  // alarmes grandes (até 20.000 casas no perfil CEP 0.5) aparecem agrupados em grade.
   const plan = useMemo(() => {
     let used = 0
+    let fetched = 0
     const shown = []
+    const modes = new Map()
     const omitted = []
     for (const a of alarms) {
       const n = a.n_casas || 0
-      const want = forced.has(a.key) || (!hidden.has(a.key) && used + n <= budget)
-      if (!want || hidden.has(a.key)) {
+      if (!n || hidden.has(a.key)) {
         if (n) omitted.push(a.key)
         continue
       }
-      if (used + n > budget) {
+      if (fetched + n > FETCH_BUDGET && !forced.has(a.key)) {
         omitted.push(a.key)
         continue
       }
-      used += n
+      const mode = used + n <= budget ? 'pontos' : 'grade'
+      if (mode === 'pontos') used += n
+      fetched += n
       shown.push(a)
+      modes.set(a.key, mode)
     }
-    return { shown, omitted, used }
+    return { shown, modes, omitted, used, fetched }
   }, [alarms, hidden, forced, budget])
 
-  const shownSig = plan.shown.map((a) => `${a.key}@${a.versao}`).join('|')
+  const shownSig = plan.shown.map((a) => `${a.key}@${a.versao}:${plan.modes.get(a.key)}`).join('|')
   const circleSig = alarms.map((a) => `${a.key}@${a.versao}:${a.centro}:${a.raio_m}`).join('|') + '#' + shownSig
   const geoSig = [...S.geo.values()].map((e) => `${e.key}:${e.repeticoes}`).join('|') + '#' + (S.catalogo?.revision || '')
 
@@ -177,7 +187,7 @@ export default function Mapa() {
     }
   }, [shownSig, houses]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Marcadores das casas (Canvas), limitados ao orçamento de marcadores visíveis.
+  // Casas no mapa (Canvas): pontos individuais ou grade agrupada; "não confirmada" = contorno tracejado.
   useEffect(() => {
     const lg = layers.current
     if (!lg) return
@@ -186,12 +196,37 @@ export default function Mapa() {
       const data = houses.get(a.key)
       if (!data || data.versao !== a.versao) continue
       const color = colorOf(a.key, order)
-      for (const [id, lat, lon] of data.casas) {
+      if (plan.modes.get(a.key) === 'grade') {
+        const cells = new Map()
+        for (const [id, lat, lon, unconf] of data.casas) {
+          const k = `${Math.floor(lat / CELL_DEG)}:${Math.floor(lon / CELL_DEG)}`
+          let c = cells.get(k)
+          if (!c) cells.set(k, (c = { lat: 0, lon: 0, n: 0, u: 0, multi: 0 }))
+          c.lat += lat
+          c.lon += lon
+          c.n += 1
+          if (unconf) c.u += 1
+          if (data.multiplos.has(id)) c.multi += 1
+        }
+        for (const c of cells.values()) {
+          L.circleMarker([c.lat / c.n, c.lon / c.n], {
+            renderer: lg.renderer, radius: Math.min(16, 4 + 2.2 * Math.log2(c.n)), weight: c.multi ? 2 : 1,
+            color: c.multi ? '#000' : color, fillColor: color, fillOpacity: c.u === c.n ? 0.15 : 0.55,
+            dashArray: c.u ? '3 3' : undefined,
+          }).bindTooltip(`Alarme ${a.id}: ${int(c.n)} casas neste grupo (~55 m)`
+            + (c.u ? ` · ${int(c.u)} não confirmada(s)` : '') + (c.multi ? ` · ${int(c.multi)} em outro alarme também` : ''))
+            .addTo(lg.houses)
+        }
+        continue
+      }
+      for (const [id, lat, lon, unconf] of data.casas) {
         const multi = data.multiplos.get(id)
         L.circleMarker([lat, lon], {
-          renderer: lg.renderer, radius: multi ? 4.5 : 3, weight: multi ? 2 : 0.5, color: multi ? '#000' : color,
-          fillColor: color, fillOpacity: 0.85,
-        }).bindTooltip(`Casa ${id} · alarme ${a.id}${multi ? ` · em ${multi} alarmes ativos` : ''}`).addTo(lg.houses)
+          renderer: lg.renderer, radius: multi ? 4.5 : 3, weight: multi ? 2 : unconf ? 1.2 : 0.5,
+          color: multi ? '#000' : color, fillColor: color, fillOpacity: unconf ? 0.1 : 0.85,
+          dashArray: unconf ? '2 2' : undefined,
+        }).bindTooltip(`Casa ${id} · alarme ${a.id}${unconf ? ' · não confirmada na versão parcial mais recente' : ''}`
+          + (multi ? ` · em ${multi} alarmes ativos` : '')).addTo(lg.houses)
       }
     }
   }, [shownSig, houses]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -247,6 +282,8 @@ export default function Mapa() {
         <div className="legend small">
           <span><span className="dot" style={{ background: '#C0392B' }} /> casa afetada (cor por alarme)</span>
           <span><span className="dot ring" /> casa em mais de um alarme ativo</span>
+          <span><span className="dot unconf" /> não confirmada (versão parcial)</span>
+          <span><span className="dot group" /> grupo de casas (~55 m) de alarme grande</span>
           <span><span className="circle-ico" /> região resumida (centro/raio — não prova que todo o interior está afetado)</span>
           <span><span className="dot asset" /> ativo do catálogo (amarelo = afetado por evento canônico)</span>
           <span><span className="rect-ico" /> recorte M3–M5</span>
@@ -254,7 +291,8 @@ export default function Mapa() {
         <p className="small muted">
           {base.ok === false ? '⚠ Base cartográfica local ausente: ' : 'Base local: '}
           {base.prov ? `${base.prov.conteudo} — ${base.prov.fonte}, obtida em ${base.prov.obtido_em}.` : 'contorno municipal do IBGE.'}
-          {' '}Marcadores detalhados: {int(plan.used)} de no máximo {int(budget)}
+          {' '}Casas individuais: {int(plan.used)} de no máximo {int(budget)}
+          {plan.modes && [...plan.modes.values()].includes('grade') && <> · alarmes grandes agrupados em grade</>}
           {plan.omitted.length > 0 && <b> · {plan.omitted.length} alarme(s) sem detalhe no mapa (todos continuam listados ao lado)</b>}
           {loading.length > 0 && <> · carregando detalhes de {loading.length} alarme(s)…</>}
         </p>
@@ -274,7 +312,7 @@ export default function Mapa() {
               {p.qualidade === 'degradada' && <div className="small warn-text">Sem SESSAO_CEP recente: alarmes preservados com idade; silêncio não encerra ocorrências.</div>}
             </div>
           ))}
-          {meta && <div className="small muted">adaptador CEP: {meta.isolamento} · montagens abertas {meta.montagens_abertas} · expiradas {meta.estatisticas.montagens_expiradas || 0} · partes duplicadas {meta.estatisticas.cep_parte_duplicada || 0} · sem ACK ao M5</div>}
+          {meta && <div className="small muted">adaptador CEP: {meta.isolamento} · montagens abertas {meta.montagens_abertas} · versões parciais {meta.estatisticas.versoes_parciais || 0} · expiradas {meta.estatisticas.montagens_expiradas || 0} · partes duplicadas {meta.estatisticas.cep_parte_duplicada || 0} · sem ACK ao M5</div>}
         </div>
 
         <div className="card">
@@ -292,11 +330,14 @@ export default function Mapa() {
                       {a.estado === 'pendente'
                         ? <span className="badge c-warn">⚠ pendente de geometria</span>
                         : <span className="badge c-bad">● ativo</span>}
+                      {a.parcial && <span className="badge c-warn" title="Versão encerrada por prazo sem todas as partes">⚠ incompleto: {int(a.partes_recebidas)} de {int(a.partes)} partes</span>}
                       <div className="small">
                         {a.n_casas != null ? `${int(a.n_casas)} casas` : 'casas ainda não recebidas'}
                         {a.cod_evento != null && <> · {COD_EVENTO_CEP[a.cod_evento] || `código ${a.cod_evento}`}</>}
                         {' '}· numMsg {a.versao}{a.partes ? ` · ${a.partes} parte(s)` : ''}
                         {a.qtd_pacotes != null && <> · {int(a.qtd_pacotes)} pacotes de queda</>}
+                        {a.nao_confirmadas > 0 && <> · <span className="warn-text">{int(a.nao_confirmadas)} não confirmada(s)</span></>}
+                        {plan.modes.get(a.key) === 'grade' && <> · agrupado no mapa</>}
                       </div>
                       <div className="small muted">
                         aberto {clock(a.aberto_ms)} · atualizado {age(a.atualizado_ms)} ({a.atualizacoes}×)

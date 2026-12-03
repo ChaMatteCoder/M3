@@ -1,0 +1,132 @@
+{
+  "profile": "m5-cep",
+  "revision": "0.5",
+  "date": "2026-12-02",
+  "status": "bilateral_M5_M3_2026_12_02: 20000 houses per alarm, inactivity assembly with partial versions, broadcast reception on 0.0.0.0",
+  "udp_destination_port": 53005,
+  "base_transport": "UDP IPv4 broadcast, wired Ethernet LAN with switch; no CEP acknowledgements or retransmissions",
+  "coordinate_fields": {
+    "lat": "latitude WGS84 decimal degrees",
+    "lon": "longitude WGS84 decimal degrees"
+  },
+  "proposed_limits": {
+    "udp_json_bytes": 1200,
+    "logical_message_bytes": 2621440,
+    "parts_per_message": 2048,
+    "parallel_assemblies": 256,
+    "assembly_timeout_seconds": 1,
+    "houses_per_alarm": 20000,
+    "active_alarms": 100,
+    "m5_completed_message_cache_entries": 32768,
+    "completed_and_closed_retention_seconds": 120,
+    "ui_snapshot_bytes": 8388608,
+    "ui_delta_bytes": 1048576,
+    "complete_snapshot_queue": 32,
+    "control_queue": 128,
+    "visible_house_markers": 5000,
+    "detail_http_page_bytes": 262144,
+    "socket_receive_buffer_requested_bytes": 4194304,
+    "socket_receive_buffer_minimum_bytes": 262144,
+    "session_manifest_max_bytes": 1400,
+    "cep_sync_stale_seconds": 25,
+    "assembly_max_seconds": 5,
+    "accept_partial": true,
+    "assembly_budget_bytes": 33554432,
+    "max_house_links": 200000,
+    "unconfirmed_retention_seconds": 25
+  },
+  "agreed_fields": {
+    "regra": {
+      "1": "opened or updated alarm; exact value for partial return update to confirm",
+      "2": "alarm ended after returns declared by M5; also used in ATUALIZACAO caused by partial return",
+      "0": "M5 stopped; does not establish power restoration"
+    },
+    "codEvento": {
+      "1": "power outage",
+      "2": "return of supply (update caused by partial return, with regra 2)"
+    },
+    "qtdPacotes": "outage packet count including repeated packets; not house count"
+  },
+  "pending": [
+    "maximum total of active houses across alarms (M3 cap: 200000 links per producer)",
+    "stable partition of houses into parts between versions",
+    "LAN broadcast test with M5 on another computer"
+  ],
+  "m6_status": "no team member; simulator planned, not implemented",
+  "peer_reported_load": {
+    "maximum_active_alarms": 50,
+    "requested_design_margin_alarms": 100,
+    "maximum_houses_per_alarm": 20000,
+    "maximum_updates_per_second_per_alarm": 1,
+    "normal_new_events_per_second": 1,
+    "normal_parts_per_second_approx": 30,
+    "reported_peak_parts_per_second_approx": 3000,
+    "alarm_and_end_emission": "immediate; burst envelope beyond update rate not quantified",
+    "producer_max_parts_per_second": 2000,
+    "parts_of_one_message_sent_consecutively": true,
+    "measured_event_houses": 18533,
+    "measured_max_parts": 1136,
+    "measured_growth": "5000 -> 10000 -> 15000 -> 18533 houses in about 4.5 s"
+  },
+  "agreed_multipart": {
+    "first_part_number": 1,
+    "full_metadata_repeated_in_each_part": true,
+    "house_arrays_are_part_subset": true,
+    "houses_per_part_approx": 16,
+    "preferred_datagram_bytes": 1200,
+    "single_part_types": [
+      "INICIO_SESSAO_CEP",
+      "FIM_ALARME_CEP"
+    ],
+    "retries": 0,
+    "acknowledgements": false
+  },
+  "assembly_policy": {
+    "deadline_origin": "inactivity: no new part for assembly_timeout_seconds, capped by assembly_max_seconds since the first part",
+    "duplicates_extend_deadline": false,
+    "apply_partial_state": true,
+    "partial_semantics": "received houses are applied; houses of the previous version not received stay 'unconfirmed' and are removed only by a complete version or after unconfirmed_retention_seconds",
+    "on_timeout": "deliver partial version with the received parts and a loss diagnostic",
+    "late_parts": "do not reopen a finished identity within bounded retention",
+    "newer_version": "a newer numMsg of the same alarm ends the older open assembly (superseded)"
+  },
+  "alarm_partition": {
+    "maximum_houses_per_alarm": 20000,
+    "minimum_houses_in_additional_alarm": 1,
+    "regions_may_overlap": true,
+    "identity_scope": "producer + idSessao + idAlarme",
+    "display_all_alarms": true
+  },
+  "producer_internal_telemetry": {
+    "packets_per_10_seconds": 300000,
+    "packets_per_second": 30000,
+    "reaches_m3": false
+  },
+  "delivery_recovery": "Periodic full states and active-ID manifests attempt resynchronization every 10 s; recovery depends on successful reception, reassembly and admission.",
+  "session_sync": {
+    "type": "SESSAO_CEP",
+    "period_seconds": 10,
+    "configurable": true,
+    "empty_list_sent": true,
+    "fields": [
+      "tipo",
+      "idSessao",
+      "numMsg",
+      "idsAlarmesAtivos",
+      "timestamp"
+    ],
+    "single_datagram": true,
+    "parts_fields_required": false,
+    "quiet_alarm_full_refresh_seconds": 10,
+    "acknowledgements": false,
+    "hard_recovery_deadline_guaranteed": false
+  },
+  "ordering_policy": {
+    "sequence_scope": "producer session, monotonic numMsg for all CEP messages",
+    "manifest_watermark": "latest accepted SESSAO_CEP numMsg",
+    "remove_missing_alarm_only_when": "alarm last state numMsg <= manifest numMsg",
+    "reject_old_reopen_when": "data numMsg <= latest manifest and alarm absent from that manifest",
+    "different_uuids_ordered_by_uuid": false,
+    "retired_session_cache": "bounded retention; not a permanent ordering proof"
+  }
+}

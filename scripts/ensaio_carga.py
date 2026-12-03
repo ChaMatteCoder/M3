@@ -90,6 +90,9 @@ def main() -> None:
     ap.add_argument("--alarmes", type=int, default=50)
     ap.add_argument("--casas", type=int, default=1000)
     ap.add_argument("--aquecimento", type=float, default=10)
+    ap.add_argument("--taxa", type=float, default=1.0, help="atualizações completas por segundo por alarme")
+    ap.add_argument("--perda", type=float, default=0.0, help="fração de partes omitidas pelo gerador M5")
+    ap.add_argument("--max-partes-s", type=float, default=0.0, help="teto de envio do gerador (0 = sem teto)")
     args = ap.parse_args()
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     tmp = Path(tempfile.mkdtemp(prefix="m3carga"))
@@ -112,6 +115,8 @@ def main() -> None:
         if args.alarmes:
             procs.append(subprocess.Popen([PY, "-m", "simulators.m5_cep", "--config", config, "--cenario", "carga",
                                            "--alarmes", str(args.alarmes), "--casas", str(args.casas),
+                                           "--taxa", str(args.taxa), "--perda", str(args.perda),
+                                           "--max-partes-s", str(args.max_partes_s),
                                            "--duracao", str(total), "--sem-fim", "--silencioso",
                                            "--destino", f"127.0.0.1:{53005 + OFFSET}"], cwd=ROOT, env=env,
                                           stdout=open(tmp / "m5.log", "w"), stderr=subprocess.STDOUT))

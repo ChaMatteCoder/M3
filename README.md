@@ -33,7 +33,7 @@ e [`frontend/package-lock.json`](frontend/package-lock.json).
 | ESC-03 unifilar | Aba **Unifilar e comandos**: valores por fase junto de cada casa, qualidade e idade. |
 | ESC-04/05 estados e comandos M6 | Clique numa chave → *Abrir…* → confirmar. Andamento: Enviado → Aceito → Estado observado (latências em ms). A corrente da carga vai a 0 A (modelo da bancada simulada). |
 | Proteção M2 | Aba **Proteção e parâmetros**: `pickup_F50 = 25` para `g1-mu-003` → 100/11 reconhecido → trip → o M6 simulado abre Q3; *Fechar* Q3 é rejeitado enquanto houver trip. |
-| ESC-06 mapa CEP | Aba **Mapa de eventos**: 3 alarmes (50 casas, 1000 casas em 63 partes, 2 casas sobrepostas), retomadas parciais a cada 15 s, manifesto `SESSAO_CEP` a cada 10 s. |
+| ESC-06 mapa CEP | Aba **Mapa de eventos**: alarmes de 50 casas, 1000 casas (63 partes) e 2 casas sobrepostas, e um evento que cresce até 18.533 casas (1.159 partes) e aparece agrupado em grade; retomadas parciais a cada 15 s, manifesto `SESSAO_CEP` a cada 10 s. |
 | Falhas do M6 | `.venv\Scripts\python.exe -m simulators.m6_chaves --falha sem_ack` (ou `rejeitar`, `sem_estado`, `tardio`, `divergente`, `mudo`) no lugar do M6 da demo. |
 | Diagnóstico | Aba **Diagnóstico**: balanço de recepção por endpoint, filas, rejeições por código, latência por ACK, memória, sockets; botão *Baixar evidência*. |
 
@@ -42,7 +42,7 @@ e [`frontend/package-lock.json`](frontend/package-lock.json).
 ```
 UDP 53003 (SCTR-JSON, M2 por URI, M1 achatado) ─┐
 UDP 53001 (M1 Heitor) · 53013 (perfil em mA) ───┤→ perfis/validação → Coordenador (único dono do estado) → saída UDP: M6 53006, M4 53004, M2 53002
-UDP 53005 CEP → [processo dedicado: parse + montagem] ─(versões completas)─┘            │
+UDP 53005 CEP (0.0.0.0, aceita broadcast) → [processo dedicado: parse + montagem] ─(versões)─┘            │
                                                                                          └→ API local HTTP/WebSocket 8000 → interface React
 ```
 
@@ -50,17 +50,17 @@ UDP 53005 CEP → [processo dedicado: parse + montagem] ─(versões completas)�
 |---|---|
 | `backend/domain` | Inventário/séries RMS, catálogo, chaves e comandos, proteção, eventos, parametrização 100/11, ciclo CEP |
 | `backend/application` | Coordenador: filas limitadas por classe, contabilidade auditável, projeção M4, snapshot/deltas por revisão, latência por ACK |
-| `backend/adapters` | JSON estrito, contrato SCTR-JSON 1.0, perfis M1/M2/mA, perfil CEP 0.4, adaptador CEP dedicado, UDP, API |
+| `backend/adapters` | JSON estrito, contrato SCTR-JSON 1.0, perfis M1/M2/mA, perfil CEP 0.5, adaptador CEP dedicado, UDP, API |
 | `frontend/` | React 18 + ECharts (um gráfico por MU) + Leaflet (Canvas), servida pronta em `frontend/dist` |
 | `simulators/` | M1 (canônico, Heitor, mA), M2 (proteção, 200/3, 200/4, 100/11), M4 (validador), M5 (CEP demo e carga), M6 (falhas injetáveis) |
 | `config/` | Rede/limites, catálogo `demo-1`, área M3–M5, perfis, contorno municipal do IBGE com proveniência |
-| `tests/` | 106 testes por requisito (domínio, API/WebSocket e rede entre processos) |
+| `tests/` | 118 testes por requisito (domínio, API/WebSocket e rede entre processos) |
 | `scripts/` | Instalação, build, demo, testes, relatório, ensaio de carga e perfil de CPU do CEP |
 
 ## Verificação e evidências
 
 `scripts\testes.ps1` gera `evidencias/relatorio-testes-*.md` com a matriz VD/VI/VQ. Última execução:
-**106 testes, 0 falhas**, cobrindo VD-01..06, VI-01..08 e VQ-01..05 (VQ-06 é verificado por inspeção deste pacote).
+**118 testes, 0 falhas**, cobrindo VD-01..06, VI-01..08 e VQ-01..05 (VQ-06 é verificado por inspeção deste pacote).
 O ensaio VI-06 sobe o backend e o M6 simulado como processos reais e conclui o ciclo
 comando → aceite → estado correlacionado por UDP, além de montar 1000 casas recebidas em ordem invertida sem enviar ACK ao M5.
 
@@ -72,6 +72,8 @@ AMD Ryzen 3 PRO 2200G (4 núcleos), 8 GB, Windows 11. Cliente WebSocket sintéti
 |---|---|---|---|---|
 | H8 + CEP 50 alarmes × 1000 casas | 163 msg/s + **3169 partes/s** | 106 / 191 / 231 ms | 3460 completas, **0 expiradas** em todo o ensaio, 0 rejeições | 74 MiB |
 | H8 + CEP 100 alarmes (margem) | 164 msg/s + **6450 partes/s** | 104 / 201 / 233 ms | janela de 60 s: 6073 completas, **131 expiradas (2,1%)** | 89 MiB |
+| H8 + CEP 2 × 20.000 casas (perfil 0.5, teto do M5) | 164 msg/s + **1980 partes/s** | 103 / 189 / 203 ms | 95 completas, 0 perdidas | 77 MiB |
+| idem, com 0,1% de perda injetada | 164 msg/s + 1947 partes/s | 106 / 171 / 377 ms | 24 completas + 69 parciais, **0 perdidas** | 80 MiB |
 
 Na margem de 100 alarmes, o gerador M5 (também em Python, ~60 Mbit/s de JSON) disputa os mesmos 4 núcleos.
 Por isso, essa perda caracteriza o conjunto todo nesta máquina, e não só o M3. Com o M5 em outro computador, o ensaio
@@ -89,6 +91,9 @@ O ensaio de 30 min do VQ-02 ainda não foi executado; para isso, rode `scripts/e
   Uma thread de dreno foi testada e descartada, porque a disputa do GIL piorava a recepção.
   Os resultados anteriores estão em `evidencias/historico_antes_adr09/`. Para operar sem o processo dedicado:
   `"m5_cep_isolation": "local"`.
+- **Perfil CEP 0.5 (02/12/2026, acordado com o M5).** Até 20.000 casas por alarme, montagem por inatividade
+  (1 s sem parte nova, máximo 5 s), versões incompletas aplicadas como parciais sem remover casas, recepção em `0.0.0.0`
+  para broadcast. Registro da mudança: [`docs/INTEGRACAO_M5_CEP_v0_5.md`](docs/INTEGRACAO_M5_CEP_v0_5.md).
 - **Ordem de aplicação CEP = ordem de admissão.** Um manifesto recebido depois de um alarme completo era aplicado antes dele.
   Isso deixava o alarme sem geometria até a sincronização seguinte. Encontrado no ensaio de rede, corrigido e coberto por teste.
 - **Latência por cliente** conta só as revisões publicadas depois da conexão. O snapshot inicial mediria o tempo até a aba
@@ -101,7 +106,8 @@ O ensaio de 30 min do VQ-02 ainda não foi executado; para isso, rode `scripts/e
 
 ## Pendências para a integração real
 
-Guia específico para o M2: [`docs/INTEGRACAO_M2.md`](docs/INTEGRACAO_M2.md).
+Guia específico para o M2: [`docs/INTEGRACAO_M2.md`](docs/INTEGRACAO_M2.md). Perfil CEP 0.5 com o M5:
+[`docs/INTEGRACAO_M5_CEP_v0_5.md`](docs/INTEGRACAO_M5_CEP_v0_5.md).
 
 | Condição | O que falta |
 |---|---|

@@ -13,7 +13,7 @@ alarme CEP' e oráculo de `tools/verificar_integracao_final.py`):
 from __future__ import annotations
 
 from collections import OrderedDict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from ..adapters.cep_wire import CepEnd, CepLimits, CepManifest, CepSnapshot, CepStart
@@ -48,6 +48,9 @@ class CepAlarm:
     n_partes: int = 0
     added_last: int = 0
     removed_last: int = 0
+    partial: bool = False                       # última versão aplicada era parcial (perfil 0.5)
+    parts_received: int = 0
+    unconfirmed: dict = field(default_factory=dict)   # id -> instante desde o qual não é confirmada
 
     @property
     def pending(self) -> bool:
@@ -73,7 +76,7 @@ class CepProducerState:
         self.house_links: dict[int, int] = {}
         self.counters = {"aplicados": 0, "versao_antiga": 0, "reabertura_antiga": 0, "sessao_aposentada": 0,
                          "manifesto_antigo": 0, "capacidade_alarmes": 0, "fins": 0, "manifestos": 0,
-                         "inicios": 0, "trocas_de_sessao": 0}
+                         "inicios": 0, "trocas_de_sessao": 0, "parciais_aplicadas": 0, "capacidade_casas": 0}
 
     # ------------------------------------------------------------------ apoio
     def _log(self, wall_ms: float, kind: str, alarm_id: int | None, version: int | None, n: int | None = None,
@@ -149,6 +152,10 @@ class CepProducerState:
         return True, "inicio"  # INICIO repetido da sessão ativa não apaga alarmes
 
     def apply_full(self, snap: CepSnapshot, wall_ms: float) -> tuple[bool, str]:
+        """Aplica uma versão do alarme. Versão completa substitui o conjunto de casas.
+        Versão PARCIAL (perfil 0.5) acrescenta/atualiza as casas recebidas e mantém as da versão
+        anterior que não vieram como 'não confirmadas', sem removê-las com base em partes ausentes;
+        elas só saem com uma versão completa ou após `unconfirmed_retention_seconds` sem confirmação."""
         if not self._select(snap.sessao, snap.t_complete, wall_ms):
             return False, "sessao_aposentada"
         alarm_id, n = snap.alarme, snap.num_msg
@@ -162,18 +169,45 @@ class CepProducerState:
         if current is None and len(self.alarms) >= self.limits.active_alarms:
             self.counters["capacidade_alarmes"] += 1
             return False, "capacidade_alarmes"
-        ids = frozenset(c[0] for c in snap.casas)
+        casas = snap.casas
+        unconfirmed: dict = {}
+        expired_unconfirmed = 0
+        if snap.partial and current is not None and current.casas is not None:
+            received = {c[0] for c in casas}
+            keep = []
+            retention = self.limits.unconfirmed_retention_seconds
+            for house in current.casas:
+                hid = house[0]
+                if hid in received:
+                    continue
+                since = current.unconfirmed.get(hid, snap.t_complete)
+                if snap.t_complete - since > retention:
+                    expired_unconfirmed += 1       # sem confirmação há tempo demais: sai do alarme
+                    continue
+                unconfirmed[hid] = since
+                keep.append(house)
+            casas = tuple(casas) + tuple(keep)
+        ids = frozenset(c[0] for c in casas)
+        old_links = len(current.ids) if current is not None else 0
+        total_links = sum(len(a.ids) for a in self.alarms.values())
+        if total_links - old_links + len(ids) > self.limits.max_house_links:
+            self.counters["capacidade_casas"] += 1
+            return False, "capacidade_casas"
+        note = f" — versão parcial: {snap.parts_received}/{snap.n_partes} partes" if snap.partial else ""
         if current is None:
             current = CepAlarm(alarm_id=alarm_id, version=n, opened_ms=wall_ms)
             self.alarms[alarm_id] = current
-            self._log(wall_ms, "aberto", alarm_id, n, len(snap.casas),
-                      "Abertura" if snap.tipo == "ALARME_CEP" else "Criado por atualização completa (abertura não recebida)")
+            self._log(wall_ms, "aberto", alarm_id, n, len(casas),
+                      ("Abertura" if snap.tipo == "ALARME_CEP" else "Criado por atualização (abertura não recebida)") + note)
             added, removed = len(ids), 0
         elif current.casas is None:
-            self._log(wall_ms, "geometria_resolvida", alarm_id, n, len(snap.casas), "Estado completo recebido")
+            self._log(wall_ms, "geometria_resolvida", alarm_id, n, len(casas), "Estado recebido" + note)
             added, removed = len(ids), 0
         else:
             added, removed = len(ids - current.ids), len(current.ids - ids)
+            if snap.partial:
+                self._log(wall_ms, "parcial", alarm_id, n, len(casas),
+                          f"Versão parcial {snap.parts_received}/{snap.n_partes} partes; {len(unconfirmed)} casa(s) não confirmada(s)")
         if ids != current.ids:
             self._unlink(current.ids)
             self._link(ids)
@@ -184,16 +218,21 @@ class CepProducerState:
         current.qtd_pacotes = snap.qtd_pacotes
         current.centro_lat, current.centro_lon, current.raio_m = snap.centro_lat, snap.centro_lon, snap.raio_m
         current.timestamp = snap.timestamp
-        current.casas = snap.casas
+        current.casas = casas
         current.ids = ids
         current.updated_ms = wall_ms
         current.updated_mono = snap.t_complete
         current.updates += 1
         current.n_partes = snap.n_partes
+        current.partial = snap.partial
+        current.parts_received = snap.parts_received if snap.partial else snap.n_partes
+        current.unconfirmed = unconfirmed
         current.added_last, current.removed_last = added, removed
         self._mark(alarm_id, n)
         self.counters["aplicados"] += 1
-        return True, "aplicado"
+        if snap.partial:
+            self.counters["parciais_aplicadas"] += 1
+        return True, "aplicado_parcial" if snap.partial else "aplicado"
 
     def apply_end(self, msg: CepEnd, wall_ms: float) -> tuple[bool, str]:
         if not self._select(msg.sessao, msg.t_rx, wall_ms):
@@ -247,8 +286,10 @@ class CepProducerState:
                 "id": alarm.alarm_id, "versao": alarm.version, "tipo": alarm.tipo, "regra": alarm.regra,
                 "cod_evento": alarm.cod_evento, "qtd_pacotes": alarm.qtd_pacotes,
                 "n_casas": None if alarm.casas is None else len(alarm.casas),
+                "parcial": alarm.partial, "partes_recebidas": alarm.parts_received,
+                "nao_confirmadas": len(alarm.unconfirmed),
                 "centro": None if alarm.centro_lat is None else [alarm.centro_lat, alarm.centro_lon],
-                "raio_m": alarm.raio_m, "timestamp": alarm.timestamp, "estado": "pendente" if alarm.pending else "ativo",
+                "raio_m": alarm.raio_m, "timestamp": alarm.timestamp, "estado": "pendente" if alarm.pending else ("incompleto" if alarm.partial else "ativo"),
                 "aberto_ms": alarm.opened_ms, "atualizado_ms": alarm.updated_ms, "atualizacoes": alarm.updates,
                 "partes": alarm.n_partes, "delta_casas": [alarm.added_last, alarm.removed_last]}
 

@@ -221,3 +221,19 @@ def test_vi06_cep_sem_ack_e_montagem_em_rede(stack):
     diag = api("/api/diagnostics")[1]
     assert diag["sockets"]["cep"]["rcvbuf_efetivo"] >= 262144
     assert diag["cep"]["produtores"][0]["qualidade"] == "sincronizada"
+
+
+def test_vi07_cep_recebido_por_broadcast(stack):
+    """Perfil 0.5: a entrada CEP escuta 0.0.0.0, então recebe datagramas de broadcast do M5."""
+    out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    out.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    # Último teste do módulo: usa sessão própria para não interferir nos anteriores.
+    before = api("/api/diagnostics")[1]["cep"]["produtores"][0]["contadores"]["manifestos"]
+    try:
+        out.sendto(json.dumps(manifest_message("sessao-broadcast", 1, [])).encode(), ("255.255.255.255", 53005 + OFFSET))
+    except OSError as exc:
+        pytest.skip(f"sem interface de rede para broadcast: {exc}")
+    finally:
+        out.close()
+    assert wait_for(lambda: api("/api/diagnostics")[1]["cep"]["produtores"][0]["contadores"]["manifestos"] > before)
+    assert api("/api/diagnostics")[1]["sockets"]["cep"]["bind"].startswith("0.0.0.0:")

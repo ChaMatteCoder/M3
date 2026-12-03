@@ -9,6 +9,7 @@ Cenário 'demo' (determinístico, tempos em segundos desde o início):
    1  ALARME 1 com 50 casas
    4  ALARME 2 com 1000 casas (63 partes)
    7  ALARME 3 adicional com 2 casas em área sobreposta ao alarme 1
+  12–16,5 ALARME 4 cresce 5.000 → 10.000 → 15.000 → 18.533 casas (perfil 0.5; até ~1.136 partes)
   35+ a cada 15 s o alarme 1 perde 5 casas (retomadas parciais -> ATUALIZACAO_CEP), até 15 casas
   10, 20, ... ATUALIZACAO completa dos alarmes sem mudança + SESSAO_CEP (manifesto)
   180 FIM do alarme 2 por retomadas (regra 2)
@@ -34,7 +35,7 @@ from .common import ROOT, load_network, log, wire
 
 class Producer:
     def __init__(self, target: tuple[str, int], broadcast: bool, max_bytes: int, quiet: bool, loss: float,
-                 seed: int) -> None:
+                 seed: int, max_parts_per_second: float = 2000.0) -> None:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         if broadcast:
             self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
@@ -49,6 +50,9 @@ class Producer:
         self.changed: set[int] = set()
         self._parts_cache: dict[int, tuple] = {}
         self.stats = {"mensagens": 0, "partes": 0, "bytes": 0, "partes_omitidas": 0, "maior_parte": 0}
+        # Teto de envio do M5 (perfil 0.5: 2.000 partes/s), com as partes de uma mensagem em sequência.
+        self.interval = 1.0 / max_parts_per_second if max_parts_per_second > 0 else 0.0
+        self._next_send = time.perf_counter()
 
     def say(self, text: str) -> None:
         if not self.quiet:
@@ -61,6 +65,16 @@ class Producer:
     def _send(self, obj: dict[str, Any]) -> None:
         payload = wire(obj)
         self.stats["maior_parte"] = max(self.stats["maior_parte"], len(payload))
+        if self.interval:
+            now = time.perf_counter()
+            if self._next_send > now:
+                delay = self._next_send - now
+                if delay > 0.002:
+                    time.sleep(delay)
+                else:
+                    while time.perf_counter() < self._next_send:
+                        pass
+            self._next_send = max(self._next_send, now - 0.05) + self.interval
         if self.loss and self.rng.random() < self.loss:
             self.stats["partes_omitidas"] += 1      # perda injetada: o M3 deve diagnosticar, sem reenvio
             return
@@ -117,12 +131,17 @@ def run_demo(p: Producer, area: dict[str, Any], duration: float, sync_period: fl
     a1 = houses_grid(50, 1021, c["lat"] - 0.0016, c["lon"] - 0.0016, cols=10)
     a2 = houses_grid(1000, 5001, c["lat"] + 0.0125, c["lon"] + 0.004, cols=40)
     a3 = a1[3:5]                                           # duas casas também presentes no alarme 1
+    big = houses_grid(18533, 200001, c["lat"] - 0.004, c["lon"] - 0.022, cols=150, step=0.00009)
+    sizes = (5000, 10000, 15000, 18533)                    # crescimento medido pelo M5 (~4,5 s)
     events: list[tuple[float, Any]] = [
         (1.0, lambda: (p.publish(1, list(a1)), p.say("ALARME 1: 50 casas"))),
         (4.0, lambda: p.say(f"ALARME 2: 1000 casas em {p.publish(2, list(a2))} partes")),
         (7.0, lambda: (p.publish(3, list(a3)), p.say("ALARME 3 adicional: 2 casas sobrepostas ao alarme 1"))),
         (180.0, lambda: p.end(2, 2)),
     ]
+    for i, n in enumerate(sizes):                          # evento grande (perfil 0.5): um alarme só
+        events.append((12.0 + 1.5 * i, lambda n=n, i=i: p.say(
+            f"{'ALARME' if i == 0 else 'ATUALIZACAO'} 4: {n} casas em {p.publish(4, big[:n])} partes")))
     for k in range(1, 8):                                  # retomadas parciais do alarme 1
         events.append((20.0 + 15.0 * k, lambda k=k: (p.publish(1, a1[: 50 - 5 * k]),
                                                       p.say(f"ATUALIZACAO alarme 1: {50 - 5 * k} casas"))))
@@ -149,7 +168,8 @@ def run_load(p: Producer, area: dict[str, Any], alarms: int, houses: int, rate: 
     for i in range(alarms):
         lat0 = b["latMax"] - 0.001 - (i // 10) * 0.0038
         lon0 = b["lonMin"] + 0.001 + (i % 10) * 0.0048
-        sets.append(houses_grid(houses, 100_000 + i * 2000, lat0, lon0, cols=40, step=0.00009))
+        sets.append(houses_grid(houses, 100_000 + i * max(2000, houses), lat0, lon0,
+                                cols=40 if houses <= 1000 else 150, step=0.00009))
     p.start()
     for i, hs in enumerate(sets, 1):
         p.publish(i, hs)
@@ -189,6 +209,7 @@ def main() -> None:
     parser.add_argument("--taxa", type=float, default=1.0, help="atualizações completas por segundo por alarme (carga)")
     parser.add_argument("--sync", type=float, default=10.0, help="período de sincronização (s)")
     parser.add_argument("--perda", type=float, default=0.0, help="fração de partes omitidas de propósito")
+    parser.add_argument("--max-partes-s", type=float, default=2000.0, help="teto de envio do M5 (0 = sem teto)")
     parser.add_argument("--semente", type=int, default=3)
     parser.add_argument("--duracao", type=float, default=0.0, help="0 = até Ctrl+C")
     parser.add_argument("--sem-fim", action="store_true", help="não envia FIM por parada ao encerrar")
@@ -203,7 +224,7 @@ def main() -> None:
         route = network["routes"]["m3_cep_local"]
         target = (route["host"], int(route["port"]))
     producer = Producer(target, args.broadcast, network["m5_cep_limits"]["udp_json_bytes"], args.silencioso,
-                        args.perda, args.semente)
+                        args.perda, args.semente, args.max_partes_s)
     try:
         if args.cenario == "demo":
             run_demo(producer, area, args.duracao, args.sync)
