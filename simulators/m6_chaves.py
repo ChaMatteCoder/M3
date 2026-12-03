@@ -200,11 +200,17 @@ def main() -> None:
     parser.add_argument("--porta-controle", type=int, default=53016)
     parser.add_argument("--duracao", type=float, default=0.0, help="encerra após N segundos (0 = até Ctrl+C)")
     parser.add_argument("--silencioso", action="store_true")
+    parser.add_argument("--excluir", default="", help="chaves que este simulador não controla (ex.: g1-q-001)")
     args = parser.parse_args()
     network = load_network(args.config)
     route = network["routes"]["m6_local"]
     sim = M6Simulator(network, load_catalog(network, args.config), args.inicial, args.falha, args.atraso_ack,
                       args.atraso_estado, args.atraso_tardio, args.heartbeat, quiet=args.silencioso)
+    for excluded in filter(None, args.excluir.split(",")):                # chave atendida por outro atuador
+        if excluded in sim.position:
+            sim.switch_ids.remove(excluded)
+            for table in (sim.position, sim.cause, sim.trip):
+                table.pop(excluded, None)
     sock = bind(route["host"], int(route["port"]), timeout=0.01)
     control = bind("127.0.0.1", args.porta_controle, timeout=0.0)
     sim.say(f"escutando {route['host']}:{route['port']} (controle 127.0.0.1:{args.porta_controle}); feedback SIMULADO")

@@ -59,7 +59,7 @@ como marca de sequência; FIM com regra 0 não indica retomada elétrica.
 |---|---|---|
 | Bytes em montagens abertas (todas) | 32 MiB | parte recusada e contada; a versão termina parcial |
 | Montagens simultâneas | 256 | nova montagem recusada e contada |
-| Vínculos casa–alarme ativos por produtor | 200.000 | versão recusada (`capacidade_casas`) e degradação |
+| Vínculos casa–alarme ativos por produtor | 300.000 (cadastro do gerador do M5; medido: 115 MiB de backend com 300.000 casas) | versão recusada (`capacidade_casas`) e degradação |
 | Alarmes ativos | 100 | inalterado |
 | Marcadores individuais no mapa | 5.000 | alarmes grandes aparecem agrupados em grade de ~55 m |
 
@@ -93,7 +93,6 @@ parciais.
 
 ## 6. Pendências
 
-- Máximo de casas ativas somando todos os alarmes (o M3 aceita 200.000 vínculos por produtor).
 - A divisão das casas em partes é estável entre versões? Com ordem estável, daria para completar uma parte perdida com a da
   versão anterior.
 - Ensaio na LAN, com o M5 em outro computador e broadcast real.

@@ -55,6 +55,9 @@ class Runtime:
                 if info and info.get("rcvbuf_efetivo", 0) < cep.socket_receive_buffer_minimum_bytes:
                     coord.degrade("cep_buffer", f"SO_RCVBUF efetivo {info['rcvbuf_efetivo']} bytes abaixo do mínimo de "
                                   f"projeto {cep.socket_receive_buffer_minimum_bytes}", hold=True)
+            tr06 = net.get("m6_tr06", {})
+            if tr06.get("enabled", False) and tr06.get("bind"):
+                await self._open("m6_tr06", tr06["bind"], coord.on_m6tr06)
             m1 = net.get("m1_heitor", {})
             if m1.get("enabled", True) and m1.get("bind"):
                 await self._open("m1", m1["bind"], coord.on_m1)

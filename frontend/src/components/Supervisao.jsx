@@ -4,6 +4,7 @@ import { postJson } from '../connection.js'
 import { ACAO, Badge, COMANDO, FEEDBACK, POSICAO, QUALIDADE_CHAVE, QUALIDADE_MU, age, clockMs, num } from '../format.jsx'
 
 const COL = 230
+const ACEITE = { accepted: 'aceito', rejected: 'rejeitado', duplicate: 'repetição', eco: 'eco do estado (TR-06)' }
 const BUS_Y = 50
 const SW_TOP = 95
 const SW_BOT = 175
@@ -62,6 +63,9 @@ function SwitchSymbol({ x, sw, selected, onSelect, pending }) {
       <text x={x + 14} y={SW_TOP + 50} className="sw-sub">{QUALIDADE_CHAVE[q].icone} {QUALIDADE_CHAVE[q].texto}</text>
       {pending && (
         <text x={x + 14} y={SW_TOP + 66} className="sw-pend">⏳ {ACAO[pending.acao]} {COMANDO[pending.status]?.texto.split(' —')[0]}</text>
+      )}
+      {sw?.bloqueada && (
+        <text x={x + 14} y={SW_TOP + (pending ? 82 : 66)} className="sw-lock">🔒 BLOQUEADA (TRIP)</text>
       )}
       <line x1={x} y1={SW_BOT} x2={x} y2={LOAD_Y} className="wire" />
     </g>
@@ -194,9 +198,18 @@ function CommandPanel({ switchId, onClear }) {
         <dd className="mono">{sw.ativo}</dd>
         <dt>Destino configurado</dt>
         <dd className="mono">{sw.rota || 'não configurado'}</dd>
+        <dt>Protocolo do M6</dt>
+        <dd>{sw.protocolo === 'm6-tr06' ? <>TR-06 (CMD_CHAVE / EST_CHAVE), id <span className="mono">{sw.id_externo}</span></> : 'SCTR-JSON 1.0'}</dd>
+        <dt>Bloqueio por proteção</dt>
+        <dd>{sw.bloqueada == null ? <span className="muted">não informado pelo M6</span>
+          : sw.bloqueada ? <span className="badge c-bad">🔒 bloqueada (TRIP ativo)</span> : 'não'}</dd>
         <dt>Correlação do estado</dt>
         <dd className="mono">{sw.comando_correlacionado || 'sem comando correlacionado'}</dd>
       </dl>
+      {sw.bloqueada && (
+        <div className="note bad">🔒 O M6 informa bloqueio por proteção: um FECHAR deve ser recusado pelo atuador.
+          A liberação vem do fim da falta (TRIP FIM do M2) ou do reset local no próprio M6; o M3 não desbloqueia.</div>
+      )}
       {pending && (
         <div className="note pending">⏳ Solicitação em andamento: <b>{pending.id}</b> — {ACAO[pending.acao]} · {COMANDO[pending.status].texto}.
           Nova solicitação para esta chave fica bloqueada até a conclusão ou o fim do prazo local.</div>
@@ -209,6 +222,7 @@ function CommandPanel({ switchId, onClear }) {
       ) : (
         <div className="confirm" role="alertdialog" aria-label="Confirmar comando">
           <p>Confirmar <b>{ACAO[conf.action]}</b> a chave <b>{node?.label}</b> <span className="mono">{conf.sw}</span>?</p>
+          {conf.action === 'close' && sw.bloqueada && <p className="warn-text small">⚠ Chave bloqueada por proteção: o M6 deve recusar este fechamento.</p>}
           <p className="muted small">Uma única transmissão, sem reenvio automático. O resultado só será dado como
             confirmado com retorno de estado correlacionado do M6.</p>
           <div className="actions">
@@ -240,7 +254,7 @@ function CommandHistory() {
                   <td>{ACAO[c.acao]}</td>
                   <td><Badge info={COMANDO[c.status]} />{c.tardio && <span className="badge c-warn">tardio</span>}
                     {c.motivo && <div className="small muted">{c.motivo}</div>}</td>
-                  <td>{c.aceite ? `${c.aceite} · ${num(c.lat_aceite_ms, 0)} ms` : '—'}</td>
+                  <td>{c.aceite ? `${ACEITE[c.aceite] || c.aceite} · ${num(c.lat_aceite_ms, 0)} ms` : '—'}</td>
                   <td>{c.posicao_observada ? `${POSICAO[c.posicao_observada].texto}${c.lat_estado_ms != null ? ` · ${num(c.lat_estado_ms, 0)} ms` : ''}` : '—'}</td>
                   <td className="small">{c.notas.slice(-2).join(' ')}</td>
                 </tr>

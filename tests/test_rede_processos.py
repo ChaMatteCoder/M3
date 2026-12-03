@@ -38,7 +38,7 @@ def free(port: int) -> bool:
 
 @pytest.fixture(scope="module")
 def stack(tmp_path_factory):
-    ports = [53001, 53002, 53003, 53004, 53005, 53006, 53013, 53016]
+    ports = [53001, 53002, 53003, 53004, 53005, 53006, 53013, 53016, 53026, 5002, 5006]
     if not all(free(p + OFFSET) for p in ports):
         pytest.skip("portas de ensaio (+100) ocupadas")
     cfg_dir = tmp_path_factory.mktemp("cfg")
@@ -51,10 +51,12 @@ def stack(tmp_path_factory):
     for key in ("m3_udp_bind", "m5_cep_bind"):
         net[key]["port"] += OFFSET
     net["m1_heitor"]["bind"]["port"] += OFFSET
+    net.setdefault("m6_tr06", {}).setdefault("bind", {"host": "0.0.0.0", "port": 5002})["port"] += OFFSET
     for ep in net["external_endpoints"]:
         ep["bind"]["port"] += OFFSET
     for route in net["routes"].values():
         route["port"] += OFFSET
+    net["m6_tr06"].update(enabled=True, switches={"g1-q-003": "CH-01"})   # Q3 via atuador TR-06
     net["m3_http_bind"]["port"] = 8100
     net["http_allowed_origins"] = ["http://127.0.0.1:8100"]
     (cfg_dir / "network.local.json").write_text(json.dumps(net), encoding="utf-8")
@@ -78,9 +80,12 @@ def stack(tmp_path_factory):
     m6 = subprocess.Popen([PY, "-m", "simulators.m6_chaves", "--config", config, "--porta-controle", str(53016 + OFFSET),
                            "--heartbeat", "0.5", "--silencioso"], cwd=ROOT, env=env,
                           stdout=open(logs / "m6.log", "w"), stderr=subprocess.STDOUT)
+    tr06 = subprocess.Popen([PY, "-m", "simulators.m6_tr06", "--config", config, "--broadcast", "--silencioso",
+                             "--porta-controle", str(53026 + OFFSET)], cwd=ROOT, env=env,
+                            stdout=open(logs / "m6_tr06.log", "w"), stderr=subprocess.STDOUT)
     time.sleep(1.2)
     yield {"config": config, "m4": m4}
-    for proc in (m6, backend):
+    for proc in (tr06, m6, backend):
         proc.terminate()
         try:
             proc.wait(5)
@@ -237,3 +242,38 @@ def test_vi07_cep_recebido_por_broadcast(stack):
         out.close()
     assert wait_for(lambda: api("/api/diagnostics")[1]["cep"]["produtores"][0]["contadores"]["manifestos"] > before)
     assert api("/api/diagnostics")[1]["sockets"]["cep"]["bind"].startswith("0.0.0.0:")
+
+
+def tr06_control(obj):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(2)
+    try:
+        s.sendto(json.dumps(obj).encode(), ("127.0.0.1", 53026 + OFFSET))
+        return json.loads(s.recvfrom(65535)[0])
+    finally:
+        s.close()
+
+
+def test_vi05_atuador_tr06_em_rede_com_bloqueio_por_trip(stack):
+    """M6 no formato TR-06 em processo separado: CMD_CHAVE na porta do M6, EST_CHAVE por broadcast."""
+    def switch():
+        return next(sw for sw in api("/api/evidence")[1]["chaves"] if sw["id"] == "g1-q-003")
+
+    def command(cid):
+        return next((c for c in api("/api/evidence")[1]["comandos"] if c["id"] == cid), None)
+
+    assert wait_for(lambda: switch()["qualidade"] == "atual" and switch()["protocolo"] == "m6-tr06")
+    assert switch()["posicao"] == "open" and switch()["feedback"] == "software"   # fail-safe: ABERTA
+    status, cmd = api("/api/commands", {"switch_id": "g1-q-003", "action": "close"})
+    assert status == 202
+    done = wait_for(lambda: (c := command(cmd["id"])) and c["status"] == "state_observed" and c)
+    assert done and done["aceite"] == "eco" and done["lat_aceite_ms"] < 1000
+    assert switch()["posicao"] == "closed"
+    tr06_control({"controle": "trip", "estado": "INICIO", "idEvento": 7})      # TRIP do M2 no atuador
+    assert wait_for(lambda: switch()["bloqueada"] is True and switch()["posicao"] == "open")
+    status, cmd = api("/api/commands", {"switch_id": "g1-q-003", "action": "close"})
+    refused = wait_for(lambda: (c := command(cmd["id"])) and c["status"] == "rejected" and c)
+    assert refused and "bloqueada por proteção" in refused["motivo"]
+    assert tr06_control({"controle": "estado"})["estado"] == "BLOQUEADA_TRIP"
+    tr06_control({"controle": "trip", "estado": "FIM"})
+    assert wait_for(lambda: switch()["bloqueada"] is False and switch()["posicao"] == "open")

@@ -38,6 +38,7 @@ def make_config(tmp: Path) -> Path:
     for key in ("m3_udp_bind", "m5_cep_bind"):
         net[key]["port"] += OFFSET
     net["m1_heitor"]["bind"]["port"] += OFFSET
+    net.setdefault("m6_tr06", {}).setdefault("bind", {"host": "0.0.0.0", "port": 5002})["port"] += OFFSET
     for ep in net["external_endpoints"]:
         ep["bind"]["port"] += OFFSET
     for route in net["routes"].values():

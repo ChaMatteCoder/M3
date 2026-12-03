@@ -21,9 +21,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m backend", description="Supervisório do Módulo 3")
     parser.add_argument("--config", default=str(DEFAULT_CONFIG), help="arquivo de rede/limites (JSON)")
     parser.add_argument("--abrir", action="store_true", help="abre a interface no navegador padrão")
+    parser.add_argument("--m6-tr06", default="", metavar="CHAVE=ID,...",
+                        help="chaves comandadas no formato TR-06, ex.: g1-q-001=CH-01 (substitui o mapa da configuração)")
     args = parser.parse_args()
 
     settings = load_settings(args.config)
+    if args.m6_tr06:
+        mapping = dict(item.split("=", 1) for item in args.m6_tr06.split(",") if "=" in item)
+        settings.network.setdefault("m6_tr06", {}).update(enabled=True, switches=mapping)
     bind = settings.network["m3_http_bind"]
     runtime = Runtime(settings)
     app = create_app(runtime)

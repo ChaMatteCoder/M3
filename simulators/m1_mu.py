@@ -58,6 +58,8 @@ def main() -> None:
     parser.add_argument("--duracao", type=float, default=0.0, help="0 = até Ctrl+C")
     parser.add_argument("--seguir-chaves", type=int, default=0, metavar="PORTA",
                         help="consulta o M6 simulado nessa porta de controle (ex.: 53016): chave aberta => corrente 0 A")
+    parser.add_argument("--seguir-tr06", default="", metavar="PORTA:CHAVE",
+                        help="também consulta um atuador TR-06 simulado (ex.: 53026:g1-q-001)")
     parser.add_argument("--silencioso", action="store_true")
     args = parser.parse_args()
 
@@ -67,7 +69,7 @@ def main() -> None:
     mu_switch: dict[str, str] = {}
     open_switches: set[str] = set()
     control = None
-    if args.seguir_chaves:
+    if args.seguir_chaves or args.seguir_tr06:
         from .common import load_catalog
         catalog = load_catalog(network, args.config)
         by_asset = {s["asset_id"]: s["id"] for s in catalog["switches"]}
@@ -76,14 +78,24 @@ def main() -> None:
         control.settimeout(0.05)
     next_poll = 0.0
 
-    def poll_switches() -> None:
+    def ask(port: int) -> dict | None:
         try:
-            control.sendto(b'{"controle":"estado"}', ("127.0.0.1", args.seguir_chaves))
-            reply = json.loads(control.recvfrom(65535)[0].decode("utf-8"))
-            open_switches.clear()
-            open_switches.update(k for k, v in reply.get("posicoes", {}).items() if v == "open")
+            control.sendto(b'{"controle":"estado"}', ("127.0.0.1", port))
+            return json.loads(control.recvfrom(65535)[0].decode("utf-8"))
         except (OSError, ValueError):
-            pass                                   # M6 simulado ausente: mantém o último estado conhecido
+            return None                            # simulador ausente: mantém o último estado conhecido
+
+    def poll_switches() -> None:
+        if args.seguir_chaves:
+            reply = ask(args.seguir_chaves)
+            if reply is not None:
+                for k, v in reply.get("posicoes", {}).items():
+                    (open_switches.add if v == "open" else open_switches.discard)(k)
+        if args.seguir_tr06:
+            port, _, switch = args.seguir_tr06.partition(":")
+            reply = ask(int(port))
+            if reply is not None:
+                (open_switches.add if reply.get("estado") != "FECHADA" else open_switches.discard)(switch)
     if args.perfil == "heitor":
         bind_cfg = network["m1_heitor"]["bind"]
         targets = [(bind_cfg["host"], int(bind_cfg["port"]))]

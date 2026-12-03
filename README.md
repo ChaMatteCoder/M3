@@ -32,6 +32,7 @@ e [`frontend/package-lock.json`](frontend/package-lock.json).
 | ESC-01/02 gráficos por MU e descoberta | Aba **Medições RMS**. Com a demo no ar, rode `.venv\Scripts\python.exe -m simulators.m1_mu --ids g2-mu-099 --invalida-primeiro`: a MU nova aparece sozinha, com "vínculo pendente". |
 | ESC-03 unifilar | Aba **Unifilar e comandos**: valores por fase junto de cada casa, qualidade e idade. |
 | ESC-04/05 estados e comandos M6 | Clique numa chave → *Abrir…* → confirmar. Andamento: Enviado → Aceito → Estado observado (latências em ms). A corrente da carga vai a 0 A (modelo da bancada simulada). |
+| M6 no formato TR-06 | `scripts\demo.ps1 -M6TR06`: Q1 vira um atuador TR-06. `pickup_F50 = 5` A na `g1-mu-001` → TRIP → Q1 aberta e **🔒 BLOQUEADA**; FECHAR é recusado até o fim da falta. |
 | Proteção M2 | Aba **Proteção e parâmetros**: `pickup_F50 = 25` para `g1-mu-003` → 100/11 reconhecido → trip → o M6 simulado abre Q3; *Fechar* Q3 é rejeitado enquanto houver trip. |
 | ESC-06 mapa CEP | Aba **Mapa de eventos**: alarmes de 50 casas, 1000 casas (63 partes) e 2 casas sobrepostas, e um evento que cresce até 18.533 casas (1.159 partes) e aparece agrupado em grade; retomadas parciais a cada 15 s, manifesto `SESSAO_CEP` a cada 10 s. |
 | Falhas do M6 | `.venv\Scripts\python.exe -m simulators.m6_chaves --falha sem_ack` (ou `rejeitar`, `sem_estado`, `tardio`, `divergente`, `mudo`) no lugar do M6 da demo. |
@@ -52,15 +53,15 @@ UDP 53005 CEP (0.0.0.0, aceita broadcast) → [processo dedicado: parse + montag
 | `backend/application` | Coordenador: filas limitadas por classe, contabilidade auditável, projeção M4, snapshot/deltas por revisão, latência por ACK |
 | `backend/adapters` | JSON estrito, contrato SCTR-JSON 1.0, perfis M1/M2/mA, perfil CEP 0.5, adaptador CEP dedicado, UDP, API |
 | `frontend/` | React 18 + ECharts (um gráfico por MU) + Leaflet (Canvas), servida pronta em `frontend/dist` |
-| `simulators/` | M1 (canônico, Heitor, mA), M2 (proteção, 200/3, 200/4, 100/11), M4 (validador), M5 (CEP demo e carga), M6 (falhas injetáveis) |
+| `simulators/` | M1 (canônico, Heitor, mA), M2 (proteção, 200/3, 200/4, 100/11, TRIP 101/1), M4 (validador), M5 (CEP demo e carga), M6 canônico (falhas injetáveis) e M6 no formato TR-06 |
 | `config/` | Rede/limites, catálogo `demo-1`, área M3–M5, perfis, contorno municipal do IBGE com proveniência |
-| `tests/` | 118 testes por requisito (domínio, API/WebSocket e rede entre processos) |
+| `tests/` | 128 testes por requisito (domínio, API/WebSocket e rede entre processos) |
 | `scripts/` | Instalação, build, demo, testes, relatório, ensaio de carga e perfil de CPU do CEP |
 
 ## Verificação e evidências
 
 `scripts\testes.ps1` gera `evidencias/relatorio-testes-*.md` com a matriz VD/VI/VQ. Última execução:
-**118 testes, 0 falhas**, cobrindo VD-01..06, VI-01..08 e VQ-01..05 (VQ-06 é verificado por inspeção deste pacote).
+**128 testes, 0 falhas**, cobrindo VD-01..06, VI-01..08 e VQ-01..05 (VQ-06 é verificado por inspeção deste pacote).
 O ensaio VI-06 sobe o backend e o M6 simulado como processos reais e conclui o ciclo
 comando → aceite → estado correlacionado por UDP, além de montar 1000 casas recebidas em ordem invertida sem enviar ACK ao M5.
 
@@ -106,7 +107,8 @@ O ensaio de 30 min do VQ-02 ainda não foi executado; para isso, rode `scripts/e
 
 ## Pendências para a integração real
 
-Guia específico para o M2: [`docs/INTEGRACAO_M2.md`](docs/INTEGRACAO_M2.md). Perfil CEP 0.5 com o M5:
+Guia específico para o M2: [`docs/INTEGRACAO_M2.md`](docs/INTEGRACAO_M2.md). M6 no formato TR-06:
+[`docs/INTEGRACAO_M6_TR06.md`](docs/INTEGRACAO_M6_TR06.md). Tabela de recursos URI: [`docs/IPSO_URI_M3.md`](docs/IPSO_URI_M3.md). Perfil CEP 0.5 com o M5:
 [`docs/INTEGRACAO_M5_CEP_v0_5.md`](docs/INTEGRACAO_M5_CEP_v0_5.md).
 
 | Condição | O que falta |
@@ -118,5 +120,6 @@ Guia específico para o M2: [`docs/INTEGRACAO_M2.md`](docs/INTEGRACAO_M2.md). Pe
 | IC-06 M2 | Faixas, codificação de curva e semântica do reconhecimento 100/11 |
 | VQ-02 | Ensaio H8 de 30 min com navegador e registro do ambiente |
 
-Para a LAN, ajuste `config/network.local.json`: hosts/broadcast em `routes`, `broadcast_enabled` e os `bind` de entrada.
+As entradas UDP principais (53003), do CEP (53005) e do M6 TR-06 (5002) escutam em `0.0.0.0`; na primeira execução o
+firewall do Windows pede permissão (libere para rede privada). Para a LAN, ajuste os IPs de destino em `routes`.
 O HTTP continua em loopback.

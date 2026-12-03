@@ -48,12 +48,16 @@ class SwitchRecord:
     reports: int = 0
     pending_command_id: str | None = None
     last_command_id: str | None = None
+    protocol: str = "sctr-json"         # sctr-json | m6-tr06
+    external_id: str | None = None      # identificador no M6 (ex.: "CH-01" no TR-06)
+    lockout: bool | None = None         # bloqueio por proteção informado pelo M6 (None = não informado)
 
     def view(self) -> dict[str, Any]:
         return {"id": self.switch_id, "ativo": self.asset_id, "posicao": self.position, "qualidade": self.quality,
                 "feedback": self.feedback, "observado_em": self.observed_at, "rx_ms": self.rx_ms,
                 "mudou_ms": self.changed_ms, "no": self.node_id, "sessao": self.session_id,
                 "comando_correlacionado": self.state_command_id, "pendente": self.pending_command_id,
+                "protocolo": self.protocol, "id_externo": self.external_id, "bloqueada": self.lockout,
                 "ultimo_comando": self.last_command_id, "rota": self.route, "relatos": self.reports}
 
 
@@ -104,6 +108,7 @@ class SwitchBoard:
                               producer_id=s.get("producer_id")) for sid, s in switches.items()}
         self.commands: OrderedDict[str, CommandRecord] = OrderedDict()
         self.blocked: list[dict[str, Any]] = []
+        self.lockout_events: list[tuple[str, bool]] = []
         self._active: set[str] = set()      # comandos cujo prazo local ainda corre
         self._counter = 0
         self.dirty_switches: set[str] = set()
@@ -133,6 +138,10 @@ class SwitchBoard:
         sw.feedback = data["feedback"]
         sw.observed_at = data["observed_at"]
         sw.state_command_id = data["command_id"]
+        if "lockout" in data and data["lockout"] != sw.lockout:
+            if data["lockout"] is not None and sw.lockout is not None or data["lockout"]:
+                self.lockout_events.append((sw.switch_id, data["lockout"]))
+            sw.lockout = data["lockout"]
         sw.rx_ms = wall_ms
         sw.rx_mono = mono
         sw.quality = "atual"
@@ -147,6 +156,22 @@ class SwitchBoard:
         if cmd is None or cmd.switch_id != sw.switch_id or cmd.status == "state_observed":
             return
         compatible = data["position"] == EXPECTED_POSITION[cmd.action]
+        if data.get("echo") and not stale and cmd.ack_status is None:
+            # Perfil sem aceite separado (TR-06): o estado que ecoa o pedido é a resposta do M6.
+            cmd.ack_status = "eco"
+            cmd.ack_ms = wall_ms
+            if cmd.sent_mono is not None:
+                cmd.ack_latency_ms = round((mono - cmd.sent_mono) * 1000.0, 1)
+        if (data.get("lockout") and not compatible and cmd.action == "close" and not stale
+                and cmd.status in ("sent", "accepted", "unconfirmed")):
+            cmd.status = "rejected"
+            cmd.reason = "recusado pelo M6: chave bloqueada por proteção (TRIP ativo)"
+            cmd.observed_position = data["position"]
+            cmd.feedback = data["feedback"]
+            cmd.notes.append("M6 respondeu ao pedido com a chave aberta e bloqueadaTrip=true.")
+            self.dirty_commands.add(cmd.command_id)
+            self._release(cmd)
+            return
         if stale:
             if not compatible:
                 return                              # estado antigo divergente nada acrescenta

@@ -6,7 +6,7 @@
   "area": "area.demo.m3_m5.json",
   "basemap": "geo/uberlandia_ibge.geojson",
   "m3_udp_bind": {
-    "host": "127.0.0.1",
+    "host": "0.0.0.0",
     "port": 53003
   },
   "m3_http_bind": {
@@ -39,6 +39,10 @@
     "m3_cep_local": {
       "host": "127.0.0.1",
       "port": 53005
+    },
+    "m6_tr06": {
+      "host": "127.0.0.1",
+      "port": 5006
     }
   },
   "command_return_routes": {
@@ -145,7 +149,7 @@
     "assembly_max_seconds": 5,
     "accept_partial": true,
     "assembly_budget_bytes": 33554432,
-    "max_house_links": 200000,
+    "max_house_links": 300000,
     "unconfirmed_retention_seconds": 25
   },
   "external_profiles": {
@@ -214,5 +218,18 @@
     "maximum_points_per_bucket": 3,
     "maximum_points_per_series_60_seconds": 3601,
     "preserve_contribution_counts": true
+  },
+  "m6_tr06": {
+    "enabled": true,
+    "profile": "TR-06 (CMD_CHAVE 103/2, EST_CHAVE 103/1)",
+    "bind": {
+      "host": "0.0.0.0",
+      "port": 5002
+    },
+    "route": "m6_tr06",
+    "feedback": "software",
+    "hosts": [],
+    "switches": {},
+    "nota": "switches: chave do catálogo -> idChave do atuador, ex.: {\"g1-q-001\": \"CH-01\"}. Chaves fora do mapa usam o contrato canônico."
   }
 }

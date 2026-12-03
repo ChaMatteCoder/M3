@@ -138,6 +138,7 @@ button, input, select { font: inherit; color: inherit; }
 .unifilar .sw-state.pos-unknown { fill: var(--unknown); }
 .unifilar .sw-sub { font-size: 11px; fill: var(--text-muted); }
 .unifilar .sw-pend { font-size: 11px; fill: var(--warn); font-weight: 600; }
+.unifilar .sw-lock { font-size: 11px; fill: var(--bad); font-weight: 700; }
 .unifilar .sw-q { font-size: 18px; fill: var(--unknown); font-weight: 700; }
 .unifilar .load { fill: var(--ice); stroke: var(--navy); stroke-width: 1.5; }
 .unifilar .load.trip { stroke: var(--bad); stroke-width: 3; }

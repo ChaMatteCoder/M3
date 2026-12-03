@@ -19,6 +19,7 @@ from typing import Any, Callable
 
 from ..adapters import canonical
 from ..adapters.cep_ingress import CepIngress
+from ..adapters.m6_tr06 import Tr06M6Profile
 from ..adapters.cep_wire import CepEnd, CepManifest, CepSnapshot
 from ..adapters.profiles import DeclarativeRmsProfile, HeitorM1Profile, M2UriProfile
 from ..adapters.strict_json import Reject, loads_strict, wire
@@ -127,6 +128,21 @@ class Coordinator:
         self.params = ParameterBoard(settings.network.get("m2", {}), settings.m2_profile, settings.routes,
                                      settings.fanout("M3_parameter_100_11"), L["commands_retained"])
         self.envelopes = canonical.EnvelopeFactory(3, settings.node_id, settings.session_id)
+
+        # Perfil M6 no formato TR-06 (atuador com CMD_CHAVE/EST_CHAVE) para as chaves configuradas.
+        tr06_cfg = settings.network.get("m6_tr06", {})
+        self.m6tr06: Tr06M6Profile | None = None
+        if tr06_cfg.get("enabled", False):
+            self.m6tr06 = Tr06M6Profile(tr06_cfg)
+            for switch_id, external in self.m6tr06.switches.items():
+                sw = self.switchboard.switches.get(switch_id)
+                if sw is None:
+                    self.config_problems.append(f"perfil M6 TR-06: chave {switch_id} fora do catálogo")
+                    continue
+                if self.m6tr06.route not in settings.routes:
+                    self.config_problems.append(f"perfil M6 TR-06: rota {self.m6tr06.route} não configurada")
+                sw.protocol, sw.external_id = "m6-tr06", external
+                sw.route, sw.producer_id = self.m6tr06.route, self.m6tr06.node_id(external)
 
         # Perfis de entrada (seleção explícita).
         m1_cfg = settings.network.get("m1_heitor", {})
@@ -325,6 +341,8 @@ class Coordinator:
                     self._admit("controle", ("param_answer", mono, record), ep, mono)
                 else:
                     self._admit("eventos", ("m2", mono, record), ep, mono)
+            elif obj.get("tipo") == "EST_CHAVE" and self.m6tr06 is not None:
+                self._ingest_tr06(obj, addr, mono, ep)
             elif self.m1 is not None and self.m1_on_main and self.m1.matches(obj):
                 self._admit("telemetria", ("medicao", mono, self.m1.normalize(obj, addr, mono)), ep, mono)
             else:
@@ -350,6 +368,32 @@ class Coordinator:
             self._admit("controle", (kind, mono, env), ep, mono)
         else:
             raise Reject("tipo_nao_consumido", f"{kind} não é entrada do M3")
+
+    def on_m6tr06(self, data: bytes, addr: tuple, mono: float | None = None) -> None:
+        """Endpoint dos estados EST_CHAVE (103/1) publicados pelo M6 TR-06 (broadcast na porta 5002)."""
+        mono = self.clock() if mono is None else mono
+        ep = self._endpoint("m6_tr06")
+        ep["rx"] += 1
+        try:
+            if self.m6tr06 is None:
+                raise Reject("sem_perfil", "perfil M6 TR-06 desabilitado")
+            obj = loads_strict(data, self.max_datagram, self.max_depth)
+            self._ingest_tr06(obj, addr, mono, ep)
+        except Reject as exc:
+            self._reject("m6_tr06", addr, exc, len(data), mono)
+
+    def _ingest_tr06(self, obj: dict[str, Any], addr: tuple, mono: float, ep: dict[str, int]) -> None:
+        d = self.m6tr06.normalize(obj, addr)
+        sw = self.switchboard.switches[d["switch_id"]]
+        cmd_id = self.m6tr06.command_for(d["request"])
+        # Heartbeats repetem o último idRequisicao processado: só há correlação com o comando pendente.
+        echo = cmd_id is not None and sw.pending_command_id == cmd_id
+        data = {"switch_id": d["switch_id"], "position": d["position"], "observed_at": None,
+                "feedback": d["feedback"], "command_id": cmd_id if echo else None,
+                "lockout": d["lockout"], "echo": echo}
+        self._admit("controle", ("switch_state", mono, {"data": data, "node_id": d["node_id"],
+                                                        "session_id": d["session_id"], "sequence": d["sequence"]}),
+                    ep, mono)
 
     def on_m1(self, data: bytes, addr: tuple, mono: float | None = None) -> None:
         """Endpoint dedicado ao perfil M1 achatado (seleção por endpoint)."""
@@ -484,6 +528,11 @@ class Coordinator:
             if kind == "switch_state":
                 out = self.switchboard.apply_state(payload["data"], payload["node_id"], payload["session_id"],
                                                    payload["sequence"], t_rx, self.wall_ms(t_rx))
+                for switch_id, locked in self.switchboard.lockout_events:
+                    self.log("aviso" if locked else "info", "M6",
+                             f"Chave {switch_id}: " + ("bloqueio por proteção informado pelo M6 (TRIP ativo)" if locked
+                                                       else "bloqueio por proteção liberado pelo M6"), t_rx)
+                self.switchboard.lockout_events.clear()
             elif kind == "command_ack":
                 out = self.switchboard.apply_ack(payload["data"], t_rx, self.wall_ms(t_rx))
             else:
@@ -671,8 +720,11 @@ class Coordinator:
         if len(self.q_ctl) >= self.queues["controle"]["cap"]:
             raise sb._block(switch_id, action, "fila_controle_cheia", "Fila de controle cheia: solicitação não admitida.", wall)
         cmd = sb.request(switch_id, action, wall, accepting=self.accepting)
-        payload = wire(self.envelopes.build("command", {"command_id": cmd.command_id, "switch_id": switch_id,
-                                                        "action": action}))
+        if sb.switches[switch_id].protocol == "m6-tr06" and self.m6tr06 is not None:
+            payload = wire(self.m6tr06.build_command(cmd.command_id, switch_id, action))
+        else:
+            payload = wire(self.envelopes.build("command", {"command_id": cmd.command_id, "switch_id": switch_id,
+                                                            "action": action}))
         try:
             self._send(sb.switches[switch_id].route, payload)
         except Exception as exc:                     # falha local: não fica registrado como transmitido

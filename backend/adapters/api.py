@@ -92,6 +92,7 @@ def create_app(runtime: Runtime, check_origin: bool = True) -> FastAPI:
         data = coord.diagnostics()
         data.update(versao=__version__, diario=coord.journal.tail(2000), historico_cep=coord.cep_history.tail(2000),
                     comandos=[c.view() for c in coord.switchboard.commands.values()],
+                    chaves=[sw.view() for sw in coord.switchboard.switches.values()],
                     parametros=[r.view() for r in coord.params.requests.values()])
         return JSONResponse(data, headers={"Content-Disposition": 'attachment; filename="evidencia_m3.json"'})
 

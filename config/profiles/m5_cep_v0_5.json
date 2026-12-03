@@ -32,7 +32,7 @@
     "assembly_max_seconds": 5,
     "accept_partial": true,
     "assembly_budget_bytes": 33554432,
-    "max_house_links": 200000,
+    "max_house_links": 300000,
     "unconfirmed_retention_seconds": 25
   },
   "agreed_fields": {
@@ -48,7 +48,6 @@
     "qtdPacotes": "outage packet count including repeated packets; not house count"
   },
   "pending": [
-    "maximum total of active houses across alarms (M3 cap: 200000 links per producer)",
     "stable partition of houses into parts between versions",
     "LAN broadcast test with M5 on another computer"
   ],
@@ -66,7 +65,9 @@
     "parts_of_one_message_sent_consecutively": true,
     "measured_event_houses": 18533,
     "measured_max_parts": 1136,
-    "measured_growth": "5000 -> 10000 -> 15000 -> 18533 houses in about 4.5 s"
+    "measured_growth": "5000 -> 10000 -> 15000 -> 18533 houses in about 4.5 s",
+    "producer_register_houses": 300000,
+    "producer_max_events": 50
   },
   "agreed_multipart": {
     "first_part_number": 1,
