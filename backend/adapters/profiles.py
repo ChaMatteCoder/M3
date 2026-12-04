@@ -26,13 +26,18 @@ def _rms(value: Any, where: str) -> float:
 
 
 class HeitorM1Profile:
-    """M1 (S-09): JSON achatado rms_fase_a/b/c, sem idMU e com contador local.
+    """M1 (Heitor): JSON achatado rms_fase_a/b/c com contador local.
 
-    Identidade: origem de rede distinguível -> alias configurado; origem não
-    configurada recebe chave temporária de descoberta (vínculo pendente). O
-    contador `timestamp` é preservado bruto e NÃO é convertido para UTC; o
-    eixo do tempo usa a recepção local, rotulada como tal.
+    v0.1 (S-09): sem identificação; a MU vem da origem de rede (alias configurado ou chave
+    temporária de descoberta, com vínculo pendente).
+    v0.2 (combinado com o M2 em 04/12/2026): {"URI":"99/1","idMU":1,"seq":1234,"timestamp":...,
+    "rms_fase_a/b/c":...,"pickup_ativo":false}. O idMU inteiro segue a mesma numeração do M2
+    (mapa `mu_ids`); idMU fora do mapa vira chave temporária "m1-idmu-N" (vínculo pendente).
+    `seq` não é usado para descartar mensagens: serve para diagnóstico de lacunas e ordem.
+    O contador `timestamp` é preservado bruto e NÃO é convertido para UTC.
     """
+
+    URI = "99/1"
 
     def __init__(self, profile: dict[str, Any], cfg: dict[str, Any]) -> None:
         self.profile_id = f"{profile['profile']}-{profile['revision']}"
@@ -40,6 +45,7 @@ class HeitorM1Profile:
         self.wire_fields = frozenset(profile["wire_fields"])
         self.unit = profile["unit"]
         self.discover = bool(cfg.get("discover_unknown_origins", True))
+        self.mu_ids = {int(k): v for k, v in cfg.get("mu_ids", {}).items()}
         self.by_endpoint: dict[tuple[str, int], str] = {}
         self.by_host: dict[str, str] = {}
         for origin in cfg.get("origins", []):
@@ -47,12 +53,34 @@ class HeitorM1Profile:
                 self.by_host[origin["host"]] = origin["mu_id"]
             else:
                 self.by_endpoint[(origin["host"], int(origin["port"]))] = origin["mu_id"]
+        self.seq_state: dict[str, dict[str, int]] = {}
 
     def matches(self, obj: dict[str, Any]) -> bool:
-        """Discriminador declarado: presença dos campos RMS do perfil, sem protocolo/URI."""
+        """Discriminador declarado: URI 99/1 (v0.2) ou campos RMS do perfil sem protocolo/URI (v0.1)."""
+        if obj.get("URI") == self.URI:
+            return True
         return "protocol" not in obj and "URI" not in obj and any(p in obj for p in self.channel_paths.values())
 
+    def _seq(self, mu_id: str, seq: int) -> dict[str, int]:
+        st = self.seq_state.setdefault(mu_id, {"ultimo": -1, "lacunas": 0, "fora_de_ordem": 0, "reinicios": 0})
+        last = st["ultimo"]
+        if last < 0:
+            pass
+        elif seq == last + 1:
+            pass
+        elif seq > last + 1:
+            st["lacunas"] += seq - last - 1                # pacotes que não chegaram (ou chegarão fora de ordem)
+        elif seq < last - 100:
+            st["reinicios"] += 1                           # contador recomeçou: provável reinício da placa
+        else:
+            st["fora_de_ordem"] += 1
+            return st
+        st["ultimo"] = seq
+        return st
+
     def normalize(self, obj: dict[str, Any], addr: tuple[str, int], now: float) -> MeasurementIn:
+        if "URI" in obj and obj["URI"] != self.URI:
+            raise Reject("uri_desconhecida", str(obj["URI"])[:40])
         samples = tuple((ch, _rms(obj[path], path)) for ch, path in self.channel_paths.items() if path in obj)
         if not samples:
             raise Reject("sem_canal_rms", "nenhum campo rms_fase_* presente")
@@ -62,13 +90,26 @@ class HeitorM1Profile:
         raw_clock = obj.get("timestamp")
         if raw_clock is not None and (isinstance(raw_clock, bool) or not isinstance(raw_clock, (int, float))):
             raise Reject("campo_invalido", "timestamp")
+        seq = obj.get("seq")
+        if seq is not None and (isinstance(seq, bool) or not isinstance(seq, int) or seq < 0):
+            raise Reject("campo_invalido", "seq")
         host, port = addr[0], addr[1]
-        mu_id = self.by_endpoint.get((host, port)) or self.by_host.get(host)
-        if mu_id is None:
-            if not self.discover:
-                raise Reject("origem_sem_perfil", f"{host}:{port}")
-            mu_id = f"m1-{host.replace(':', '.')}-{port}"   # chave temporária de descoberta
-        flags = {k: obj[k] for k in ("pickup_ativo", "anomalia") if k in obj}
+        if "idMU" in obj:
+            id_mu = obj["idMU"]
+            if isinstance(id_mu, bool) or not isinstance(id_mu, int) or id_mu < 0:
+                raise Reject("campo_invalido", "idMU")
+            mu_id = self.mu_ids.get(id_mu) or f"m1-idmu-{id_mu}"   # fora do mapa: vínculo pendente
+        else:
+            mu_id = self.by_endpoint.get((host, port)) or self.by_host.get(host)
+            if mu_id is None:
+                if not self.discover:
+                    raise Reject("origem_sem_perfil", f"{host}:{port}")
+                mu_id = f"m1-{host.replace(':', '.')}-{port}"       # chave temporária de descoberta
+        flags: dict[str, Any] = {k: obj[k] for k in ("pickup_ativo", "anomalia") if k in obj}
+        if seq is not None:
+            st = self._seq(mu_id, seq)
+            flags.update(seq=seq, seq_lacunas=st["lacunas"], seq_fora_de_ordem=st["fora_de_ordem"],
+                         seq_reinicios=st["reinicios"])
         extras = sorted(set(obj) - self.wire_fields)
         if extras:
             flags["campos_extras"] = extras[:8]

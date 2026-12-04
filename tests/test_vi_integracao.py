@@ -226,3 +226,46 @@ def test_vi08_resposta_divergente_ausencia_e_retorno_tardio(env):
     assert again["status"] == "enviado"
     env.feed({"URI": "100/11", "idMU": 9, "parametro": "pickup_F50", "valor": 1.0, "reconhecimento": True})
     assert env.coord.outcomes["retorno_sem_solicitacao"] == 1
+
+
+# ------------------------------------------------- M1 v0.2 (URI 99/1, idMU, seq)
+HEITOR_V02 = {"URI": "99/1", "idMU": 1, "seq": 1234, "timestamp": 18274635, "rms_fase_a": 12.04,
+              "rms_fase_b": 12.04, "rms_fase_c": 12.04, "pickup_ativo": False}
+
+
+def test_vi02_m1_v02_identifica_mu_pelo_idmu_nas_duas_portas(env):
+    """Formato combinado entre M1 e M2 (04/12/2026): idMU com a mesma numeração do M2."""
+    env.coord.on_main(wire(HEITOR_V02), M1_ADDR)                       # porta principal 53003
+    env.coord.on_m1(wire(dict(HEITOR_V02, idMU=2, seq=10)), ("192.168.0.12", 4210))   # porta 53001
+    env.coord.process()
+    inv = env.coord.inventory.mus
+    assert sorted(inv) == ["g1-mu-001", "g1-mu-002"]
+    mu = inv["g1-mu-001"]
+    assert mu.asset_id == "g1-casa-001" and mu.channels["A"].last_v == 12.04
+    meta = mu.meta()
+    assert meta["perfil"] == "m1-heitor-rms-0.2" and meta["tempo_produtor_tipo"] == "contador_bruto"
+    assert meta["flags"]["pickup_ativo"] is False and "campos_extras" not in meta["flags"]
+    assert env.coord.reject_codes == {}
+
+
+def test_vi02_m1_v02_idmu_fora_do_mapa_e_campos_invalidos(env):
+    env.coord.on_main(wire(dict(HEITOR_V02, idMU=7)), M1_ADDR)
+    env.coord.on_main(wire(dict(HEITOR_V02, idMU="1")), M1_ADDR)
+    env.coord.on_main(wire(dict(HEITOR_V02, seq=-1)), M1_ADDR)
+    env.coord.on_main(wire(dict(HEITOR_V02, rms_fase_a=-2.0)), M1_ADDR)
+    env.coord.process()
+    assert list(env.coord.inventory.mus) == ["m1-idmu-7"]               # descoberta com vínculo pendente
+    assert env.coord.inventory.mus["m1-idmu-7"].asset_id is None
+    codes = env.coord.reject_codes
+    assert codes["campo_invalido"] == 2 and codes["rms_negativo"] == 1
+
+
+def test_vi02_m1_v02_seq_so_para_diagnostico(env):
+    for seq in (100, 101, 104, 103, 105, 3):                            # lacuna, atraso e reinício
+        env.clock.advance(0.06)
+        env.coord.on_main(wire(dict(HEITOR_V02, seq=seq, rms_fase_a=float(seq))), M1_ADDR)
+        env.coord.process()
+    mu = env.coord.inventory.mus["g1-mu-001"]
+    flags = mu.meta()["flags"]
+    assert flags["seq_lacunas"] == 2 and flags["seq_fora_de_ordem"] == 1 and flags["seq_reinicios"] == 1
+    assert mu.accepted == 6                                              # nenhuma medição descartada pelo seq

@@ -132,7 +132,7 @@ def run_worker(conn, cfg: dict[str, Any]) -> None:
     clock = time.monotonic          # QueryPerformanceCounter no Windows: comparável entre processos
     ingress = CepIngress(limits, cfg["producers"], cfg["max_depth"])
     try:
-        sock, info = bind_udp(cfg["host"], cfg["port"], cfg["rcvbuf"])
+        sock, info = bind_udp(cfg["host"], cfg["port"], cfg["rcvbuf"], cfg.get("shared", False))
     except OSError as exc:
         conn.send([("socket", {"bind": f"{cfg['host']}:{cfg['port']}", "ok": False, "erro": str(exc)})])
         return
@@ -188,4 +188,5 @@ def worker_config(settings) -> dict[str, Any]:
     net = settings.network
     return {"limits": asdict(settings.cep_limits), "producers": net.get("m5_cep_producers", [{"id": "m5", "hosts": ["*"]}]),
             "max_depth": settings.limits["max_json_depth"], "host": net["m5_cep_bind"]["host"],
-            "port": int(net["m5_cep_bind"]["port"]), "rcvbuf": settings.cep_limits.socket_receive_buffer_requested_bytes}
+            "port": int(net["m5_cep_bind"]["port"]), "rcvbuf": settings.cep_limits.socket_receive_buffer_requested_bytes,
+            "shared": bool(net.get("udp_shared_ports", False))}

@@ -335,6 +335,8 @@ class Coordinator:
             obj = loads_strict(data, self.max_datagram, self.max_depth)
             if "protocol" in obj:
                 self._ingest_canonical(canonical.validate(obj), addr, mono, ep)
+            elif self.m1 is not None and obj.get("URI") == self.m1.URI:     # M1 v0.2 (99/1)
+                self._admit("telemetria", ("medicao", mono, self.m1.normalize(obj, addr, mono)), ep, mono)
             elif "URI" in obj:
                 kind, record = self.m2.normalize(obj, addr, self.wall_ms(mono))
                 if kind == "retorno_parametro":

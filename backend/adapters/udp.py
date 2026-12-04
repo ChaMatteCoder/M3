@@ -26,16 +26,21 @@ class _Receiver(asyncio.DatagramProtocol):
         self.info["erros"] = self.info.get("erros", 0) + 1
 
 
-def bind_udp(host: str, port: int, rcvbuf: int | None = None) -> tuple[socket.socket, dict[str, Any]]:
-    """Cria o socket de recepção; devolve também os valores solicitado/efetivo de SO_RCVBUF."""
+def bind_udp(host: str, port: int, rcvbuf: int | None = None, shared: bool = False) -> tuple[socket.socket, dict[str, Any]]:
+    """Cria o socket de recepção; devolve também os valores solicitado/efetivo de SO_RCVBUF.
+
+    `shared=True` (SO_REUSEADDR) permite que outros programas do mesmo computador escutem a mesma porta:
+    todos recebem os broadcasts, mas um unicast chega a apenas um deles. Sem isso, a porta é exclusiva."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         if sys.platform == "win32":
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR if shared else socket.SO_EXCLUSIVEADDRUSE, 1)
             try:
                 sock.ioctl(socket.SIO_UDP_CONNRESET, False)   # ICMP "porta inalcançável" não vira erro de recv
             except (AttributeError, OSError, ValueError):
                 pass
+        elif shared:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         info: dict[str, Any] = {"bind": f"{host}:{port}", "ok": True, "erros": 0}
         if rcvbuf:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, rcvbuf)
@@ -51,7 +56,8 @@ def bind_udp(host: str, port: int, rcvbuf: int | None = None) -> tuple[socket.so
 
 
 class UdpGateway:
-    def __init__(self, routes: dict[str, Any], broadcast: bool = False) -> None:
+    def __init__(self, routes: dict[str, Any], broadcast: bool = False, shared_ports: bool = False) -> None:
+        self.shared_ports = shared_ports
         self.routes = {name: (r["host"], int(r["port"])) for name, r in routes.items()}
         self.transports: list[asyncio.DatagramTransport] = []
         self.broadcast = broadcast
@@ -63,7 +69,8 @@ class UdpGateway:
 
     async def open_input(self, host: str, port: int, handler: Callable[[bytes, tuple], None],
                          rcvbuf: int | None = None, primary: bool = False) -> dict[str, Any]:
-        sock, info = bind_udp(host, port, rcvbuf)
+        sock, info = bind_udp(host, port, rcvbuf, self.shared_ports)
+        info["porta_compartilhada"] = self.shared_ports
         if primary and self.broadcast:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         loop = asyncio.get_running_loop()

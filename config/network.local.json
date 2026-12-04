@@ -80,6 +80,8 @@
     ]
   },
   "broadcast_enabled": false,
+  "udp_shared_ports": false,
+  "udp_shared_ports_nota": "true permite que outros módulos no mesmo computador escutem as mesmas portas (necessário para receber o mesmo broadcast); unicast chega a só um deles",
   "lan_policy": "Configure real hosts or directed broadcast per destination port; HTTP remains loopback.",
   "limits": {
     "max_datagram_bytes": 4096,
@@ -153,18 +155,23 @@
     "unconfirmed_retention_seconds": 25
   },
   "external_profiles": {
-    "M1": "profiles/m1_heitor_rms_v0_1.json",
+    "M1": "profiles/m1_heitor_rms_v0_2.json",
     "M2": "profiles/m2_uri_v0_1.json"
   },
   "m1_heitor": {
     "enabled": true,
     "bind": {
-      "host": "127.0.0.1",
+      "host": "0.0.0.0",
       "port": 53001
     },
     "accept_on_main_port": true,
     "discover_unknown_origins": true,
-    "origins": []
+    "origins": [],
+    "mu_ids": {
+      "1": "g1-mu-001",
+      "2": "g1-mu-002",
+      "3": "g1-mu-003"
+    }
   },
   "external_endpoints": [
     {

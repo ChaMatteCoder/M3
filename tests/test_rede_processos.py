@@ -277,3 +277,35 @@ def test_vi05_atuador_tr06_em_rede_com_bloqueio_por_trip(stack):
     assert tr06_control({"controle": "estado"})["estado"] == "BLOQUEADA_TRIP"
     tr06_control({"controle": "trip", "estado": "FIM"})
     assert wait_for(lambda: switch()["bloqueada"] is False and switch()["posicao"] == "open")
+
+
+def test_porta_compartilhada_recebe_o_mesmo_broadcast():
+    """Com udp_shared_ports, dois programas no mesmo computador recebem o mesmo broadcast (ex.: M3 e M4)."""
+    import asyncio
+    from backend.adapters.udp import UdpGateway, bind_udp
+
+    port = 53998
+    other, _ = bind_udp("0.0.0.0", port, None, shared=True)           # "outro módulo" na mesma porta
+    other.settimeout(1)
+    got = []
+
+    async def run():
+        gw = UdpGateway({}, shared_ports=True)
+        info = await gw.open_input("0.0.0.0", port, lambda data, addr: got.append(data))
+        tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        tx.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        try:
+            tx.sendto(b'{"URI":"99/1"}', ("255.255.255.255", port))
+        except OSError as exc:
+            pytest.skip(f"sem interface para broadcast: {exc}")
+        await asyncio.sleep(0.3)
+        gw.close()
+        tx.close()
+        return info
+
+    info = asyncio.run(run())
+    try:
+        assert other.recvfrom(100)[0] == b'{"URI":"99/1"}'
+    finally:
+        other.close()
+    assert got == [b'{"URI":"99/1"}'] and info["porta_compartilhada"] is True

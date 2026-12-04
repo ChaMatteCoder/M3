@@ -13,7 +13,8 @@ A porta é a padrão de [`config/network.local.json`](../config/network.local.js
 | 103/1 | `tipo: "EST_CHAVE"` | M6 → M3 | 5002 (broadcast) | formato TR-06 | [INTEGRACAO_M6_TR06.md](INTEGRACAO_M6_TR06.md) |
 | 101/1 | `tipo: "TRIP"` | M2 → M6 | 5006 | o M3 não consome; usado só no simulador M2 | TR-06 |
 | — | `ALARME_CEP`, `ATUALIZACAO_CEP`, `FIM_ALARME_CEP`, `INICIO_SESSAO_CEP`, `SESSAO_CEP` | M5 → M3 | 53005 (broadcast) | perfil CEP 0.5 combinado com o M5; sem código URI | [INTEGRACAO_M5_CEP_v0_5.md](INTEGRACAO_M5_CEP_v0_5.md) |
-| — | JSON achatado `rms_fase_a/b/c` | M1 → M3 | 53001 ou 53003 | perfil do M1 (Heitor); sem código URI | `config/profiles/m1_heitor_rms_v0_1.json` |
+| 99/1 | `URI: "99/1"`, `idMU`, `seq`, `timestamp`, `rms_fase_a/b/c`, `pickup_ativo` | M1 → M2, M3, M4 (broadcast) | 53001 ou 53003 | combinado entre M1 e M2 em 04/12/2026; `seq` só para diagnóstico | `config/profiles/m1_heitor_rms_v0_2.json` |
+| — | JSON achatado sem `URI` nem `idMU` (versão anterior do M1) | M1 → M3 | 53001 ou 53003 | ainda aceito; MU identificada pela origem de rede | `config/profiles/m1_heitor_rms_v0_1.json` |
 | — | `type: "measurement"` | M1 → M3 | 53003 | contrato canônico SCTR-JSON 1.0 | `memorial/contratos/Contrato_SCTR_JSON_v1_0.md` |
 | — | `type: "protection"` | M2 → M3 | 53003 | contrato canônico | idem |
 | — | `type: "geographic_event"` | M5 → M3 | 53003 | contrato canônico (até 16 ativos) | idem |
@@ -25,7 +26,7 @@ A porta é a padrão de [`config/network.local.json`](../config/network.local.js
 - O mesmo dado pode chegar por dois formatos, por exemplo uma medição pelo perfil do M1 ou pelo contrato canônico. O M3
   converte os dois para o mesmo modelo interno, e a escolha do formato é feita pela porta ou por um campo discriminador
   declarado (`protocol`, `URI` ou `tipo`). O M3 nunca tenta adivinhar o formato.
-- O memorial do M3 trata JSON como formato comum e documenta perfis por módulo. Os códigos 99/1 e 99/2 citados pelo M2
-  como formato esperado do M1 não aparecem no JSON do Heitor, e essa diferença está registrada no memorial (IC-01).
+- O M1 passou a usar `URI: "99/1"` e `idMU` (com a mesma numeração do M2), o que fecha a diferença registrada no memorial
+  (IC-01). O `idMU` é ligado às MUs do catálogo por `m1_heitor.mu_ids` em `config/network.local.json`.
 - Para fechar a tabela falta combinar: o código do `supervisor_state` com o M4, os valores de `tipoEvento` do 200/3 com o
   M2 e o formato final do M6 da bancada (TR-06 ou contrato canônico).

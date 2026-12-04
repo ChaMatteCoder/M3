@@ -43,7 +43,8 @@ class Runtime:
         net = self.settings.network
         coord.wake = self._work.set
         if self.open_sockets:
-            self.gateway = UdpGateway(self.settings.routes, bool(net.get("broadcast_enabled", False)))
+            self.gateway = UdpGateway(self.settings.routes, bool(net.get("broadcast_enabled", False)),
+                                      bool(net.get("udp_shared_ports", False)))
             coord.sender = self.gateway.send
             await self._open("principal", net["m3_udp_bind"], coord.on_main,
                              self.settings.limits.get("main_socket_receive_buffer_bytes", 1048576), primary=True)

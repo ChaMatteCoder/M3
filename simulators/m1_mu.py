@@ -28,7 +28,7 @@ def build_sources(args, network: dict[str, Any]) -> list[dict[str, Any]]:
     sources = []
     for index, mu_id in enumerate(ids):
         base = bases[index] if index < len(bases) else 10.0 * (index + 1)
-        sources.append({"id": mu_id, "base": base, "env": canonical.EnvelopeFactory(1, mu_id, args.sessao),
+        sources.append({"id": mu_id, "idmu": index + 1, "base": base, "env": canonical.EnvelopeFactory(1, mu_id, args.sessao),
                         "sock": socket.socket(socket.AF_INET, socket.SOCK_DGRAM), "counter": 18_000_000 + index,
                         "sent": 0})
     return sources
@@ -144,8 +144,10 @@ def main() -> None:
                                     for ch, v in vals.items()]}, sent_at=now)
                 elif args.perfil == "heitor":
                     source["counter"] += int(period * 1000)
-                    msg = {"timestamp": source["counter"], "pickup_ativo": False, "anomalia": False}
+                    source["seq"] = source.get("seq", 0) + 1
+                    msg = {"URI": "99/1", "idMU": source["idmu"], "seq": source["seq"], "timestamp": source["counter"]}
                     msg.update({f"rms_fase_{ch.lower()}": v for ch, v in vals.items()})
+                    msg["pickup_ativo"] = False
                 else:
                     msg = {"relay": "rele-01", "timestamp": canonical.utc_now_text(),
                            "currents_rms_ma": {ch.lower(): round(v * 1000) for ch, v in vals.items()}}

@@ -9,33 +9,18 @@ export default function Header() {
   const offline = S.conn !== 'SINCRONIZADA'
   return (
     <header className="header">
-      <div className="brand">
-        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-          <rect width="32" height="32" rx="6" fill="var(--navy)" />
-          <path d="M6 22 L11 12 L16 19 L21 9 L26 16" stroke="#00B3C4" strokeWidth="3" fill="none"
-            strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <div>
-          <div className="title">Supervisório M3</div>
-          <div className="subtitle">Medição, proteção e eventos — {sv ? `nó ${sv.no}, sessão ${sv.sessao}` : '—'}</div>
+      <div className="titlebar">
+        <div className="brand">
+          <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor"
+            strokeWidth="1.5" aria-hidden="true">
+            <path d="M1 1h22v22H1zM4 12h4m8 0h4M9.5 11l5-4" />
+            <circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" />
+          </svg>
+          <span>Supervisório M3</span>
         </div>
-      </div>
-      <div className="status">
-        <div className="stat">
-          <span className="label">Serviço</span>
-          {svc ? <Badge info={svc}>{sv.estado}</Badge> : <span className="muted">—</span>}
-        </div>
-        <div className="stat">
-          <span className="label">Interface</span>
-          <Badge info={conn} title={`desde ${clock(S.connSince)}`} />
-        </div>
-        <div className="stat">
-          <span className="label">Revisão</span>
-          <span className="mono">{S.rev ?? '—'}</span>
-        </div>
-        <div className="stat">
-          <span className="label">Hora local</span>
-          <span className="mono">{clock(serverNow())}</span>
+        <div className="service-status">
+          <span>Serviço</span>
+          {svc ? <Badge info={svc}>{sv.estado}</Badge> : <span>—</span>}
         </div>
       </div>
       {offline && S.loaded && (
@@ -54,5 +39,23 @@ export default function Header() {
         <div className="banner bad">✕ Configuração: {sv.problemas_config.join(' · ')}</div>
       )}
     </header>
+  )
+}
+
+export function StatusBar() {
+  const S = useStore()
+  const now = serverNow()
+  return (
+    <footer className="statusbar" aria-label="Estado da interface">
+      <div className="connection-status">
+        <span>Interface</span>
+        <Badge info={CONEXAO[S.conn]} title={`desde ${clock(S.connSince)}`} />
+      </div>
+      <div className="session-status">
+        {S.servico && <><span>Nó <b className="mono">{S.servico.no}</b></span><span>Sessão <b className="mono">{S.servico.sessao}</b></span></>}
+      </div>
+      <span>Revisão <b className="mono">{S.rev ?? '—'}</b></span>
+      <time className="mono" dateTime={new Date(now).toISOString()} title="Hora local">{clock(now)}</time>
+    </footer>
   )
 }

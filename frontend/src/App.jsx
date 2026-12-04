@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from './store.js'
 import { ackApplied } from './connection.js'
-import Header from './components/Header.jsx'
+import Header, { StatusBar } from './components/Header.jsx'
 import Supervisao from './components/Supervisao.jsx'
 import Medicoes from './components/Medicoes.jsx'
 import Mapa from './components/Mapa.jsx'
@@ -9,11 +9,11 @@ import Protecao from './components/Protecao.jsx'
 import Diagnostico from './components/Diagnostico.jsx'
 
 const TABS = [
-  { id: 'supervisao', nome: 'Unifilar e comandos' },
-  { id: 'medicoes', nome: 'Medições RMS' },
-  { id: 'mapa', nome: 'Mapa de eventos' },
-  { id: 'protecao', nome: 'Proteção e parâmetros' },
-  { id: 'diagnostico', nome: 'Diagnóstico' },
+  { id: 'supervisao', nome: 'Unifilar', titulo: 'Rede elétrica', icone: 'M3 4h14M6 4v5m8-5v5M6 11v5m8-5v5M4 16h4m4 0h4M6 11l3-2m5 2V9' },
+  { id: 'medicoes', nome: 'Medições RMS', icone: 'M3 3v14h14M5 12l3-4 3 3 5-6' },
+  { id: 'mapa', nome: 'Mapa de eventos', icone: 'm2.5 5 5-2 5 2 5-2v12l-5 2-5-2-5 2V5Zm5-2v12m5-10v12' },
+  { id: 'protecao', nome: 'Proteção', titulo: 'Proteção e parâmetros', icone: 'M10 2.5 16 5v4.5c0 3.5-2.2 6-6 8-3.8-2-6-4.5-6-8V5l6-2.5ZM7.5 10l1.7 1.7 3.4-3.4' },
+  { id: 'diagnostico', nome: 'Diagnóstico', icone: 'M3 10h3l2.3-5 3.4 10 2.3-5h3' },
 ]
 
 function savedTab() {
@@ -37,6 +37,9 @@ function useTicker(ms) {
 export default function App() {
   const S = useStore()
   const [tab, setTab] = useState(savedTab)
+  const [selectedSwitch, setSelectedSwitch] = useState()
+  const [inventoryHost, setInventoryHost] = useState(null)
+  const content = useRef(null)
   useTicker(1000)
 
   // ACK de aplicação: depois do commit do React e do próximo quadro de pintura.
@@ -45,6 +48,10 @@ export default function App() {
     const id = requestAnimationFrame(() => setTimeout(ackApplied, 0))
     return () => cancelAnimationFrame(id)
   }, [S.version])
+
+  useEffect(() => {
+    content.current?.scrollTo(0, 0)
+  }, [tab])
 
   function choose(id) {
     setTab(id)
@@ -55,6 +62,11 @@ export default function App() {
     }
   }
 
+  function showSwitch(id) {
+    setSelectedSwitch(id)
+    choose('supervisao')
+  }
+
   const pendentes = [...S.comandos.values()].filter((c) => ['sent', 'accepted', 'requested'].includes(c.status)).length
   const cepAtivos = S.cep.alarmes.size
   const counts = {
@@ -62,35 +74,47 @@ export default function App() {
     mapa: cepAtivos + S.geo.size,
     supervisao: pendentes || null,
   }
+  const view = TABS.find((item) => item.id === tab)
 
   return (
     <div className="app">
       <Header />
-      <nav className="tabs" role="tablist">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'tab on' : 'tab'}
-            onClick={() => choose(t.id)}>
-            {t.nome}
-            {counts[t.id] ? <span className="count">{counts[t.id]}</span> : null}
-          </button>
-        ))}
-      </nav>
-      <main className="content">
-        {!S.loaded ? (
-          <div className="empty big">
-            <p>Aguardando o estado inicial do backend…</p>
-            <p className="muted">Se demorar, confira se o backend está em execução (python -m backend).</p>
-          </div>
-        ) : (
-          <>
-            {tab === 'supervisao' && <Supervisao />}
-            {tab === 'medicoes' && <Medicoes />}
-            {tab === 'mapa' && <Mapa />}
-            {tab === 'protecao' && <Protecao />}
-            {tab === 'diagnostico' && <Diagnostico />}
-          </>
-        )}
-      </main>
+      <div className="workspace">
+        <aside className="sidebar">
+          <nav className="nav" aria-label="Áreas do supervisório">
+            {TABS.map((item) => (
+              <button key={item.id} type="button" className="nav-item"
+                aria-current={tab === item.id ? 'page' : undefined} onClick={() => choose(item.id)}>
+                <svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor"
+                  strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                  <path d={item.icone} />
+                </svg>
+                <span>{item.nome}</span>
+                {counts[item.id] ? <span className="count">{counts[item.id]}</span> : null}
+              </button>
+            ))}
+          </nav>
+          <div ref={setInventoryHost} hidden={tab !== 'medicoes' || !S.loaded} />
+        </aside>
+        <main ref={content} className="content">
+          {(tab !== 'medicoes' || !S.loaded) && <h1 className="view-title">{view.titulo || view.nome}</h1>}
+          {!S.loaded ? (
+            <div className="empty big">
+              <p>Aguardando sincronização com o M3…</p>
+              <p className="muted">Confira se o backend está em execução.</p>
+            </div>
+          ) : (
+            <>
+              {tab === 'supervisao' && <Supervisao selected={selectedSwitch} onSelect={setSelectedSwitch} />}
+              {tab === 'medicoes' && <Medicoes inventoryHost={inventoryHost} onShowSwitch={showSwitch} />}
+              {tab === 'mapa' && <Mapa />}
+              {tab === 'protecao' && <Protecao />}
+              {tab === 'diagnostico' && <Diagnostico />}
+            </>
+          )}
+        </main>
+      </div>
+      <StatusBar />
     </div>
   )
 }

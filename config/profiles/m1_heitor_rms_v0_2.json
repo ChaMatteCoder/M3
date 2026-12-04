@@ -1,0 +1,50 @@
+{
+  "profile": "m1-heitor-rms",
+  "revision": "0.2",
+  "source": "S-09 + formato combinado M1-M2 em 04/12/2026",
+  "wire_fields": [
+    "URI",
+    "idMU",
+    "seq",
+    "timestamp",
+    "rms_fase_a",
+    "rms_fase_b",
+    "rms_fase_c",
+    "pickup_ativo",
+    "anomalia"
+  ],
+  "channel_paths": {
+    "A": "rms_fase_a",
+    "B": "rms_fase_b",
+    "C": "rms_fase_c"
+  },
+  "quantity": "current_rms",
+  "unit": "A",
+  "identity": {
+    "id_field": "idMU",
+    "type": "integer",
+    "map": "m1_heitor.mu_ids (mesma numeração do M2)",
+    "unknown_id": "temporary key m1-idmu-N with pending catalog binding",
+    "without_id": "v0.1 fallback: configured network origin or temporary origin key"
+  },
+  "clock": {
+    "field": "timestamp",
+    "meaning": "internal sequential MCU clock",
+    "unit": null,
+    "epoch": null,
+    "chart_fallback": "receiver monotonic time, explicitly labelled",
+    "raw_value_preserved": true
+  },
+  "rate": {
+    "normal_ms": 100,
+    "urgent_ms": 1,
+    "urgent_quantity_stays_rms": true
+  },
+  "status": "format agreed between M1 and M2; M3 accepts v0.2 and v0.1; runtime integration with the board not yet tested",
+  "uri": "99/1",
+  "seq": {
+    "field": "seq",
+    "use": "diagnostics only (gaps, out-of-order, restarts); never used to discard data",
+    "producer_note": "Heitor: 'seq' is for Wireshark ordering, consumers are not required to read it"
+  }
+}
