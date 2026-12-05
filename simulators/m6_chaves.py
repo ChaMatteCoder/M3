@@ -9,6 +9,10 @@
   mesmo ID com conteúdo divergente é conflito.
 * Aviso de trip do M2 abre a chave vinculada à MU (atuação automática M2->M6) e, enquanto
   o trip estiver ativo, um FECHAR manual é rejeitado (arbitragem explícita do simulador).
+* 200/1 e 200/2 do M2 (combinado em 05/12/2026): `comando` 1 abre o disjuntor `idAtivo`
+  (DJ-01..DJ-03 -> Q1..Q3; DJ-MONTANTE abre todas as chaves do barramento), sem resposta.
+  O M6 não recebe o FIM_EVENTO, então não guarda bloqueio: quem recusa o FECHAR é o M3.
+  As falhas rejeitar, sem_estado e mudo também impedem essa abertura (para provocar o 50BF).
 * Falhas injetáveis: rejeitar, sem_ack, sem_estado, tardio, divergente, mudo.
   Podem ser trocadas em execução pela porta de controle (padrão 53016), em JSON:
     {"controle":"falha","modo":"rejeitar","chave":"g1-q-001"}   {"controle":"posicao","chave":"g1-q-002","posicao":"open"}
@@ -50,6 +54,11 @@ class M6Simulator:
         self.sender = Sender(network)
         self.state_routes = network["fanout"].get("M6_switch_state", ["m3_local"])
         self.return_routes = network.get("command_return_routes", {})
+        breakers = network.get("m6_disjuntores_m2", {})
+        self.breakers: dict[str, list[str]] = {name: [sid] for name, sid in breakers.get("disjuntores", {}).items()}
+        upstream = breakers.get("montante", {})
+        if upstream.get("id"):
+            self.breakers[upstream["id"]] = list(upstream.get("chaves", []))
         self.received: list[dict[str, Any]] = []
         self._timers: list[tuple[float, int, Any]] = []
         self._n = 0
@@ -150,6 +159,26 @@ class M6Simulator:
             self.say(f"trip do M2 em {data['mu_id']}: abrindo {switch_id}")
             self.later(0.05, lambda: self._apply(switch_id, "open", None))
 
+    def on_m2_trip(self, obj: dict[str, Any]) -> None:
+        """200/1 (disjuntor da MU) e 200/2 (retaguarda): abrir em menos de 10 ms, sem confirmação ao M2."""
+        asset, uri = obj.get("idAtivo"), obj.get("URI")
+        if obj.get("comando") != 1:
+            self.say(f"{uri} ignorado: comando {obj.get('comando')!r} (só 1 = abrir)")
+            return
+        switches = self.breakers.get(asset)
+        if not switches:
+            self.say(f"{uri} ignorado: disjuntor {asset!r} sem vínculo")
+            return
+        for switch_id in switches:
+            if switch_id not in self.position:
+                continue
+            if self.fault_of(switch_id) in ("rejeitar", "sem_estado", "mudo"):
+                self.say(f"{uri} {asset}: {switch_id} não abriu (falha injetada {self.fault_of(switch_id)})")
+                continue
+            if self.position[switch_id] != "open":
+                self.say(f"{uri} {asset}: abrindo {switch_id}")
+                self.later(0.005, lambda sid=switch_id: self._apply(sid, "open", None))
+
     def on_control(self, obj: dict[str, Any]) -> dict[str, Any]:
         kind = obj.get("controle")
         if kind == "falha" and obj.get("modo") in FAULTS:
@@ -168,7 +197,11 @@ class M6Simulator:
     # ------------------------------------------------------------------ laço
     def handle(self, data: bytes) -> None:
         try:
-            env = canonical.validate(loads_strict(data))
+            obj = loads_strict(data)
+            if obj.get("URI") in ("200/1", "200/2"):
+                self.on_m2_trip(obj)
+                return
+            env = canonical.validate(obj)
         except Reject as exc:
             self.say(f"entrada rejeitada: {exc}")
             return

@@ -24,6 +24,7 @@ function blank() {
     bloqueados: [],
     protecoes: new Map(),
     m2: [],
+    alarmesM2: new Map(),
     geo: new Map(),
     parametros: new Map(),
     opcoesParametros: null,
@@ -110,6 +111,7 @@ function byKey(map, list, keyFn) {
 }
 
 const protKey = (p) => `${p.mu}|${p.protecao}`
+const alarmKey = (a) => `${a.mu}|${a.codigo}`
 
 function applyCep(cep, isSnapshot) {
   if (!cep) return
@@ -143,6 +145,7 @@ export function applySnapshot(msg) {
   S.bloqueados = msg.bloqueados || []
   byKey(S.protecoes, msg.protecoes, protKey)
   S.m2 = [...(msg.m2 || [])]
+  byKey(S.alarmesM2, msg.alarmes_m2, alarmKey)
   byKey(S.geo, msg.eventos_geo, (x) => x.key)
   byKey(S.parametros, msg.parametros, (x) => x.id)
   S.opcoesParametros = msg.opcoes_parametros
@@ -184,6 +187,7 @@ export function applyDelta(msg) {
     S.m2.push(...msg.m2)
     keepTail(S.m2, MAX_M2)
   }
+  byKey(S.alarmesM2, msg.alarmes_m2, alarmKey)
   byKey(S.geo, msg.eventos_geo, (x) => x.key)
   byKey(S.parametros, msg.parametros, (x) => x.id)
   applyCep(msg.cep, false)

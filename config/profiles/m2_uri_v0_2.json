@@ -1,0 +1,83 @@
+{
+  "profile": "m2-uri",
+  "revision": "0.2",
+  "source": "S-10 e respostas do M2 de 05/12/2026",
+  "selector": "URI string",
+  "inputs_to_m3": {
+    "200/3": {
+      "fields": [
+        "URI",
+        "idMU",
+        "timeStamping",
+        "tipoEvento",
+        "descricao"
+      ],
+      "event_value_map": {
+        "INICIO_CURTO_50": {"estado": "trip", "funcao": 50},
+        "INICIO_CURTO_51": {"estado": "trip", "funcao": 51},
+        "FIM_EVENTO": {"estado": "normal", "encerra_alarmes": ["FALHA_MECANICA_50BF"]},
+        "MU_RESTABELECIDA": {"encerra_alarmes": ["TIMEOUT_REDE_WDT"]},
+        "MU_REMOVIDA": {"encerra_alarmes": ["TIMEOUT_REDE_WDT"]}
+      },
+      "unmapped_type": "preserve diagnostic, do not invent normal/trip state",
+      "single_emission": "cada 200/3 sai uma vez; idMU + timeStamping distinguem os eventos"
+    },
+    "200/4": {
+      "fields": [
+        "URI",
+        "idMU",
+        "timeStamping",
+        "codigoErro",
+        "descricao",
+        "estadoSistema"
+      ],
+      "documented_error_codes": [
+        "TIMEOUT_REDE_WDT",
+        "FALHA_MECANICA_50BF"
+      ],
+      "alarm_codes": [
+        "TIMEOUT_REDE_WDT",
+        "FALHA_MECANICA_50BF"
+      ],
+      "position_inference": false
+    }
+  },
+  "output_100_11": {
+    "fields": [
+      "URI",
+      "idMU",
+      "parametro",
+      "valor",
+      "reconhecimento"
+    ],
+    "numeric_parameters": [
+      "pickup_F50",
+      "pickup_F51",
+      "dial_F51"
+    ],
+    "curve_parameter": "tipo_curva",
+    "curve_encoding": {
+      "0": "IEC Normal Inversa (NI)",
+      "1": "IEC Muito Inversa (MI)",
+      "2": "IEC Extremamente Inversa (EI)",
+      "3": "IEC Inversa Longa (LI)"
+    },
+    "ordering_rules": [
+      {"maior": "pickup_F50", "menor": "pickup_F51"}
+    ],
+    "reconhecimento_true": "aplicado: o valor já está em uso na proteção da MU",
+    "rejected_value": "sem resposta; o M3 mostra Não confirmado",
+    "unknown_mu": "o M2 descarta o pedido",
+    "automatic_retries": 0,
+    "wait_seconds_candidate": 1,
+    "pending_per_mu_parameter": 1
+  },
+  "clock": {
+    "field": "timeStamping",
+    "document_description": "UTC date",
+    "wire_serialization": "ISO 8601 em UTC com milissegundos, ex.: 2026-12-05T14:03:22.123Z"
+  },
+  "transport": "unicast para o IP do M3, UDP 53003",
+  "missing_sequence_or_event_id": "do not claim exact deduplication or network-loss counts without an agreed identity",
+  "status": "combinado com o M2 em 05/12/2026"
+}

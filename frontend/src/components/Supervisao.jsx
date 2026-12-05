@@ -224,6 +224,8 @@ function CommandPanel({ switchId, onClear }) {
   const switchName = S.catalogo?.nodes?.find((node) => node.id === sw.id)?.label || sw.id
   const asset = S.catalogo?.assets?.find((item) => item.id === sw.ativo)
   const pos = POSICAO[sw.posicao]
+  const muId = S.catalogo?.mus?.find((mu) => mu.asset_id === sw.ativo)?.id
+  const tripped = protectionOf(S, muId) === 'trip'
 
   async function send() {
     if (!confirm || disabled) return
@@ -261,10 +263,15 @@ function CommandPanel({ switchId, onClear }) {
         <div className="note bad"><b>Bloqueada por proteção (TRIP)</b><br />
           O M6 deve recusar o fechamento até o fim da falta ou o reset local do atuador.</div>
       )}
+      {tripped && (
+        <div className="note bad"><b>TRIP da proteção ativo na {muId}</b><br />
+          O trip prevalece: o M3 recusa o fechamento até o M2 informar o fim do evento.</div>
+      )}
       {!confirm ? (
         <div className="actions switch-actions">
           <button type="button" className="btn" disabled={disabled} onClick={() => setConfirm('open')}>Abrir…</button>
-          <button type="button" className="btn" disabled={disabled} onClick={() => setConfirm('close')}>Fechar…</button>
+          <button type="button" className="btn" disabled={disabled || tripped} onClick={() => setConfirm('close')}
+            title={tripped ? 'TRIP da proteção ativo' : undefined}>Fechar…</button>
         </div>
       ) : (
         <div className="confirm" role="group" aria-label="Confirmar comando">

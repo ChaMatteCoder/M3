@@ -62,6 +62,6 @@ if (-not $SemCep) { $pids += Start-Role 'm5' @('-m', 'simulators.m5_cep') }
 $pids | Set-Content -Encoding ascii (Join-Path $logs 'pids.txt')
 Write-Host ''
 Write-Host 'Interface: http://127.0.0.1:8000/   (encerrar: scripts\parar.ps1)'
-Write-Host 'Sugestões: abrir/fechar chaves no unifilar; em Proteção, pickup_F50 = 25 A na g1-mu-003 provoca trip -> M6 abre Q3.'
-if ($M6TR06) { Write-Host 'TR-06: Q1 é o atuador TR-06. pickup_F50 = 5 A na g1-mu-001 -> TRIP -> Q1 aberta e BLOQUEADA; corrente cai a 0 -> TRIP FIM libera.' }
+Write-Host 'Sugestões: abrir/fechar chaves no unifilar; em Proteção, pickup_F51 = 25 A na g1-mu-003 -> TRIP 51 em ~1,5 s -> M6 abre Q3; FECHAR fica recusado até o FIM_EVENTO.'
+if ($M6TR06) { Write-Host 'TR-06: Q1 é o atuador TR-06. pickup_F51 = 5 A na g1-mu-001 -> TRIP -> Q1 aberta e BLOQUEADA; corrente cai a 0 -> TRIP FIM libera.' }
 if (-not $SemNavegador) { Start-Process 'http://127.0.0.1:8000/' }

@@ -32,8 +32,8 @@ e [`frontend/package-lock.json`](frontend/package-lock.json).
 | ESC-01/02 gráficos por MU e descoberta | Aba **Medições RMS**. Com a demo no ar, rode `.venv\Scripts\python.exe -m simulators.m1_mu --ids g2-mu-099 --invalida-primeiro`: a MU nova aparece sozinha, com "vínculo pendente". |
 | ESC-03 unifilar | Aba **Unifilar e comandos**: valores por fase junto de cada casa, qualidade e idade. |
 | ESC-04/05 estados e comandos M6 | Clique numa chave → *Abrir…* → confirmar. Andamento: Enviado → Aceito → Estado observado (latências em ms). A corrente da carga vai a 0 A (modelo da bancada simulada). |
-| M6 no formato TR-06 | `scripts\demo.ps1 -M6TR06`: Q1 vira um atuador TR-06. `pickup_F50 = 5` A na `g1-mu-001` → TRIP → Q1 aberta e **🔒 BLOQUEADA**; FECHAR é recusado até o fim da falta. |
-| Proteção M2 | Aba **Proteção e parâmetros**: `pickup_F50 = 25` para `g1-mu-003` → 100/11 reconhecido → trip → o M6 simulado abre Q3; *Fechar* Q3 é rejeitado enquanto houver trip. |
+| M6 no formato TR-06 | `scripts\demo.ps1 -M6TR06`: Q1 vira um atuador TR-06. `pickup_F51 = 5` A na `g1-mu-001` → TRIP → Q1 aberta e **🔒 BLOQUEADA**; FECHAR é recusado até o fim da falta. |
+| Proteção M2 | Aba **Proteção**: `pickup_F51 = 25` para `g1-mu-003` → 100/11 reconhecido → em ~1,5 s 200/3 `INICIO_CURTO_51` liga o TRIP e o 200/1 faz o M6 simulado abrir Q3; *Fechar* Q3 fica recusado pelo M3 até o `FIM_EVENTO`. `pickup_F50 = 20` depois disso é barrado pela regra `pickup_F50 > pickup_F51`. |
 | ESC-06 mapa CEP | Aba **Mapa de eventos**: alarmes de 50 casas, 1000 casas (63 partes) e 2 casas sobrepostas, e um evento que cresce até 18.533 casas (1.159 partes) e aparece agrupado em grade; retomadas parciais a cada 15 s, manifesto `SESSAO_CEP` a cada 10 s. |
 | Falhas do M6 | `.venv\Scripts\python.exe -m simulators.m6_chaves --falha sem_ack` (ou `rejeitar`, `sem_estado`, `tardio`, `divergente`, `mudo`) no lugar do M6 da demo. |
 | Diagnóstico | Aba **Diagnóstico**: balanço de recepção por endpoint, filas, rejeições por código, latência por ACK, memória, sockets; botão *Baixar evidência*. |
@@ -101,9 +101,10 @@ O ensaio de 30 min do VQ-02 ainda não foi executado; para isso, rode `scripts/e
   abrir, não o caminho de atualização.
 - **Base cartográfica:** contorno municipal de Uberlândia (IBGE, API de malhas v3), salvo localmente com SHA-256 e proveniência.
   Ruas do OpenStreetMap são uma camada opcional, desligada por padrão.
-- **Convenções candidatas, ainda a qualificar com os colegas:** retorno 100/11 = mesmo objeto com `reconhecimento: true`;
-  faixas de pickup/dial (0,1 a 1000 A; 0,01 a 10); mapa `idMU` 1..3 → `g1-mu-001..003`; `tipo_curva` indisponível
-  enquanto não houver codificação numérica (IC-06).
+- **Combinado com o M2 (05/12/2026, perfil `m2_uri_v0_2`):** retorno 100/11 = mesmo objeto com `reconhecimento: true`
+  (valor aplicado); faixas de pickup/dial (0,1 a 1000 A; 0,01 a 10) com a regra `pickup_F50 > pickup_F51`; `tipo_curva`
+  0 NI, 1 MI, 2 EI, 3 LI; `INICIO_CURTO_50/51` ligam o TRIP e `FIM_EVENTO` desliga; o M3 recusa FECHAR com TRIP ligado;
+  mapa `idMU` 1..3 → `g1-mu-001..003` e `DJ-01..03` → Q1..Q3.
 
 ## Pendências para a integração real
 

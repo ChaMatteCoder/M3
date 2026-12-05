@@ -6,9 +6,11 @@ A porta é a padrão de [`config/network.local.json`](../config/network.local.js
 
 | Objeto / recurso | Nome no JSON | Sentido | Porta | Situação | Onde está especificado |
 |---|---|---|---|---|---|
-| 100/11 | `URI: "100/11"` | M3 → M2 (pedido) e M2 → M3 (reconhecimento) | 53002 / 53003 | combinado com o M2; faixas e codificação de curva em aberto | [INTEGRACAO_M2.md](INTEGRACAO_M2.md) |
-| 200/3 | `URI: "200/3"` | M2 → M3 | 53003 | campos combinados; valores de `tipoEvento` em aberto | [INTEGRACAO_M2.md](INTEGRACAO_M2.md) |
-| 200/4 | `URI: "200/4"` | M2 → M3 | 53003 | combinado | [INTEGRACAO_M2.md](INTEGRACAO_M2.md) |
+| 100/11 | `URI: "100/11"` | M3 → M2 (pedido) e M2 → M3 (reconhecimento) | 53002 / 53003 | combinado com o M2 em 05/12/2026 (faixas, regra dos pickups e `tipo_curva` 0 a 3) | [INTEGRACAO_M2.md](INTEGRACAO_M2.md) |
+| 200/3 | `URI: "200/3"` | M2 → M3 | 53003 | combinado em 05/12/2026; `INICIO_CURTO_50/51` ligam o TRIP, `FIM_EVENTO` desliga | [INTEGRACAO_M2.md](INTEGRACAO_M2.md) |
+| 200/4 | `URI: "200/4"` | M2 → M3 | 53003 | combinado; abre alarme por MU | [INTEGRACAO_M2.md](INTEGRACAO_M2.md) |
+| 200/1 | `URI: "200/1"`, `idAtivo: "DJ-xx"`, `comando: 1` | M2 → M6 simulado pelo M3 | 53006 | combinado em 05/12/2026 | [INTEGRACAO_M2.md](INTEGRACAO_M2.md) |
+| 200/2 | `URI: "200/2"`, `idAtivo: "DJ-MONTANTE"`, `comando: 1` | M2 → M6 simulado pelo M3 | 53006 | combinado em 05/12/2026 | [INTEGRACAO_M2.md](INTEGRACAO_M2.md) |
 | 103/2 | `tipo: "CMD_CHAVE"` | M3 → M6 | 5006 | formato TR-06 | [INTEGRACAO_M6_TR06.md](INTEGRACAO_M6_TR06.md) |
 | 103/1 | `tipo: "EST_CHAVE"` | M6 → M3 | 5002 (broadcast) | formato TR-06 | [INTEGRACAO_M6_TR06.md](INTEGRACAO_M6_TR06.md) |
 | 101/1 | `tipo: "TRIP"` | M2 → M6 | 5006 | o M3 não consome; usado só no simulador M2 | TR-06 |
@@ -28,5 +30,5 @@ A porta é a padrão de [`config/network.local.json`](../config/network.local.js
   declarado (`protocol`, `URI` ou `tipo`). O M3 nunca tenta adivinhar o formato.
 - O M1 passou a usar `URI: "99/1"` e `idMU` (com a mesma numeração do M2), o que fecha a diferença registrada no memorial
   (IC-01). O `idMU` é ligado às MUs do catálogo por `m1_heitor.mu_ids` em `config/network.local.json`.
-- Para fechar a tabela falta combinar: o código do `supervisor_state` com o M4, os valores de `tipoEvento` do 200/3 com o
-  M2 e o formato final do M6 da bancada (TR-06 ou contrato canônico).
+- Para fechar a tabela falta combinar: o código do `supervisor_state` com o M4, o formato final do M6 da bancada (TR-06 ou
+  contrato canônico) e a porta em que o M3 recebe as medições do M1 (o M1 manda o broadcast para a 5000).

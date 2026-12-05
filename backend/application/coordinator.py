@@ -554,8 +554,10 @@ class Coordinator:
                 if out == "evento_conflito":
                     self.log("aviso", "M5", f"Evento {payload['data']['event_id']} repetido com conteúdo divergente", t_rx)
             else:
-                self.protection.add_m2_event(payload)
-                out = "m2_" + payload["classe"]
+                result, notes = self.protection.apply_m2(payload, self.wall_ms(t_rx))
+                out = "m2_" + result
+                for level, text in notes:
+                    self.log(level, "M2", text, t_rx)
             self.outcomes[out] += 1
         # CEP: controles de parte única não esperam montagens, mas a APLICAÇÃO segue a ordem de
         # admissão (instante monotônico) — um manifesto recebido depois de um alarme completo
@@ -721,6 +723,13 @@ class Coordinator:
         sb = self.switchboard
         if len(self.q_ctl) >= self.queues["controle"]["cap"]:
             raise sb._block(switch_id, action, "fila_controle_cheia", "Fila de controle cheia: solicitação não admitida.", wall)
+        if action == "close" and switch_id in sb.switches:
+            # Arbitragem combinada com o M2 (item 9): o trip da proteção prevalece. O M6 não recebe o
+            # FIM_EVENTO, então quem segura o FECHAR é o M3 até a proteção da MU voltar ao normal.
+            mu_id = self.catalog.asset_mu.get(sb.switches[switch_id].asset_id)
+            if self.protection.state_of_mu(mu_id) == "trip":
+                raise sb._block(switch_id, action, "trip_protecao_ativo",
+                                f"TRIP da proteção ativo na {mu_id}: fechamento recusado até o fim do evento.", wall)
         cmd = sb.request(switch_id, action, wall, accepting=self.accepting)
         if sb.switches[switch_id].protocol == "m6-tr06" and self.m6tr06 is not None:
             payload = wire(self.m6tr06.build_command(cmd.command_id, switch_id, action))
@@ -814,6 +823,9 @@ class Coordinator:
         if self.protection.new_m2_events:
             delta["m2"] = self.protection.new_m2_events
             self.protection.new_m2_events = []
+        if self.protection.dirty_alarms:
+            delta["alarmes_m2"] = self.protection.alarms_view(self.protection.dirty_alarms)
+            self.protection.dirty_alarms.clear()
         if self.geo.dirty:
             delta["eventos_geo"] = [self.geo.events[k] for k in self.geo.dirty if k in self.geo.events]
             self.geo.dirty.clear()
@@ -886,6 +898,7 @@ class Coordinator:
                 "bloqueados": sb.blocked[-20:],
                 "protecoes": list(self.protection.states.values()),
                 "m2": list(self.protection.m2_events)[-100:],
+                "alarmes_m2": self.protection.alarms_view(),
                 "eventos_geo": list(self.geo.events.values())[-200:],
                 "parametros": [r.view() for r in list(self.params.requests.values())[-100:]],
                 "opcoes_parametros": self.params.options(),

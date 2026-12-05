@@ -192,7 +192,8 @@ def test_vi08_parametrizacao_100_11_destino_campo_e_valor(env):
                                   ("g1-mu-001", "pickup_F50", float("inf"), "valor_invalido"),
                                   ("g1-mu-001", "pickup_F50", "12", "valor_invalido"),
                                   ("g1-mu-001", "pickup_F50", 5000.0, "faixa_invalida"),
-                                  ("g1-mu-001", "tipo_curva", 1.0, "parametro_indisponivel"),
+                                  ("g1-mu-001", "tipo_curva", 4, "valor_invalido"),
+                                  ("g1-mu-001", "tipo_curva", 1.5, "valor_invalido"),
                                   ("g1-mu-001", "inexistente", 1.0, "parametro_sem_mapeamento"),
                                   ("g2-mu-099", "pickup_F50", 10.0, "mu_sem_vinculo_m2")]:
         with pytest.raises(ParameterBlocked) as info:

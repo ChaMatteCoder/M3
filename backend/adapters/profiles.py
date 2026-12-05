@@ -189,14 +189,20 @@ class M2UriProfile:
     200/3 evento de proteção e 200/4 diagnóstico entram no M3; 100/11 é a
     solicitação de parametrização que o M3 envia e cujo retorno reconhece.
     Rótulos de tipoEvento sem mapeamento no perfil são preservados como
-    diagnóstico: não se inventa estado trip/normal.
+    diagnóstico: não se inventa estado trip/normal. Na v0.2, INICIO_CURTO_50/51
+    ligam o TRIP da MU, FIM_EVENTO desliga, e os avisos de MU restabelecida ou
+    removida encerram o alarme de timeout do 200/4.
     """
 
     def __init__(self, profile: dict[str, Any], mu_ids: dict[str, str]) -> None:
         self.profile_id = f"{profile['profile']}-{profile['revision']}"
         self.fields_200_3 = frozenset(profile["inputs_to_m3"]["200/3"]["fields"])
         self.fields_200_4 = frozenset(profile["inputs_to_m3"]["200/4"]["fields"])
-        self.event_map: dict[str, str] = profile["inputs_to_m3"]["200/3"].get("event_value_map", {})
+        raw_map = profile["inputs_to_m3"]["200/3"].get("event_value_map", {})
+        # v0.1 aceitava rótulo -> estado; v0.2 usa rótulo -> {estado, funcao, encerra_alarmes}
+        self.event_map: dict[str, dict[str, Any]] = {
+            str(k): (dict(v) if isinstance(v, dict) else {"estado": v}) for k, v in raw_map.items()}
+        self.alarm_codes = frozenset(profile["inputs_to_m3"]["200/4"].get("alarm_codes", []))
         self.m2_to_mu = {int(k): v for k, v in mu_ids.items()}
 
     def _mu(self, obj: dict[str, Any]) -> tuple[int, str | None]:
@@ -226,10 +232,13 @@ class M2UriProfile:
             label = obj.get("tipoEvento")
             if not isinstance(label, (str, int)) or isinstance(label, bool):
                 raise Reject("campo_invalido", "tipoEvento")
-            base.update(classe="evento", tipo_evento=str(label)[:60], estado_mapeado=self.event_map.get(str(label)))
+            mapped = self.event_map.get(str(label), {})
+            base.update(classe="evento", tipo_evento=str(label)[:60], estado_mapeado=mapped.get("estado"),
+                        funcao=mapped.get("funcao"), encerra_alarmes=list(mapped.get("encerra_alarmes", [])))
             return "evento", base
         code = obj.get("codigoErro")
         if not isinstance(code, (str, int)) or isinstance(code, bool):
             raise Reject("campo_invalido", "codigoErro")
-        base.update(classe="diagnostico", codigo_erro=str(code)[:60], estado_sistema=str(obj.get("estadoSistema"))[:40])
+        base.update(classe="diagnostico", codigo_erro=str(code)[:60], estado_sistema=str(obj.get("estadoSistema"))[:40],
+                    abre_alarme=str(code) in self.alarm_codes)
         return "diagnostico", base

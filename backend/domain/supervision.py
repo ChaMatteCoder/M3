@@ -9,12 +9,23 @@ from __future__ import annotations
 import math
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from .catalog import Catalog
 
 
 # --------------------------------------------------------------------- proteção
+M2_PROTECTION_ID = "m2-uri"          # TRIP da MU ligado/desligado pelo 200/3 (perfil M2 v0.2)
+
+
+def _m2_instant(text: str) -> datetime | None:
+    try:
+        return datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+
+
 class ProtectionBoard:
     def __init__(self, retained_events: int) -> None:
         self.states: dict[tuple[str, str], dict[str, Any]] = {}
@@ -22,6 +33,9 @@ class ProtectionBoard:
         self.dirty: set[tuple[str, str]] = set()
         self.new_m2_events: list[dict[str, Any]] = []
         self._last_seq: dict[tuple[str, str, str], int] = {}
+        # Alarmes do 200/4 por MU e código: abertos pelo diagnóstico, encerrados por um 200/3 combinado.
+        self.m2_alarms: dict[tuple[str, str], dict[str, Any]] = {}
+        self.dirty_alarms: set[tuple[str, str]] = set()
 
     def apply(self, data: dict[str, Any], node_id: str, session_id: str, sequence: int, wall_ms: float) -> str:
         key = (data["mu_id"], data["protection_id"])
@@ -53,6 +67,63 @@ class ProtectionBoard:
     def add_m2_event(self, event: dict[str, Any]) -> None:
         self.m2_events.append(event)
         self.new_m2_events.append(event)
+
+    def apply_m2(self, event: dict[str, Any], wall_ms: float) -> tuple[str, list[tuple[str, str]]]:
+        """200/3 e 200/4 já normalizados. Devolve (resultado, entradas de diário).
+
+        Sem ID de evento combinado, um 200/3 com timeStamping anterior ao último aplicado
+        é registrado, mas não regride o estado (chegada fora de ordem)."""
+        self.add_m2_event(event)
+        mu = event.get("mu")
+        notes: list[tuple[str, str]] = []
+        if mu is None:
+            return "sem_vinculo", notes
+        if event["classe"] == "diagnostico":
+            if not event.get("abre_alarme"):
+                return "diagnostico", notes
+            key = (mu, event["codigo_erro"])
+            alarm = self.m2_alarms.get(key)
+            if alarm is None or not alarm["ativo"]:
+                alarm = self.m2_alarms[key] = {"mu": mu, "id_mu": event["id_mu"], "codigo": event["codigo_erro"],
+                                               "ativo": True, "aberto_ms": wall_ms, "ocorrencias": 0,
+                                               "encerrado_ms": None, "encerrado_por": None}
+                notes.append(("aviso", f"Alarme {event['codigo_erro']} aberto na {mu} (M2: {event['descricao']})"))
+            alarm.update(ocorrencias=alarm["ocorrencias"] + 1, ultimo_ms=wall_ms, tempo_m2=event["tempo_m2"],
+                         estado_sistema=event["estado_sistema"], descricao=event["descricao"])
+            self.dirty_alarms.add(key)
+            return "alarme", notes
+        outcome = "evento"
+        state = event.get("estado_mapeado")
+        if state in ("trip", "normal"):
+            key = (mu, M2_PROTECTION_ID)
+            previous = self.states.get(key)
+            when, before = _m2_instant(event["tempo_m2"]), _m2_instant(previous["observado_em"]) if previous else None
+            if when is not None and before is not None and when.tzinfo == before.tzinfo and when < before:
+                return "evento_fora_de_ordem", notes
+            changed = previous is None or previous["estado"] != state
+            funcao = event.get("funcao") or (previous or {}).get("funcao")
+            self.states[key] = {"mu": mu, "protecao": M2_PROTECTION_ID, "funcao": funcao, "estado": state,
+                                "observado_em": event["tempo_m2"], "rx_ms": wall_ms,
+                                "mudou_ms": wall_ms if changed else previous["mudou_ms"], "no": "m2",
+                                "repeticoes": 0 if changed else previous["repeticoes"] + 1,
+                                "evento": event["tipo_evento"]}
+            self.dirty.add(key)
+            outcome = "trip" if state == "trip" else "normal"
+            if changed:
+                notes.append(("aviso" if state == "trip" else "info",
+                              f"TRIP {'ligado' if state == 'trip' else 'desligado'} na {mu} pelo M2 "
+                              f"({event['tipo_evento']}{f', ANSI {funcao}' if funcao else ''})"))
+        for code in event.get("encerra_alarmes", []):
+            alarm = self.m2_alarms.get((mu, code))
+            if alarm is not None and alarm["ativo"]:
+                alarm.update(ativo=False, encerrado_ms=wall_ms, encerrado_por=event["tipo_evento"])
+                self.dirty_alarms.add((mu, code))
+                notes.append(("info", f"Alarme {code} encerrado na {mu} ({event['tipo_evento']})"))
+        return outcome, notes
+
+    def alarms_view(self, keys=None) -> list[dict[str, Any]]:
+        keys = self.m2_alarms.keys() if keys is None else keys
+        return [self.m2_alarms[k] for k in keys if k in self.m2_alarms]
 
 
 # --------------------------------------------------------- eventos geográficos
@@ -144,7 +215,12 @@ class ParameterBoard:
         self.parameters: dict[str, dict[str, Any]] = m2_cfg.get("parameters", {})
         self.numeric = set(profile["output_100_11"]["numeric_parameters"])
         self.curve_parameter = profile["output_100_11"]["curve_parameter"]
-        self.curve_encoding = profile["output_100_11"]["curve_encoding"]
+        encoding = profile["output_100_11"]["curve_encoding"]
+        self.curve_encoding: dict[int, str] | None = {int(k): v for k, v in encoding.items()} if encoding else None
+        self.rules: list[tuple[str, str]] = [(r["maior"], r["menor"])
+                                             for r in profile["output_100_11"].get("ordering_rules", [])]
+        # Último valor que o M2 informou como aplicado (reconhecimento=true), por idMU e parâmetro.
+        self.in_force: dict[tuple[int, str], float] = {}
         self.mu_to_m2 = {mu: int(k) for k, mu in m2_cfg.get("mu_ids", {}).items()}
         self.m2_to_mu = {int(k): mu for k, mu in m2_cfg.get("mu_ids", {}).items()}
         self.wait = m2_cfg.get("parameter_wait_ms", 1000) / 1000.0
@@ -160,26 +236,48 @@ class ParameterBoard:
         params = [{"nome": name, "rotulo": spec.get("label", name), "unidade": spec.get("unit", ""),
                    "min": spec.get("min"), "max": spec.get("max"), "disponivel": name in self.numeric,
                    "situacao": spec.get("status")} for name, spec in self.parameters.items()]
-        params.append({"nome": self.curve_parameter, "rotulo": "Tipo de curva", "unidade": "", "min": None,
-                       "max": None, "disponivel": self.curve_encoding is not None,
-                       "situacao": "indisponível: codificação numérica não definida pelo M2 (IC-06)"})
+        curve = {"nome": self.curve_parameter, "rotulo": "Tipo de curva", "unidade": "", "min": None,
+                 "max": None, "disponivel": self.curve_encoding is not None,
+                 "situacao": "indisponível: codificação numérica não definida pelo M2 (IC-06)"}
+        if self.curve_encoding is not None:
+            curve.update(situacao="códigos combinados com o M2", opcoes=[
+                {"valor": code, "rotulo": label} for code, label in sorted(self.curve_encoding.items())])
+        params.append(curve)
         return {"parametros": params, "mus": sorted(self.mu_to_m2), "espera_ms": self.wait * 1000,
-                "destinos": self.fanout}
+                "destinos": self.fanout, "regras": [{"maior": hi, "menor": lo} for hi, lo in self.rules]}
+
+    def _check_rules(self, id_mu: int, parametro: str, valor: float) -> None:
+        """Regra do M2: pickup_F50 > pickup_F51, conferida com o valor em vigor na MU.
+        Só bloqueia quando o M3 conhece o outro valor (confirmado pelo M2); senão o M2 decide."""
+        for hi, lo in self.rules:
+            if parametro == hi and (id_mu, lo) in self.in_force and valor <= self.in_force[(id_mu, lo)]:
+                raise ParameterBlocked("regra_pickup", f"{hi} precisa ser maior que {lo} em vigor "
+                                       f"({self.in_force[(id_mu, lo)]:g}); o M2 recusaria sem responder.")
+            if parametro == lo and (id_mu, hi) in self.in_force and valor >= self.in_force[(id_mu, hi)]:
+                raise ParameterBlocked("regra_pickup", f"{lo} precisa ser menor que {hi} em vigor "
+                                       f"({self.in_force[(id_mu, hi)]:g}); o M2 recusaria sem responder.")
 
     def request(self, mu_id: str, parametro: str, valor: Any, mono: float, wall_ms: float) -> ParameterRequest:
         if mu_id not in self.mu_to_m2:
             raise ParameterBlocked("mu_sem_vinculo_m2", f"MU {mu_id} sem identificador M2 (idMU) configurado.")
-        if parametro == self.curve_parameter and self.curve_encoding is None:
-            raise ParameterBlocked("parametro_indisponivel",
-                                   "tipo_curva indisponível: o campo 'valor' é numérico e a codificação não foi definida.")
-        spec = self.parameters.get(parametro)
-        if spec is None or parametro not in self.numeric:
-            raise ParameterBlocked("parametro_sem_mapeamento", f"Parâmetro sem mapeamento no perfil: {parametro}")
-        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
-            raise ParameterBlocked("valor_invalido", "Valor deve ser um número finito.")
-        lo, hi = spec.get("min"), spec.get("max")
-        if (lo is not None and valor < lo) or (hi is not None and valor > hi):
-            raise ParameterBlocked("faixa_invalida", f"Valor fora da faixa configurada [{lo}; {hi}] {spec.get('unit', '')}.")
+        if parametro == self.curve_parameter:
+            if self.curve_encoding is None:
+                raise ParameterBlocked("parametro_indisponivel", "tipo_curva indisponível: o campo 'valor' é numérico "
+                                       "e a codificação não foi definida.")
+            if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor)                     or valor != int(valor) or int(valor) not in self.curve_encoding:
+                codes = ", ".join(f"{c} = {n}" for c, n in sorted(self.curve_encoding.items()))
+                raise ParameterBlocked("valor_invalido", f"tipo_curva aceita só os códigos inteiros {codes}.")
+        else:
+            spec = self.parameters.get(parametro)
+            if spec is None or parametro not in self.numeric:
+                raise ParameterBlocked("parametro_sem_mapeamento", f"Parâmetro sem mapeamento no perfil: {parametro}")
+            if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
+                raise ParameterBlocked("valor_invalido", "Valor deve ser um número finito.")
+            lo, hi = spec.get("min"), spec.get("max")
+            if (lo is not None and valor < lo) or (hi is not None and valor > hi):
+                raise ParameterBlocked("faixa_invalida",
+                                       f"Valor fora da faixa configurada [{lo}; {hi}] {spec.get('unit', '')}.")
+            self._check_rules(self.mu_to_m2[mu_id], parametro, float(valor))
         if not self.fanout or any(r not in self.routes for r in self.fanout):
             raise ParameterBlocked("destino_nao_configurado", "Endpoint M2 não configurado para 100/11.")
         id_mu = self.mu_to_m2[mu_id]
@@ -197,9 +295,9 @@ class ParameterBoard:
         self.dirty.add(req.request_id)
         return req
 
-    @staticmethod
-    def wire_object(req: ParameterRequest) -> dict[str, Any]:
-        return {"URI": "100/11", "idMU": req.id_mu, "parametro": req.parametro, "valor": req.valor,
+    def wire_object(self, req: ParameterRequest) -> dict[str, Any]:
+        valor: float | int = int(req.valor) if req.parametro == self.curve_parameter else req.valor
+        return {"URI": "100/11", "idMU": req.id_mu, "parametro": req.parametro, "valor": valor,
                 "reconhecimento": False}
 
     def cancel(self, req: ParameterRequest, detail: str) -> None:
@@ -232,12 +330,15 @@ class ParameterBoard:
         req.latency_ms = round((mono - req.sent_mono) * 1000.0, 1)
         req.answer_valor = float(valor) if isinstance(valor, (int, float)) and not isinstance(valor, bool) else None
         req.late = late
+        if req.answer_valor is not None:
+            self.in_force[(id_mu, parametro)] = req.answer_valor     # M2: reconhecimento=true quer dizer aplicado
         compatible = req.answer_valor is not None and math.isclose(req.answer_valor, req.valor, rel_tol=1e-9, abs_tol=1e-12)
         if late:
             req.notes.append("Retorno recebido após a espera local; a solicitação permanece como não confirmada no prazo.")
         elif compatible:
             req.status = "reconhecido"
-            req.notes.append("Reconhecimento compatível (MU, parâmetro e valor). Não comprova aplicação persistente no M2.")
+            req.notes.append("Reconhecimento compatível (MU, parâmetro e valor): o M2 informa o valor como em uso na MU. "
+                             "Não comprova aplicação persistente no M2.")
         else:
             req.status = "divergente"
             req.notes.append("Retorno divergente do valor solicitado.")

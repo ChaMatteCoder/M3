@@ -15,11 +15,24 @@ function ParameterForm() {
   const spec = opts.parametros.find((p) => p.nome === param)
   const value = valor === '' ? NaN : Number(valor.replace(',', '.'))
   const pendingPair = [...S.parametros.values()].some((r) => r.mu === mu && r.parametro === param && r.status === 'enviado')
+  // Último valor que o M2 informou como aplicado (reconhecimento=true), por MU e parâmetro.
+  const inForce = new Map()
+  for (const r of [...S.parametros.values()].sort((a, b) => a.solicitado_ms - b.solicitado_ms)) {
+    if (r.valor_resposta != null) inForce.set(`${r.mu}|${r.parametro}`, r.valor_resposta)
+  }
+  let ruleProblem = null
+  for (const rule of opts.regras || []) {
+    const lo = inForce.get(`${mu}|${rule.menor}`)
+    const hi = inForce.get(`${mu}|${rule.maior}`)
+    if (param === rule.maior && lo != null && value <= lo) ruleProblem = `${rule.maior} precisa ser maior que ${rule.menor} em vigor (${num(lo, 2)}).`
+    if (param === rule.menor && hi != null && value >= hi) ruleProblem = `${rule.menor} precisa ser menor que ${rule.maior} em vigor (${num(hi, 2)}).`
+  }
   let problem = null
   if (!mu || !param) problem = 'Selecione MU e parâmetro.'
   else if (!spec?.disponivel) problem = spec?.situacao
-  else if (!Number.isFinite(value)) problem = 'Informe um número finito.'
+  else if (!Number.isFinite(value)) problem = spec?.opcoes ? 'Escolha o tipo de curva.' : 'Informe um número finito.'
   else if ((spec.min != null && value < spec.min) || (spec.max != null && value > spec.max)) problem = `Fora da faixa configurada [${num(spec.min, 2)}; ${num(spec.max, 2)}] ${spec.unidade}.`
+  else if (ruleProblem) problem = ruleProblem
   else if (pendingPair) problem = 'Já existe solicitação pendente para este par MU/parâmetro.'
 
   async function submit(e) {
@@ -50,7 +63,7 @@ function ParameterForm() {
           </select>
         </label>
         <label>Parâmetro
-          <select value={param} onChange={(e) => setParam(e.target.value)}>
+          <select value={param} onChange={(e) => { setParam(e.target.value); setValor('') }}>
             <option value="">—</option>
             {opts.parametros.map((p) => (
               <option key={p.nome} value={p.nome} disabled={!p.disponivel}>{p.rotulo} ({p.nome}){p.disponivel ? '' : ' — indisponível'}</option>
@@ -58,11 +71,23 @@ function ParameterForm() {
           </select>
         </label>
         <label>Valor {spec?.unidade ? `(${spec.unidade})` : ''}
-          <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder={spec ? `${spec.min} a ${spec.max}` : ''} />
+          {spec?.opcoes ? (
+            <select value={valor} onChange={(e) => setValor(e.target.value)}>
+              <option value="">—</option>
+              {spec.opcoes.map((o) => <option key={o.valor} value={String(o.valor)}>{o.valor} · {o.rotulo}</option>)}
+            </select>
+          ) : (
+            <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder={spec ? `${spec.min} a ${spec.max}` : ''} />
+          )}
         </label>
         <button className="btn primary" disabled={busy || !!problem}>Enviar solicitação</button>
       </div>
-      {spec && <div className="small muted">Faixa: {num(spec.min, 2)} a {num(spec.max, 2)} {spec.unidade} · {spec.situacao}</div>}
+      {spec && !spec.opcoes && <div className="small muted">Faixa: {num(spec.min, 2)} a {num(spec.max, 2)} {spec.unidade} · {spec.situacao}</div>}
+      {spec?.opcoes && <div className="small muted">Código inteiro da curva IEC · {spec.situacao}</div>}
+      {(opts.regras || []).map((r) => (
+        <div key={r.maior} className="small muted">Regra do M2: {r.maior} &gt; {r.menor}, conferida com o valor em vigor na MU.
+          Para subir os dois, mande primeiro o {r.maior}; para descer, primeiro o {r.menor}. Pedido recusado fica sem resposta.</div>
+      ))}
       {problem && (mu || param || valor) && <div className="small warn-text">⚠ {problem}</div>}
       {msg && <div className={`note ${msg.ok ? 'ok' : 'bad'}`}>{msg.ok ? '✓' : '✕'} {msg.text}</div>}
       <div className="table-wrap">
@@ -90,6 +115,7 @@ function ParameterForm() {
 export default function Protecao() {
   const S = useStore()
   const prots = [...S.protecoes.values()].sort((a, b) => a.mu.localeCompare(b.mu))
+  const alarms = [...S.alarmesM2.values()].sort((a, b) => (b.ativo - a.ativo) || a.mu.localeCompare(b.mu))
   return (
     <div className="grid-two">
       <div className="card">
@@ -103,12 +129,32 @@ export default function Protecao() {
               {prots.map((p) => (
                 <tr key={`${p.mu}|${p.protecao}`} className={p.estado === 'trip' ? 'row-trip' : ''}>
                   <td className="mono">{p.mu}</td>
-                  <td className="mono">{p.protecao}</td>
-                  <td>ANSI {p.funcao}</td>
+                  <td className="mono">{p.protecao === 'm2-uri' ? '200/3' : p.protecao}
+                    {p.evento && <div className="small muted">{p.evento}</div>}</td>
+                  <td>{p.funcao ? `ANSI ${p.funcao}` : '—'}</td>
                   <td>{p.estado === 'trip' ? <span className="badge c-bad">⚡ TRIP</span>
                     : p.estado === 'normal' ? <span className="badge c-ok">✓ normal</span> : <span className="badge q-unknown">? desconhecido</span>}
                     {p.repeticoes > 0 && <span className="small muted"> repetido {p.repeticoes}×</span>}</td>
                   <td>{age(p.rx_ms)}<div className="small muted">mudou {clock(p.mudou_ms)}</div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <h3 className="mt">Alarmes do M2 (200/4)</h3>
+        {alarms.length === 0 ? <p className="muted small">Nenhum alarme recebido.</p> : (
+          <table>
+            <thead><tr><th>MU</th><th>Código</th><th>Situação</th><th>Aberto</th></tr></thead>
+            <tbody>
+              {alarms.map((a) => (
+                <tr key={`${a.mu}|${a.codigo}`} className={a.ativo ? 'row-trip' : ''}>
+                  <td className="mono">{a.mu}</td>
+                  <td>{a.codigo}<div className="small muted">{a.estado_sistema}</div></td>
+                  <td>{a.ativo ? <span className="badge c-bad">● ativo</span>
+                    : <span className="badge c-ok">✓ encerrado</span>}
+                    {!a.ativo && <div className="small muted">por {a.encerrado_por} às {clock(a.encerrado_ms)}</div>}
+                    {a.ocorrencias > 1 && <div className="small muted">{a.ocorrencias} ocorrências</div>}</td>
+                  <td>{clock(a.aberto_ms)}<div className="small muted">{a.descricao}</div></td>
                 </tr>
               ))}
             </tbody>
@@ -121,7 +167,8 @@ export default function Protecao() {
               <li key={i}>
                 <span className="mono">{clock(e.rx_ms)}</span> · <b>{e.uri}</b> · idMU {e.id_mu}{e.mu ? ` (${e.mu})` : ' (sem vínculo)'} ·{' '}
                 {e.classe === 'evento'
-                  ? <>evento <b>{e.tipo_evento}</b>{e.estado_mapeado ? ` → ${e.estado_mapeado}` : ' (rótulo sem mapeamento de estado no perfil)'}</>
+                  ? <>evento <b>{e.tipo_evento}</b>{e.estado_mapeado ? ` → ${e.estado_mapeado}${e.funcao ? ` (ANSI ${e.funcao})` : ''}`
+                    : e.encerra_alarmes?.length ? ` → encerra ${e.encerra_alarmes.join(', ')}` : ' (rótulo sem mapeamento de estado no perfil)'}</>
                   : <>diagnóstico <b>{e.codigo_erro}</b> · estado do sistema {e.estado_sistema}</>}
                 <div className="muted">{e.descricao}</div>
               </li>

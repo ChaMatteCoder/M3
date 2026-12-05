@@ -58,9 +58,10 @@ powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 -M6TR06
 ```
 
 A chave Q1 passa a ser um atuador TR-06 simulado (`simulators/m6_tr06.py`), com a mesma máquina de estados do TR-06.
-Em **Proteção e parâmetros**, `pickup_F50 = 5` A na `g1-mu-001` faz o M2 simulado enviar TRIP 101/1 ao atuador. A Q1
-abre e fica bloqueada, e um FECHAR nesse momento é recusado. A corrente cai a 0 A e, depois da retenção de 5 s do M2
-simulado, o TRIP FIM libera a chave, que continua aberta.
+Em **Proteção e parâmetros**, `pickup_F51 = 5` A na `g1-mu-001` faz o M2 simulado enviar TRIP 101/1 ao atuador. A Q1
+abre e fica bloqueada, e um FECHAR nesse momento é recusado: pelo próprio M3, que vê o TRIP ligado pelo 200/3, e pelo
+atuador, enquanto estiver bloqueado. A corrente cai a 0 A e, depois da retenção de 3 s do M2 simulado, o FIM_EVENTO
+desliga o TRIP no M3 e o TRIP FIM libera a chave, que continua aberta.
 
 **Ensaios automatizados:**
 - `tests/test_vi05_m6_tr06.py` cobre o formato do comando, a confirmação pelo eco, a recusa por bloqueio, o estado
