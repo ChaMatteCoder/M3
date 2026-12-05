@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Demonstração local do M3 com todos os papéis externos SIMULADOS (cada um em processo separado).
+#   bash scripts/demo.sh                 sobe tudo e abre o navegador
+#   bash scripts/demo.sh --sem-cep       sem o gerador CEP do M5
+#   bash scripts/demo.sh --m6-tr06       chave Q1 num atuador no formato TR-06
+#   bash scripts/demo.sh --sem-navegador --mus 3 --hz 20
+#   bash scripts/parar.sh                encerra tudo
+# Logs de cada processo: evidencias/demo/*.log
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+
+sem_cep=0; sem_navegador=0; tr06=0; mus=3; hz=20
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --sem-cep) sem_cep=1 ;;
+        --sem-navegador) sem_navegador=1 ;;
+        --m6-tr06) tr06=1 ;;
+        --mus) mus="$2"; shift ;;
+        --hz) hz="$2"; shift ;;
+        -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+        *) echo "opção desconhecida: $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+py=.venv/bin/python
+[ -x "$py" ] || py=.venv/Scripts/python.exe
+[ -x "$py" ] || { echo "Ambiente não preparado: execute bash scripts/instalar.sh" >&2; exit 1; }
+[ -f frontend/dist/index.html ] || echo "!! Interface não compilada: execute bash scripts/instalar.sh" >&2
+
+logs="$root/evidencias/demo"
+mkdir -p "$logs"
+if [ -s "$logs/pids.txt" ]; then
+    echo "== Encerrando a demonstração anterior"
+    bash "$root/scripts/parar.sh"
+fi
+export PYTHONIOENCODING=utf-8 PYTHONUTF8=1
+: > "$logs/pids.txt"
+
+start_role() {   # nome, argumentos...
+    local name="$1"; shift
+    nohup "$py" "$@" >"$logs/$name.log" 2>"$logs/$name.err.log" </dev/null &
+    echo "$!" >> "$logs/pids.txt"
+    printf '  %-8s pid %s\n' "$name" "$!"
+}
+
+health() {
+    "$py" - <<'EOF' 2>/dev/null
+import sys, urllib.request
+try:
+    urllib.request.urlopen("http://127.0.0.1:8000/api/health", timeout=2)
+except Exception:
+    sys.exit(1)
+EOF
+}
+
+echo "== Supervisório M3 (backend + interface)"
+backend_args=(-m backend)
+[ "$tr06" = 1 ] && backend_args+=(--m6-tr06 g1-q-001=CH-01)
+start_role backend "${backend_args[@]}"
+ok=0
+for _ in $(seq 1 40); do
+    sleep 0.25
+    if health; then ok=1; break; fi
+done
+[ "$ok" = 1 ] || echo "!! Backend não respondeu; veja $logs/backend.err.log" >&2
+
+echo "== Papéis externos simulados"
+m6_args=(-m simulators.m6_chaves)
+m2_args=(-m simulators.m2_protecao)
+m1_args=(-m simulators.m1_mu --mus "$mus" --hz "$hz" --seguir-chaves 53016 --silencioso)
+if [ "$tr06" = 1 ]; then
+    m6_args+=(--excluir g1-q-001)
+    m2_args+=(--tr06-mu g1-mu-001=MU-01)
+    m1_args+=(--seguir-tr06 53026:g1-q-001)
+    start_role m6tr06 -m simulators.m6_tr06 --id-chave CH-01 --id-mu MU-01 --broadcast
+fi
+start_role m6 "${m6_args[@]}"
+start_role m4 -m simulators.m4_consumidor --log "$logs/m4_recebido.jsonl"
+start_role m2 "${m2_args[@]}"
+sleep 0.5
+start_role m1 "${m1_args[@]}"
+[ "$sem_cep" = 1 ] || start_role m5 -m simulators.m5_cep
+
+echo
+echo "Interface: http://127.0.0.1:8000/   (encerrar: bash scripts/parar.sh)"
+echo "Sugestões: abrir/fechar chaves no unifilar; em Proteção, pickup_F51 = 25 A na g1-mu-003 -> TRIP 51 em ~1,5 s -> M6 abre Q3; FECHAR fica recusado até o FIM_EVENTO."
+[ "$tr06" = 1 ] && echo "TR-06: Q1 é o atuador TR-06. pickup_F51 = 5 A na g1-mu-001 -> TRIP -> Q1 aberta e BLOQUEADA; corrente cai a 0 -> TRIP FIM libera."
+if [ "$sem_navegador" = 0 ]; then
+    if command -v xdg-open >/dev/null 2>&1; then
+        xdg-open http://127.0.0.1:8000/ >/dev/null 2>&1 &
+    elif command -v cmd.exe >/dev/null 2>&1; then
+        cmd.exe /c start http://127.0.0.1:8000/ >/dev/null 2>&1
+    fi
+fi
+exit 0

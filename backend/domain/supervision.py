@@ -21,8 +21,8 @@ M2_PROTECTION_ID = "m2-uri"          # TRIP da MU ligado/desligado pelo 200/3 (p
 
 def _m2_instant(text: str) -> datetime | None:
     try:
-        return datetime.fromisoformat(text)
-    except (TypeError, ValueError):
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))      # "Z" só é aceito a partir do Python 3.11
+    except (AttributeError, TypeError, ValueError):
         return None
 
 

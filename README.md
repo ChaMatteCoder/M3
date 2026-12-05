@@ -21,6 +21,17 @@ powershell -ExecutionPolicy Bypass -File scripts\testes.ps1     # campanha autom
 
 Interface: <http://127.0.0.1:8000/> (somente loopback). Só o backend, sem simuladores: `.venv\Scripts\python.exe -m backend`.
 
+## Execução rápida (Ubuntu)
+
+```bash
+bash scripts/instalar.sh   # .venv + dependências fixadas (a interface já vem compilada)
+bash scripts/demo.sh       # backend + M1, M2, M4, M5 e M6 simulados; abre o navegador
+bash scripts/parar.sh      # encerra a demonstração
+bash scripts/testes.sh     # campanha automatizada + relatório em evidencias/
+```
+
+Pacotes, download do repositório privado e rede do grupo: [`docs/UBUNTU.md`](docs/UBUNTU.md).
+
 Ferramentas instaladas nesta máquina: Python 3.13.17 (usuário), Node.js 26.13.1 LTS em `%LOCALAPPDATA%\Programs\nodejs`
 (zip oficial com SHA-256 conferido) e Git 2.56. Versões exatas das bibliotecas: [`requirements.lock.txt`](requirements.lock.txt)
 e [`frontend/package-lock.json`](frontend/package-lock.json).
