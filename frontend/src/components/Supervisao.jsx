@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store.js'
 import { postJson } from '../connection.js'
 import { ACAO, Badge, COMANDO, FEEDBACK, POSICAO, QUALIDADE_CHAVE, QUALIDADE_MU, age, clockMs, num } from '../format.jsx'
+import OrigemM6, { origemTexto } from './OrigemM6.jsx'
 
 const COL = 244
 const PAD = 28
@@ -258,6 +259,7 @@ function CommandPanel({ switchId, onClear }) {
           <Badge info={QUALIDADE_CHAVE[sw.qualidade]} />{sw.rx_ms != null && <span className="small muted">{age(sw.rx_ms)}</span>}
         </div>
         <div className="small muted">Retorno {sw.feedback ? FEEDBACK[sw.feedback] : 'ainda indisponível'}</div>
+        {S.m6?.chaves?.[sw.id] && <div className="small muted">Origem: {origemTexto(S.m6.chaves[sw.id])}</div>}
       </div>
       {sw.bloqueada && (
         <div className="note bad"><b>Bloqueada por proteção (TRIP)</b><br />
@@ -382,6 +384,7 @@ export default function Supervisao({ selected, onSelect }) {
       <CommandPanel key={`${S.servico?.sessao}:${switchId}`} switchId={switchId} onClear={() => onSelect(null)} />
       <div className="col wide">
         <Unbound />
+        <OrigemM6 />
         <CommandHistory />
       </div>
     </div>

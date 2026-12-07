@@ -383,3 +383,11 @@ details summary { cursor: pointer; margin-top: 8px; color: var(--accent); font-w
 .m4-total { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 2px; }
 .big-num { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; }
 td .badge + .badge { margin-left: 4px; }
+
+/* Origem do M6 */
+.m6-origin .form-row input.port { min-width: 0; width: 90px; }
+.m6-origin .form-row .check { flex-direction: row; align-self: center; color: var(--text); }
+.m6-origin input.id-externo { padding: 4px 6px; border: 1px solid var(--border); background: var(--card); width: 110px; }
+.m6-origin input.id-externo:disabled { opacity: 0.5; }
+.m6-origin select { padding: 4px 6px; border: 1px solid var(--border); background: var(--card); }
+.m6-origin .form-row .check input { min-width: 0; padding: 0; }

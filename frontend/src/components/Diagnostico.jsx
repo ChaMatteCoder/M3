@@ -99,7 +99,8 @@ export default function Diagnostico() {
               <dt>Tempo em execução</dt><dd>{num(st.uptime_s, 0)} s</dd>
               {Object.entries(d.sockets).map(([name, s]) => (
                 <Fragment key={name}><dt>Socket {name}</dt>
-                  <dd className="mono">{s.ok ? '✓' : '✕'} {s.bind}{s.rcvbuf_solicitado ? ` · SO_RCVBUF ${int(s.rcvbuf_efetivo)} B (solicitado ${int(s.rcvbuf_solicitado)})` : ''}{s.erro ? ` · ${s.erro}` : ''}</dd></Fragment>
+                  <dd className="mono">{s.ok ? '✓' : (s.opcional ? '–' : '✕')} {s.bind}{s.rcvbuf_solicitado ? ` · SO_RCVBUF ${int(s.rcvbuf_efetivo)} B (solicitado ${int(s.rcvbuf_solicitado)})` : ''}
+                    {s.opcional ? ' · escuta tolerante' : ''}{s.eco_proprio ? ` · ${int(s.eco_proprio)} ecos do próprio M3 ignorados` : ''}{s.erro ? ` · ${s.erro}` : ''}</dd></Fragment>
               ))}
             </dl>
           )}

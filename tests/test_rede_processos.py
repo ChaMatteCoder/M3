@@ -310,3 +310,31 @@ def test_porta_compartilhada_recebe_o_mesmo_broadcast():
     finally:
         other.close()
     assert got == [b'{"URI":"99/1"}'] and info["porta_compartilhada"] is True
+
+
+def test_vi05_m6_externo_escolhido_em_operacao(stack):
+    """A interface passa Q3 para um "M6 externo" (o atuador TR-06 em 127.0.0.2) sem reiniciar o backend.
+
+    O destino novo só existe depois da troca: o comando chegar ao atuador prova que a rota foi atualizada
+    também no transporte UDP. O simulador publica por broadcast a partir de outro IP, então o filtro de
+    origem fica desligado neste ensaio."""
+    def switch():
+        return next(sw for sw in api("/api/evidence")[1]["chaves"] if sw["id"] == "g1-q-003")
+
+    def command(cid):
+        return next((c for c in api("/api/evidence")[1]["comandos"] if c["id"] == cid), None)
+
+    port = 5006 + OFFSET
+    status, view = api("/api/m6", {"host": "127.0.0.2", "porta": port, "filtrar_origem": False,
+                                   "chaves": {"g1-q-003": "CH-01"}})
+    assert status == 200 and view["chaves"]["g1-q-003"]["destino"] == f"127.0.0.2:{port}"
+    try:
+        assert wait_for(lambda: switch()["qualidade"] == "atual" and switch()["rota"] == "m6_externo")
+        target = "open" if switch()["posicao"] == "closed" else "close"
+        status, cmd = api("/api/commands", {"switch_id": "g1-q-003", "action": target})
+        assert status == 202 and cmd["destino"] == f"m6_externo (127.0.0.2:{port})"
+        done = wait_for(lambda: (c := command(cmd["id"])) and c["status"] == "state_observed" and c)
+        assert done and done["aceite"] == "eco"
+    finally:
+        status, view = api("/api/m6", {"host": "127.0.0.2", "porta": port, "chaves": {}})
+    assert status == 200 and view["chaves"]["g1-q-003"]["rota"] == "m6_tr06"

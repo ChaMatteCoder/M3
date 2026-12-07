@@ -48,8 +48,19 @@ Cada módulo escuta na sua porta; quem envia manda para a porta de quem recebe.
 | 5005 | M5 | — |
 | 5006 | M6 (simulado pelo M3) | comandos do M3, 200/1 e 200/2 do M2 |
 
-O M3 abre para a rede só a 5000 e a 5003. Os datagramas CEP (tipos `*_CEP`) são separados na 5003 sem parsing e seguem
-para o processo dedicado (ADR-09). Configurações: [`config/network.local.json`](config/network.local.json) (tudo no mesmo
+Pela tabela, o M3 recebe na 5000 e na 5003. Os datagramas CEP (tipos `*_CEP`) são separados na 5003 sem parsing e seguem
+para o processo dedicado (ADR-09).
+
+**Escuta tolerante (só na rede do grupo).** No ensaio de 06/12/2026 na ZeroTier, os colegas publicaram por broadcast na
+própria porta (relatório do M4 na 5004, medições do M1 na 5001 e na 5002), e nada chegou à 5000 nem à 5003. Por isso o M3
+também ouve a 5001, a 5002, a 5004 e a 5005 (`escuta_tolerante` em `network.rede.json`) e trata o que chega nelas como na
+5003. Três cuidados mantêm a contagem auditável:
+- o eco dos próprios broadcasts do M3 (estado ao M4, 100/11 ao M2) é descartado antes da contagem;
+- a mesma mensagem chegando por duas portas (mesmo IP e mesmos bytes em até 1 s) é tratada uma vez e contada como duplicada;
+- uma porta ocupada por outro programa neste PC fica de fora sem degradar o serviço.
+
+No Diagnóstico, cada porta aparece como `tolerante:<porta>`, e o diário registra o primeiro IP visto em cada uma. A 5006 fica
+de fora porque é do M6 simulado neste PC. Configurações: [`config/network.local.json`](config/network.local.json) (tudo no mesmo
 PC, para a demo e os testes) e [`config/network.rede.json`](config/network.rede.json) (rede do grupo, saídas para M2 e M4 em
 broadcast `10.132.160.255`, portas compartilhadas, M6 simulado escutando `0.0.0.0:5006`).
 
@@ -65,6 +76,7 @@ e [`frontend/package-lock.json`](frontend/package-lock.json).
 | ESC-03 unifilar | Aba **Unifilar e comandos**: valores por fase junto de cada casa, qualidade e idade. |
 | ESC-04/05 estados e comandos M6 | Clique numa chave → *Abrir…* → confirmar. Andamento: Enviado → Aceito → Estado observado (latências em ms). A corrente da carga vai a 0 A (modelo da bancada simulada). |
 | M6 no formato TR-06 | `scripts\demo.ps1 -M6TR06`: Q1 vira um atuador TR-06. `pickup_F51 = 5` A na `g1-mu-001` → TRIP → Q1 aberta e **🔒 BLOQUEADA**; FECHAR é recusado até o fim da falta. |
+| M6 externo | Aba **Unifilar**, cartão **Origem do M6**: informe o IP do atuador TR-06 de outro grupo, escolha *M6 externo* nas chaves que ele comanda e confirme. Sem reiniciar; as outras chaves seguem no simulador. Detalhes em [`docs/INTEGRACAO_M6_TR06.md`](docs/INTEGRACAO_M6_TR06.md). |
 | Proteção M2 | Aba **Proteção**: `pickup_F51 = 25` para `g1-mu-003` → 100/11 reconhecido → em ~1,5 s 200/3 `INICIO_CURTO_51` liga o TRIP e o 200/1 faz o M6 simulado abrir Q3; *Fechar* Q3 fica recusado pelo M3 até o `FIM_EVENTO`. `pickup_F50 = 20` depois disso é barrado pela regra `pickup_F50 > pickup_F51`. |
 | ESC-06 mapa CEP | Aba **Mapa de eventos**: alarmes de 50 casas, 1000 casas (63 partes) e 2 casas sobrepostas, e um evento que cresce até 18.533 casas (1.159 partes) e aparece agrupado em grade; retomadas parciais a cada 15 s, manifesto `SESSAO_CEP` a cada 10 s. |
 | Falhas do M6 | `.venv\Scripts\python.exe -m simulators.m6_chaves --falha sem_ack` (ou `rejeitar`, `sem_estado`, `tardio`, `divergente`, `mudo`) no lugar do M6 da demo. |
@@ -87,14 +99,14 @@ UDP 5000 (M1 Heitor, broadcast) · 53013 (perfil em mA, loopback) ──┤→ p
 | `frontend/` | React 18 + ECharts (um gráfico por MU) + Leaflet (Canvas), servida pronta em `frontend/dist` |
 | `simulators/` | M1 (canônico, Heitor, mA), M2 (proteção, 200/3, 200/4, 100/11, TRIP 101/1), M4 (validador e relatório de eventos), M5 (CEP demo e carga), M6 canônico (falhas injetáveis) e M6 no formato TR-06 |
 | `config/` | Rede/limites, catálogo `demo-1`, área M3–M5, perfis, contorno municipal do IBGE com proveniência |
-| `tests/` | 160 testes por requisito (domínio, API/WebSocket e rede entre processos) |
+| `tests/` | 187 testes por requisito (domínio, API/WebSocket e rede entre processos) |
 | `scripts/` | Instalação, build, demo, testes, relatório, ensaio de carga e perfil de CPU do CEP |
 
 ## Verificação e evidências
 
 `scripts\testes.ps1` (Windows) ou `bash scripts/testes.sh` (Linux) gera `evidencias/relatorio-testes-*.md` com a matriz
-VD/VI/VQ. Última execução (06/12/2026, Ubuntu, `evidencias/relatorio-testes-20261206-213306.md`):
-**160 testes, 0 falhas**, cobrindo VD-01..06, VI-01..08 e VQ-01..05 (VQ-06 é verificado por inspeção deste pacote).
+VD/VI/VQ. Última execução (07/12/2026, Ubuntu, `evidencias/relatorio-testes-20261207-154805.md`):
+**187 testes, 0 falhas**, cobrindo VD-01..06, VI-01..08 e VQ-01..05 (VQ-06 é verificado por inspeção deste pacote).
 O ensaio VI-06 sobe o backend e o M6 simulado como processos reais e conclui o ciclo
 comando → aceite → estado correlacionado por UDP, além de montar 1000 casas recebidas em ordem invertida sem enviar ACK ao M5.
 

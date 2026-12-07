@@ -6,12 +6,13 @@ acontece no coordenador, dentro do mesmo laço de eventos.
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import time
-from typing import Any
+from typing import Any, Callable
 
 from .adapters.cep_ingress import is_cep_datagram
-from .adapters.udp import UdpGateway
+from .adapters.udp import CrossPortDedup, UdpGateway, local_ipv4s
 from .application.coordinator import Coordinator
 from .settings import Settings
 
@@ -26,6 +27,31 @@ class WsClient:
 
 def dumps(obj: Any) -> str:
     return json.dumps(obj, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
+class _TolerantPort:
+    """Uma porta da escuta tolerante: descarta o eco dos próprios envios do M3 e registra no diário a primeira
+    origem vista, antes do mesmo tratamento da porta principal."""
+
+    def __init__(self, coord: Coordinator, port: int, inner: Callable[[bytes, tuple], None],
+                 own_port: int, own_ips: set[str]) -> None:
+        self.coord = coord
+        self.port = port
+        self.inner = inner
+        self.own_port = own_port
+        self.own_ips = own_ips
+        self.info: dict[str, Any] = {"eco_proprio": 0}
+        self.sources: set[str] = set()
+
+    def __call__(self, data: bytes, addr: tuple) -> None:
+        if addr[1] == self.own_port and (addr[0] in self.own_ips or addr[0].startswith("127.")):
+            self.info["eco_proprio"] += 1          # broadcast do próprio M3 (estado ao M4, 100/11 ao M2)
+            return
+        if addr[0] not in self.sources and len(self.sources) < 64:
+            self.sources.add(addr[0])
+            self.coord.log("aviso", "rede", f"Escuta tolerante: {addr[0]} enviando para a porta {self.port}, de outro "
+                           f"módulo; o M3 trata como se tivesse chegado na {self.own_port}")
+        self.inner(data, addr)
 
 
 class Runtime:
@@ -43,6 +69,7 @@ class Runtime:
         self._cep_buf: list[tuple[bytes, tuple, float]] = []
         self._cep_flush_armed = False
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._xport: CrossPortDedup | None = None
 
     # ------------------------------------------------------------------ ciclo
     async def start(self) -> None:
@@ -54,8 +81,12 @@ class Runtime:
             self.gateway = UdpGateway(self.settings.routes, bool(net.get("broadcast_enabled", False)),
                                       bool(net.get("udp_shared_ports", False)))
             coord.sender = self.gateway.send
+            coord.on_route_change = self.gateway.set_route
             cep = self.settings.cep_limits
             main_bind = net["m3_udp_bind"]
+            tolerant = net.get("escuta_tolerante") or {}
+            if tolerant.get("enabled", False):
+                self._xport = CrossPortDedup(float(tolerant.get("janela_duplicata_ms", 1000)) / 1000.0)
             isolated = net.get("m5_cep_isolation", "processo") == "processo"
             # Tabela de portas do grupo (porta de quem recebe): o CEP do M5 chega na mesma porta do M3.
             shared_ingress = int(net["m5_cep_bind"]["port"]) == int(main_bind["port"])
@@ -64,7 +95,8 @@ class Runtime:
             if shared_ingress:
                 rcvbuf = max(rcvbuf, cep.socket_receive_buffer_requested_bytes)
                 handler = self._main_with_cep if isolated else self._main_with_cep_local
-            main_info = await self._open("principal", main_bind, handler, rcvbuf, primary=True)
+            main_info = await self._open("principal", main_bind, self._guard("principal", handler), rcvbuf,
+                                         primary=True)
             if shared_ingress:
                 cep_info = dict(main_info or {"bind": f"{main_bind['host']}:{main_bind['port']}", "ok": False,
                                               "erro": "porta principal indisponível"})
@@ -84,12 +116,14 @@ class Runtime:
                 await self._open("m6_tr06", tr06["bind"], coord.on_m6tr06)
             m1 = net.get("m1_heitor", {})
             if m1.get("enabled", True) and m1.get("bind"):
-                await self._open("m1", m1["bind"], coord.on_m1)
+                await self._open("m1", m1["bind"], self._guard("m1", coord.on_m1))
             for endpoint, profile in self.settings.external_profiles:
                 pid = profile.get("profile_id", "?")
                 if pid in coord.external:
                     await self._open(f"externo:{pid}", endpoint["bind"],
                                      lambda data, addr, pid=pid: coord.on_external(pid, data, addr))
+            if self._xport is not None:
+                await self._open_tolerant(tolerant, main_bind, handler)
         coord.start()
         loop = asyncio.get_running_loop()
         self._tasks = [loop.create_task(self._processor(), name="m3-processador"),
@@ -97,10 +131,10 @@ class Runtime:
                        loop.create_task(self._periodic(self.settings.limits["ui_update_ms"] / 1000.0, self.flush_now),
                                         name="m3-lotes-ui")]
 
-    def _main_with_cep(self, data: bytes, addr: tuple) -> None:
+    def _main_with_cep(self, data: bytes, addr: tuple, endpoint: str = "principal") -> None:
         """Porta principal compartilhada com o CEP: só a separação por bytes acontece neste laço."""
         if not is_cep_datagram(data):
-            self.coord.on_main(data, addr)
+            self.coord.on_main(data, addr, endpoint=endpoint)
             return
         self._cep_buf.append((data, addr, time.monotonic()))
         if len(self._cep_buf) >= 64:
@@ -109,8 +143,57 @@ class Runtime:
             self._cep_flush_armed = True
             self._loop.call_later(0.002, self._flush_cep)
 
-    def _main_with_cep_local(self, data: bytes, addr: tuple) -> None:
-        (self.coord.on_cep if is_cep_datagram(data) else self.coord.on_main)(data, addr)
+    def _main_with_cep_local(self, data: bytes, addr: tuple, endpoint: str = "principal") -> None:
+        if is_cep_datagram(data):
+            self.coord.on_cep(data, addr)
+        else:
+            self.coord.on_main(data, addr, endpoint=endpoint)
+
+    def _guard(self, name: str, handler: Callable[[bytes, tuple], None]) -> Callable[[bytes, tuple], None]:
+        """Com a escuta tolerante, a cópia que já chegou por outra porta do M3 é contada como duplicada."""
+        xport = self._xport
+        if xport is None:
+            return handler
+        coord = self.coord
+
+        def guarded(data: bytes, addr: tuple) -> None:
+            if xport.duplicate(addr[0], data, name, time.monotonic()):
+                coord.cross_port_duplicate(name)
+                return
+            handler(data, addr)
+        return guarded
+
+    async def _open_tolerant(self, cfg: dict[str, Any], main_bind: dict[str, Any], handler) -> None:
+        """Escuta tolerante (rede do grupo): também ouve as portas de outros módulos, com o tratamento da porta
+        principal, para o colega que publica na própria porta em vez da porta de quem recebe. É opcional: uma
+        porta ocupada neste computador fica de fora sem degradar o serviço."""
+        assert self.gateway is not None
+        coord = self.coord
+        own_port = int(main_bind["port"])
+        own_ips = local_ipv4s([host for host, _ in self.gateway.routes.values()])
+        in_use = {int(str(info["bind"]).rsplit(":", 1)[1]) for info in coord.sockets.values() if info.get("ok")}
+        opened = []
+        for port in [int(p) for p in cfg.get("portas", [])]:
+            if port in in_use:
+                continue
+            name = f"tolerante:{port}"
+            receiver = _TolerantPort(coord, port, self._guard(name, functools.partial(handler, endpoint=name)),
+                                     own_port, own_ips)
+            try:
+                info = await self.gateway.open_input(main_bind["host"], port, receiver)
+            except OSError as exc:
+                coord.sockets[name] = {"bind": f"{main_bind['host']}:{port}", "ok": False, "opcional": True,
+                                       "erro": str(exc)}
+                coord.log("aviso", "rede", f"Escuta tolerante na porta {port} indisponível ({exc}); "
+                          "o M3 segue recebendo nas portas da tabela")
+                continue
+            info.update(eco_proprio=0, opcional=True)
+            receiver.info = info
+            coord.sockets[name] = info
+            opened.append(port)
+        if opened:
+            coord.log("info", "rede", "Escuta tolerante nas portas " + ", ".join(map(str, opened))
+                      + f": tratadas como a {own_port}, sem o eco do próprio M3 e sem a cópia que chega por duas portas")
 
     def _flush_cep(self) -> None:
         self._cep_flush_armed = False

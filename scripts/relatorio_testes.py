@@ -29,7 +29,8 @@ CASES = {
     "VQ-05": "M3-RQ-05 natureza RMS, unidade e tempo", "VQ-06": "M3-RQ-06 pacote reproduzível",
 }
 FILE_DEFAULT = {"test_vi07_cep": "VI-07", "test_contrato_canonico": "VQ-01", "test_api_ws": "VQ-03",
-                "test_rede_processos": "VI-06"}
+                "test_rede_processos": "VI-06", "test_m6_origem": "VI-05",
+                "test_escuta_tolerante": "VI-06"}
 
 
 def case_of(classname: str, name: str) -> str:

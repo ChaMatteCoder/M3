@@ -98,6 +98,7 @@ echo
 echo "Interface: http://127.0.0.1:8000/   (encerrar: bash scripts/parar.sh)"
 if [ "$rede" = 1 ]; then
     echo "Rede do grupo: M3 escuta 0.0.0.0:5000 (M1) e 0.0.0.0:5003 (M2, M5/CEP, M6, respostas 100/11, relatório do M4);"
+    echo "escuta tolerante também na 5001, 5002, 5004 e 5005, para quem publicar na própria porta (veja o Diagnóstico);"
     echo "envia 100/11 ao M2 e o estado ao M4 em broadcast 10.132.160.255 (5002 e 5004); M6 simulado em 0.0.0.0:5006."
 else
     echo "Sugestões: abrir/fechar chaves no unifilar; em Proteção, pickup_F51 = 25 A na g1-mu-003 -> TRIP 51 em ~1,5 s -> M6 abre Q3; FECHAR fica recusado até o FIM_EVENTO."

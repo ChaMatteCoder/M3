@@ -15,11 +15,11 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import __version__
 from ..domain.supervision import ParameterBlocked
-from ..domain.switching import CommandBlocked
+from ..domain.switching import CommandBlocked, M6OriginBlocked
 from ..runtime import Runtime
 
 FALLBACK = """<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>M3 — interface não compilada</title>
@@ -39,6 +39,14 @@ class ParameterIn(BaseModel):
     mu_id: str
     parametro: str
     valor: Any
+
+
+class M6OriginIn(BaseModel):
+    """Chaves no M6 externo (chave do catálogo -> idChave TR-06); as demais ficam na configuração de partida."""
+    host: str | None = None
+    porta: Any = 5006
+    filtrar_origem: bool = True
+    chaves: dict[str, Any] = Field(default_factory=dict)
 
 
 def create_app(runtime: Runtime, check_origin: bool = True) -> FastAPI:
@@ -111,6 +119,19 @@ def create_app(runtime: Runtime, check_origin: bool = True) -> FastAPI:
         try:
             view = coord.request_parameter(body.mu_id, body.parametro, body.valor)
         except ParameterBlocked as exc:
+            raise HTTPException(status_code=409, detail={"codigo": exc.code, "mensagem": exc.message}) from None
+        runtime.flush_now()
+        return view
+
+    @app.get("/api/m6")
+    async def get_m6() -> dict[str, Any]:
+        return coord.m6_origin_view()
+
+    @app.post("/api/m6")
+    async def post_m6(body: M6OriginIn) -> dict[str, Any]:
+        try:
+            view = coord.set_m6_origin(body.host, body.porta, body.filtrar_origem, body.chaves)
+        except M6OriginBlocked as exc:
             raise HTTPException(status_code=409, detail={"codigo": exc.code, "mensagem": exc.message}) from None
         runtime.flush_now()
         return view

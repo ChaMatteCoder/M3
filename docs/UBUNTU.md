@@ -58,7 +58,7 @@ A interface abre em <http://127.0.0.1:8000/>. Para encerrar: `bash scripts/parar
 - Portas (tabela do grupo, porta de quem recebe): o M3 escuta `0.0.0.0:5000` (M1) e `0.0.0.0:5003` (M2, CEP do M5, M6,
   respostas do 100/11); o M6 simulado escuta `0.0.0.0:5006`. Descubra o IP da máquina com `hostname -I`.
 - O firewall do Ubuntu (`ufw`) vem desligado. Se estiver ligado, libere as portas UDP de entrada:
-  `sudo ufw allow 5000,5003,5006/udp`.
+  `sudo ufw allow 5000:5006/udp` (5000 e 5003 pela tabela; 5001, 5002, 5004 e 5005 pela escuta tolerante; 5006 do M6 simulado).
 - As saídas para o M2 (5002) e o M4 (5004) vão em broadcast da sub-rede (`10.132.160.255` na ZeroTier do grupo). Com outra
   sub-rede, troque o `host` dessas rotas em `config/network.rede.json`; prefira broadcast dirigido a `255.255.255.255`.
 - Portas compartilhadas já vêm ligadas (`udp_shared_ports: true`) para outro módulo no mesmo computador ouvir a 5000.

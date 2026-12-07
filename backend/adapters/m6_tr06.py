@@ -38,6 +38,9 @@ class Tr06M6Profile:
         self.route = cfg.get("route", "m6_tr06")
         self.feedback = cfg.get("feedback", "software")
         self.hosts = set(cfg.get("hosts", []))                               # vazio = qualquer origem
+        # M6 externo escolhido na interface: idChave -> IPs aceitos (vazio = qualquer origem).
+        self.hosts_by_external: dict[str, set[str]] = {}
+        self.extra_hosts: set[str] = set()                                   # passam pelo filtro global `hosts`
         # idRequisicao inicial derivado do relógio: reinícios do M3 não repetem números recentes.
         self._next = (int(time.time()) % 2_000_000) * 1000 + 1
         self.req_to_cmd: dict[int, str] = {}
@@ -50,6 +53,21 @@ class Tr06M6Profile:
 
     def handles(self, switch_id: str) -> bool:
         return switch_id in self.switches
+
+    def remap(self, switches: dict[str, str], hosts_by_external: dict[str, set[str]],
+              extra_hosts: set[str]) -> None:
+        """Troca, em operação, o mapa chave do M3 <-> idChave e os IPs aceitos por idChave.
+
+        O relógio (millis) de um idChave que mudou de chave ou de origem é esquecido: o novo dispositivo
+        começa a própria contagem e não deve parecer um reinício do anterior."""
+        before = {ext: (sw, frozenset(self.hosts_by_external.get(ext, ()))) for sw, ext in self.switches.items()}
+        self.switches = dict(switches)
+        self.by_external = {ext: sw for sw, ext in self.switches.items()}
+        self.hosts_by_external = {ext: set(hosts) for ext, hosts in hosts_by_external.items() if hosts}
+        self.extra_hosts = set(extra_hosts)
+        for ext, sw in self.by_external.items():
+            if before.get(ext) != (sw, frozenset(self.hosts_by_external.get(ext, ()))):
+                self._clock.pop(ext, None)
 
     def build_command(self, command_id: str, switch_id: str, action: str) -> dict[str, Any]:
         req = self._next
@@ -66,7 +84,7 @@ class Tr06M6Profile:
         """EST_CHAVE validado -> campos para SwitchBoard.apply_state (sem resolver correlação)."""
         if obj.get("tipo") != "EST_CHAVE":
             raise Reject("tipo_desconhecido", str(obj.get("tipo"))[:40])
-        if self.hosts and addr[0] not in self.hosts:
+        if self.hosts and addr[0] not in self.hosts and addr[0] not in self.extra_hosts:
             raise Reject("origem_sem_perfil", addr[0])
         external = obj.get("idChave")
         if not isinstance(external, str) or not external:
@@ -74,6 +92,9 @@ class Tr06M6Profile:
         switch_id = self.by_external.get(external)
         if switch_id is None:
             raise Reject("chave_sem_vinculo", external)
+        allowed = self.hosts_by_external.get(external)
+        if allowed and addr[0] not in allowed:
+            raise Reject("origem_sem_vinculo", f"{external} de {addr[0]}"[:60])  # outro M6 com o mesmo idChave
         position = ESTADO.get(obj.get("estado"))
         if position is None:
             raise Reject("enum_invalido", f"estado={obj.get('estado')!r}"[:60])

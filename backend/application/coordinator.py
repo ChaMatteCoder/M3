@@ -13,6 +13,8 @@ sem rede e sem tempo real; `backend/runtime.py` o liga a UDP/HTTP/WebSocket.
 """
 from __future__ import annotations
 
+import ipaddress
+import re
 import time
 from collections import Counter, OrderedDict, deque
 from typing import Any, Callable
@@ -28,10 +30,12 @@ from ..domain.cep import CepProducerState
 from ..domain.m4_report import M4ReportBoard
 from ..domain.measurements import Inventory, MeasurementIn
 from ..domain.supervision import GeoEventBoard, ParameterBlocked, ParameterBoard, ProtectionBoard
-from ..domain.switching import CommandBlocked, SwitchBoard
+from ..domain.switching import CommandBlocked, M6OriginBlocked, SwitchBoard
 from ..settings import Settings
 
-QUALITY_M4 = {"desconhecido": "unknown", "atual": "good", "desatualizado": "stale"}
+M6_EXTERNAL_ROUTE = "m6_externo"
+EXTERNAL_ID = re.compile(r"[A-Za-z0-9_.:-]{1,32}")
+QUALITY_M4 ={"desconhecido": "unknown", "atual": "good", "desatualizado": "stale"}
 COMMAND_M4 = {"requested": "sent", "sent": "sent", "accepted": "accepted", "state_observed": "state_observed",
               "rejected": "rejected", "unconfirmed": "unconfirmed"}
 DEGRADATION_HOLD_S = 10.0     # recuperação verificada: sem reincidência nesse intervalo
@@ -144,6 +148,21 @@ class Coordinator:
                     self.config_problems.append(f"perfil M6 TR-06: rota {self.m6tr06.route} não configurada")
                 sw.protocol, sw.external_id = "m6-tr06", external
                 sw.route, sw.producer_id = self.m6tr06.route, self.m6tr06.node_id(external)
+
+        # Origem do M6 por chave: a configuração de partida (o simulador, na demonstração) ou um M6 externo
+        # no formato TR-06, escolhido na interface sem reiniciar o backend.
+        self._m6_startup = {sid: (sw.protocol, sw.external_id, sw.route, sw.producer_id)
+                            for sid, sw in self.switchboard.switches.items()}
+        self.m6_external: dict[str, Any] = {"host": None, "porta": 5006, "filtrar_origem": True, "chaves": {}}
+        self.on_route_change: Callable[[str, str, int], None] = lambda name, host, port: None
+        self.m6_dirty = False
+        ext_cfg = settings.network.get("m6_externo", {})
+        if ext_cfg.get("host") and ext_cfg.get("switches"):
+            try:
+                self.set_m6_origin(ext_cfg["host"], ext_cfg.get("port", 5006), ext_cfg.get("filtrar_origem", True),
+                                   ext_cfg["switches"], startup=True)
+            except M6OriginBlocked as exc:
+                self.config_problems.append(f"m6_externo: {exc.message}")
 
         # Perfis de entrada (seleção explícita).
         m1_cfg = settings.network.get("m1_heitor", {})
@@ -330,11 +349,12 @@ class Coordinator:
         return False
 
     # --------------------------------------------------------------- entradas
-    def on_main(self, data: bytes, addr: tuple, mono: float | None = None) -> None:
+    def on_main(self, data: bytes, addr: tuple, mono: float | None = None, endpoint: str = "principal") -> None:
         """Porta principal (5003): SCTR-JSON, URI do M2, EST_CHAVE do M6 TR-06, relatório do M4 e M1 achatado.
-        Quando o CEP divide a mesma porta, a runtime separa os datagramas CEP antes de chegar aqui."""
+        Quando o CEP divide a mesma porta, a runtime separa os datagramas CEP antes de chegar aqui.
+        As portas da escuta tolerante usam o mesmo tratamento, contadas no próprio endpoint."""
         mono = self.clock() if mono is None else mono
-        ep = self._endpoint("principal")
+        ep = self._endpoint(endpoint)
         ep["rx"] += 1
         try:
             obj = loads_strict(data, self.max_datagram, self.max_depth)
@@ -357,7 +377,14 @@ class Coordinator:
             else:
                 raise Reject("sem_perfil", "estrutura sem perfil admitido nesta porta")
         except Reject as exc:
-            self._reject("principal", addr, exc, len(data), mono)
+            self._reject(endpoint, addr, exc, len(data), mono)
+
+    def cross_port_duplicate(self, endpoint: str) -> None:
+        """Cópia de um datagrama que já chegou por outra porta do M3 (escuta tolerante): contada, não tratada."""
+        ep = self._endpoint(endpoint)
+        ep["rx"] += 1
+        ep["duplicado"] += 1
+        self.stats_dirty = True
 
     def _ingest_canonical(self, env: dict[str, Any], addr: tuple, mono: float, ep: dict[str, int]) -> None:
         if self._is_duplicate((env["node_id"], env["session_id"], env["message_id"]), mono):
@@ -761,6 +788,114 @@ class Coordinator:
         self.wake()
         return cmd.view()
 
+    def set_m6_origin(self, host: str | None, port: Any, only_from_host: Any, switches: dict[str, Any] | None,
+                      startup: bool = False) -> dict[str, Any]:
+        """Escolhe, por chave, entre o M6 da configuração de partida e um M6 externo no formato TR-06.
+
+        `switches` lista as chaves que passam ao M6 externo (chave do catálogo -> idChave); as demais voltam
+        à configuração de partida. Tudo é validado antes de mudar qualquer chave. A chave que muda de
+        origem volta a "desconhecida" até o novo M6 relatar. Recusada com comando em andamento."""
+        mono = self.clock()
+        sb = self.switchboard
+        chaves: dict[str, str] = {}
+        for sid, ext in (switches or {}).items():
+            if sid not in sb.switches:
+                raise M6OriginBlocked("chave_sem_vinculo", f"Chave {sid} fora do catálogo.")
+            ext = ext.strip() if isinstance(ext, str) else ""
+            if not EXTERNAL_ID.fullmatch(ext):
+                raise M6OriginBlocked("id_externo_invalido", f"idChave inválido para {sid}: use até 32 letras, "
+                                      "números, '-', '_', '.' ou ':' (ex.: CH-01).")
+            chaves[sid] = ext
+        host_text = host.strip() if isinstance(host, str) else ""
+        if isinstance(port, str) and port.strip().isdigit():
+            port = int(port.strip())
+        if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+            raise M6OriginBlocked("porta_invalida", "Porta do M6 externo deve ser um inteiro de 1 a 65535 (padrão 5006).")
+        if chaves:
+            try:
+                ip = ipaddress.IPv4Address(host_text)
+            except ValueError:
+                raise M6OriginBlocked("host_invalido", "Informe o IPv4 do M6 externo (ex.: 10.132.160.50).") from None
+            if ip.is_unspecified or ip.is_multicast:
+                raise M6OriginBlocked("host_invalido", f"{host_text} não identifica um M6: informe o IP do dispositivo.")
+        effective = {sid: ext for sid, (proto, ext, _route, _producer) in self._m6_startup.items()
+                     if proto == "m6-tr06" and sid not in chaves}
+        effective.update(chaves)
+        seen: dict[str, str] = {}
+        for sid, ext in effective.items():
+            if ext in seen:
+                raise M6OriginBlocked("id_externo_repetido", f"idChave {ext} usado por {seen[ext]} e por {sid}: "
+                                      "cada atuador TR-06 precisa de um idChave próprio.")
+            seen[ext] = sid
+        pending = next((sw.pending_command_id for sw in sb.switches.values() if sw.pending_command_id), None)
+        if pending:
+            raise M6OriginBlocked("comando_pendente", f"Aguarde o fim do comando {pending} antes de trocar a origem do M6.")
+
+        # Validado: aplica.
+        before = {sid: (sw.protocol, sw.external_id, sw.route, sw.producer_id) for sid, sw in sb.switches.items()}
+        old_destination = self.s.routes.get(M6_EXTERNAL_ROUTE)
+        if chaves:
+            self.s.routes[M6_EXTERNAL_ROUTE] = {"host": host_text, "port": port}
+            self.on_route_change(M6_EXTERNAL_ROUTE, host_text, port)
+        moved_destination = chaves and old_destination != self.s.routes[M6_EXTERNAL_ROUTE]
+        if self.m6tr06 is None:
+            self.m6tr06 = Tr06M6Profile({"enabled": True, "switches": {}})
+        changed = []
+        for sid, sw in sb.switches.items():
+            if sid in chaves:
+                new = ("m6-tr06", chaves[sid], M6_EXTERNAL_ROUTE, self.m6tr06.node_id(chaves[sid]))
+            else:
+                new = self._m6_startup[sid]
+            if new != before[sid] or (sid in chaves and moved_destination):
+                sw.protocol, sw.external_id, sw.route, sw.producer_id = new
+                sb.forget_state(sid)
+                changed.append(sid)
+        only = bool(only_from_host)
+        self.m6tr06.remap(effective, {chaves[sid]: {host_text} for sid in chaves} if only else {},
+                          {host_text} if chaves else set())
+        self.m6_external = {"host": host_text or None, "porta": port, "filtrar_origem": only, "chaves": chaves}
+        self.m6_dirty = True
+        if chaves:
+            listed = ", ".join(f"{sid} ({ext})" for sid, ext in chaves.items())
+            origin = "só desse IP" if only else "de qualquer IP"
+            text = f"Origem do M6: {listed} no M6 externo {host_text}:{port} (TR-06), estados aceitos {origin}"
+            rest = [sid for sid in sb.switches if sid not in chaves]
+            if rest:
+                text += f"; {', '.join(rest)} na configuração de partida"
+        else:
+            text = "Origem do M6: todas as chaves na configuração de partida"
+        if changed:
+            text += f". Posição volta a desconhecida até o novo relato: {', '.join(changed)}"
+        self.log("aviso" if chaves else "info", "M6", text + ".", mono)
+        if not startup:
+            self._project_m4(mono, self.wall_ms(mono))
+            self.wake()
+        return self.m6_origin_view()
+
+    def m6_origin_view(self) -> dict[str, Any]:
+        def destination(route: str | None) -> str | None:
+            r = self.s.routes.get(route) if route else None
+            return f"{r['host']}:{r['port']}" if r else None
+
+        def local(route: str | None) -> bool:
+            r = self.s.routes.get(route) if route else None
+            try:
+                return bool(r) and ipaddress.ip_address(r["host"]).is_loopback
+            except ValueError:
+                return False
+
+        chaves = {}
+        for sid, sw in self.switchboard.switches.items():
+            proto, ext, route, _producer = self._m6_startup[sid]
+            chaves[sid] = {"origem": "externo" if sid in self.m6_external["chaves"] else "partida",
+                           "protocolo": sw.protocol, "id_externo": sw.external_id, "rota": sw.route,
+                           "destino": destination(sw.route),
+                           "partida": {"protocolo": proto, "id_externo": ext, "rota": route,
+                                       "destino": destination(route), "local": local(route)}}
+        ext = self.m6_external
+        return {"externo": {"host": ext["host"], "porta": ext["porta"], "filtrar_origem": ext["filtrar_origem"]},
+                "chaves": chaves}
+
     def request_parameter(self, mu_id: str, parametro: str, valor: Any) -> dict[str, Any]:
         mono = self.clock()
         wall = self.wall_ms(mono)
@@ -829,6 +964,9 @@ class Coordinator:
         if sb.dirty_blocked:
             delta["bloqueados"] = sb.blocked[-20:]
             sb.dirty_blocked = False
+        if self.m6_dirty:
+            delta["m6_origem"] = self.m6_origin_view()
+            self.m6_dirty = False
         if self.protection.dirty:
             delta["protecoes"] = [self.protection.states[k] for k in self.protection.dirty]
             self.protection.dirty.clear()
@@ -910,6 +1048,7 @@ class Coordinator:
                             "cep_sem_sync_s": self.cep_limits.cep_sync_stale_seconds},
                 "mus": mus,
                 "chaves": [s.view() for s in sb.switches.values()],
+                "m6_origem": self.m6_origin_view(),
                 "comandos": [c.view() for c in list(sb.commands.values())[-100:]],
                 "bloqueados": sb.blocked[-20:],
                 "protecoes": list(self.protection.states.values()),
@@ -1008,7 +1147,7 @@ class Coordinator:
                 "balanco_rx_fecha": balance, "balanco_filas_fecha": queues_ok,
                 "rejeicoes_recentes": sorted(list(self.recent_rejects) + (self.cep_remote or {}).get("recentes", []),
                                              key=lambda r: r["t"])[-100:],
-                "cep": self._cep_view(mono),
+                "cep": self._cep_view(mono), "m6_origem": self.m6_origin_view(),
                 "sockets": self.sockets, "descobertas": self.discoveries[-50:],
                 "limites": self.limits, "limites_cep": {k: getattr(self.cep_limits, k) for k in self.cep_limits.__slots__},
                 "catalogo_revisao": self.catalog.revision, "memoria_mib": process_memory_mib()}

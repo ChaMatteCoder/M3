@@ -20,6 +20,7 @@ function blank() {
     limites: {},
     mus: new Map(),
     chaves: new Map(),
+    m6: null, // origem do M6 por chave: configuração de partida ou M6 externo (TR-06)
     comandos: new Map(),
     bloqueados: [],
     protecoes: new Map(),
@@ -155,6 +156,7 @@ export function applySnapshot(msg) {
   S.limites = msg.limites || {}
   for (const mu of msg.mus || []) applyMu(mu, true)
   byKey(S.chaves, msg.chaves, (x) => x.id)
+  S.m6 = msg.m6_origem || null
   byKey(S.comandos, msg.comandos, (x) => x.id)
   S.bloqueados = msg.bloqueados || []
   byKey(S.protecoes, msg.protecoes, protKey)
@@ -197,6 +199,7 @@ export function applyDelta(msg) {
     }
   }
   if (msg.bloqueados) S.bloqueados = msg.bloqueados
+  if (msg.m6_origem) S.m6 = msg.m6_origem
   byKey(S.protecoes, msg.protecoes, protKey)
   if (msg.m2) {
     S.m2.push(...msg.m2)

@@ -28,6 +28,10 @@ class CommandBlocked(Exception):
         self.message = message
 
 
+class M6OriginBlocked(CommandBlocked):
+    """Troca da origem do M6 recusada: nenhuma chave mudou de destino."""
+
+
 @dataclass(slots=True)
 class SwitchRecord:
     switch_id: str
@@ -116,6 +120,19 @@ class SwitchBoard:
         self.dirty_blocked = False
 
     # ---------------------------------------------------------------- estado
+    def forget_state(self, switch_id: str) -> None:
+        """Nova origem do M6 para a chave: a posição relatada pelo dispositivo anterior deixa de valer.
+
+        A chave volta a "desconhecida" até o novo M6 relatar; nada é inferido da troca."""
+        sw = self.switches[switch_id]
+        sw.position, sw.quality, sw.feedback, sw.observed_at = "unknown", "desconhecido", None, None
+        sw.rx_ms = sw.rx_mono = None
+        sw.node_id = sw.session_id = None
+        sw.last_sequence = None
+        sw.state_command_id = None
+        sw.lockout = None
+        self.dirty_switches.add(switch_id)
+
     def apply_state(self, data: dict[str, Any], node_id: str, session_id: str, sequence: int,
                     mono: float, wall_ms: float) -> str:
         """Aplica um `switch_state` validado. Resultado diagnosticável."""

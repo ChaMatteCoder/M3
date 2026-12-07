@@ -51,6 +51,33 @@ Em [`config/network.local.json`](../config/network.local.json):
 `switches` liga cada chave do catálogo ao `idChave` do atuador. `hosts` pode restringir de quais IPs o M3 aceita
 `EST_CHAVE`. Sem editar o arquivo: `python -m backend --m6-tr06 g1-q-001=CH-01`.
 
+### M6 externo escolhido na interface
+
+Na aba **Unifilar**, o cartão **Origem do M6** troca, sem reiniciar o backend, cada chave entre a configuração de
+partida (na demonstração, o simulador neste PC) e um **M6 externo** no formato TR-06:
+
+1. informe o IP do atuador e a porta (5006 pela tabela do grupo);
+2. em cada chave que ele comanda, escolha *M6 externo* e o `idChave` (ex.: `CH-01`);
+3. *Aplicar…* e confirme.
+
+Regras da troca:
+- tudo é validado antes (IPv4, porta, `idChave` único entre todas as chaves TR-06) e nada muda se algo falhar;
+- é recusada enquanto houver comando em andamento;
+- a chave trocada volta a "desconhecida" até o novo M6 relatar, e nenhum comando é enviado na troca;
+- com *Aceitar estados só deste IP*, um `EST_CHAVE` do mesmo `idChave` vindo de outro IP (o simulador, por exemplo) é
+  rejeitado com o código `origem_sem_vinculo`, visível no Diagnóstico. Se o M6 responde de outro IP, desmarque o filtro;
+- o TRIP 101/1 vai do M2 direto ao M6, sem passar pelo M3: o M2 também precisa do IP do atuador.
+
+A escolha vale até o backend reiniciar. Para já partir com o M6 externo, preencha `m6_externo` em
+`config/network.local.json` ou `config/network.rede.json`:
+
+```json
+"m6_externo": { "host": "10.132.160.50", "port": 5006, "filtrar_origem": true,
+                "switches": { "g1-q-001": "CH-01" } }
+```
+
+API equivalente: `GET /api/m6` e `POST /api/m6` com `{"host", "porta", "filtrar_origem", "chaves"}`.
+
 ## 4. Demonstração e ensaios
 
 ```powershell

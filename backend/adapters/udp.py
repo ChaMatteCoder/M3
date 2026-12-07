@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import socket
 import sys
+from collections import OrderedDict
 from typing import Any, Callable
 
 
@@ -55,6 +56,56 @@ def bind_udp(host: str, port: int, rcvbuf: int | None = None, shared: bool = Fal
         raise
 
 
+def local_ipv4s(targets: list[str]) -> set[str]:
+    """Endereços IPv4 deste computador: o do nome da máquina e o de saída para cada destino informado
+    (conectar um socket UDP não envia nada; só escolhe a interface)."""
+    ips: set[str] = set()
+    try:
+        ips.update(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError:
+        pass
+    for host in targets:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            probe.connect((host, 9))
+            ips.add(probe.getsockname()[0])
+        except OSError:
+            pass
+        finally:
+            probe.close()
+    ips.discard("0.0.0.0")
+    return ips
+
+
+class CrossPortDedup:
+    """Mesmo datagrama (mesmo IP de origem e mesmos bytes) chegando por duas portas do M3 dentro da janela:
+    só a primeira cópia segue. Repetições na mesma porta não são tocadas (o tratamento atual continua)."""
+
+    def __init__(self, window_s: float, capacity: int = 20000) -> None:
+        self.window = window_s
+        self.capacity = capacity
+        self._seen: OrderedDict[tuple[str, bytes], tuple[str, float]] = OrderedDict()
+
+    def duplicate(self, host: str, data: bytes, port_name: str, mono: float) -> bool:
+        seen = self._seen
+        while seen:
+            oldest = next(iter(seen.values()))
+            if mono - oldest[1] <= self.window and len(seen) < self.capacity:
+                break
+            seen.popitem(last=False)
+        key = (host, data)
+        prev = seen.get(key)
+        if prev is not None and prev[0] != port_name and mono - prev[1] <= self.window:
+            return True
+        seen[key] = (port_name, mono)
+        seen.move_to_end(key)
+        return False
+
+    def __len__(self) -> int:
+        return len(self._seen)
+
+
 class UdpGateway:
     def __init__(self, routes: dict[str, Any], broadcast: bool = False, shared_ports: bool = False) -> None:
         self.shared_ports = shared_ports
@@ -80,6 +131,10 @@ class UdpGateway:
             self.primary = transport
             info["origem_das_saidas"] = True
         return info
+
+    def set_route(self, name: str, host: str, port: int) -> None:
+        """Destino escolhido em operação (M6 externo indicado na interface)."""
+        self.routes[name] = (host, int(port))
 
     def send(self, route: str, payload: bytes) -> None:
         """Envia um datagrama completo ao destino configurado (nunca extraído de mensagem recebida)."""
