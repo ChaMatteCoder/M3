@@ -9,8 +9,8 @@ SCTR-JSON 1.0, e os dois convivem no mesmo M3.
 
 | URI | Tipo | Sentido | Porta |
 |---|---|---|---|
-| 103/2 | `CMD_CHAVE` | M3 → M6 | UDP 5006 no IP do atuador (rota `m6_tr06`) |
-| 103/1 | `EST_CHAVE` | M6 → M3 | UDP 5002, em broadcast; o M3 escuta em `0.0.0.0:5002`. Também é aceito na porta principal 53003 |
+| 103/2 | `CMD_CHAVE` | M3 → M6 | UDP 5006 no IP do atuador (rota `m6_tr06`; o simulado usa 127.0.0.2) |
+| 103/1 | `EST_CHAVE` | M6 → M3 | UDP 5003 (porta do M3 na tabela do grupo de 06/12/2026), unicast ou broadcast. O M3 não escuta mais a 5002, que é do M2 |
 | 101/1 | `TRIP` | M2 → M6 | O M3 não consome; o efeito aparece no `EST_CHAVE` (`bloqueadaTrip`) |
 
 ```json
@@ -44,7 +44,7 @@ Em [`config/network.local.json`](../config/network.local.json):
 
 ```json
 "routes": { "m6_tr06": { "host": "<IP fixo do atuador>", "port": 5006 } },
-"m6_tr06": { "enabled": true, "bind": { "host": "0.0.0.0", "port": 5002 },
+"m6_tr06": { "enabled": true,
              "switches": { "g1-q-001": "CH-01" }, "hosts": [] }
 ```
 

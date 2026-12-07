@@ -27,7 +27,7 @@ do mapa. Com 20.000 casas, o mesmo evento é um alarme só.
 | Prazo de montagem | 1 s desde a primeira parte | **1 s sem parte nova, no máximo 5 s** |
 | Versão incompleta | descartada | **aplicada como parcial** (seção 3) |
 | Versão nova chegando com a anterior aberta | — | a anterior é encerrada e aplicada como parcial |
-| Recepção no M3 | `127.0.0.1:53005` | **`0.0.0.0:53005`** (recebe broadcast) |
+| Recepção no M3 | `127.0.0.1:53005` | **`0.0.0.0:5003`**, a porta do M3 na tabela do grupo de 06/12/2026 (recebe broadcast; os tipos `*_CEP` são separados e seguem para o processo dedicado) |
 | Envio do M5 | — | teto de 2.000 partes/s; partes de uma mensagem sempre em sequência |
 | `codEvento` | 1 = queda | 1 = queda; **2 = atualização causada por retomada** (com `regra: 2`) |
 

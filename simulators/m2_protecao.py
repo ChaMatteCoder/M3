@@ -4,7 +4,7 @@
 
 Segue o que foi combinado com o M2 em 05/12/2026 (docs/INTEGRACAO_M2.md):
 
-* Escuta a porta do M2 (53002): recebe medições canônicas do M1 simulado e pedidos 100/11 do M3.
+* Escuta a porta do M2 (5002): recebe medições canônicas do M1 simulado e pedidos 100/11 do M3.
 * 50: corrente acima do pickup_F50 -> 200/3 INICIO_CURTO_50. 51: acima do pickup_F51 pelo tempo da
   curva IEC (dial_F51, tipo_curva) -> 200/3 INICIO_CURTO_51. Nos dois casos, 200/1 ao M6 (DJ-xx).
 * Corrente abaixo do pickup_F51 depois do trip (e da retenção) -> 200/3 FIM_EVENTO.

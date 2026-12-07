@@ -1,8 +1,10 @@
 """Simulador do M6 em processo separado (bancada de simulação do memorial).
 
   python -m simulators.m6_chaves [--inicial closed] [--falha nenhuma] [--atraso-estado 0.3]
+  python -m simulators.m6_chaves --config config/network.rede.json --escutar 0.0.0.0   (rede do grupo)
 
-* Escuta a porta do M6 (53006), confere destino, ação absoluta e identidade do comando.
+* Escuta a porta do M6 (5006), confere destino, ação absoluta e identidade do comando. Com
+  --escutar 0.0.0.0, recebe também da rede (ex.: 200/1 do M2 real).
 * Aceite e mudança de posição são eventos SEPARADOS, com atraso determinístico.
 * Publica `switch_state` (heartbeat de 1 s) sempre com `feedback: simulated`.
 * Cache de comandos (origem + ID, 60 s): repetição devolve a resposta sem reaplicar;
@@ -234,9 +236,13 @@ def main() -> None:
     parser.add_argument("--duracao", type=float, default=0.0, help="encerra após N segundos (0 = até Ctrl+C)")
     parser.add_argument("--silencioso", action="store_true")
     parser.add_argument("--excluir", default="", help="chaves que este simulador não controla (ex.: g1-q-001)")
+    parser.add_argument("--escutar", default="", metavar="HOST",
+                        help="endereço local de escuta (padrão: o da rota m6_local); 0.0.0.0 recebe da rede")
     args = parser.parse_args()
     network = load_network(args.config)
-    route = network["routes"]["m6_local"]
+    route = dict(network["routes"]["m6_local"])
+    if args.escutar:
+        route["host"] = args.escutar
     sim = M6Simulator(network, load_catalog(network, args.config), args.inicial, args.falha, args.atraso_ack,
                       args.atraso_estado, args.atraso_tardio, args.heartbeat, quiet=args.silencioso)
     for excluded in filter(None, args.excluir.split(",")):                # chave atendida por outro atuador

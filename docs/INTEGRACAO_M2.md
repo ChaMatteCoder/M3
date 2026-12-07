@@ -20,18 +20,23 @@ Arquivos de apoio: perfil [`config/profiles/m2_uri_v0_2.json`](../config/profile
 
 ## 1. Endereços e formato
 
+Tabela de portas do grupo (06/12/2026): cada módulo escuta na sua porta, e quem envia manda para a porta de quem recebe.
+
 | Sentido | Destino | O que vai |
 |---|---|---|
-| M1 → M2 | Broadcast 255.255.255.255, UDP 5000 | 99/1 e 99/2 |
-| M2 → M3 | IP do M3, **UDP 53003** (unicast) | 200/3, 200/4 e resposta do 100/11 |
-| M3 → M2 | IP do M2, **UDP 53002** | Pedido 100/11 (sai da porta 53003 do M3) |
-| M2 → M6 simulado pelo M3 | IP do M3, **UDP 53006** | 200/1 e 200/2 |
-| M2 → M1 | IP de origem da MU, UDP 5002 | 100/10 |
+| M1 → M2 | Broadcast da sub-rede, UDP 5000 | 99/1 e 99/2 |
+| M2 → M3 | IP do M3 ou broadcast, **UDP 5003** | 200/3, 200/4 e resposta do 100/11 |
+| M3 → M2 | Broadcast da sub-rede, **UDP 5002** | Pedido 100/11 (sai da porta 5003 do M3) |
+| M2 → M6 simulado pelo M3 | IP do M3 ou broadcast, **UDP 5006** | 200/1 e 200/2 |
+| M2 → M4 | Broadcast da sub-rede, UDP 5004 | 200/3 (o M4 também precisa ver o trip) |
+| M2 → M1 | IP de origem da MU, UDP 5001 | 100/10 |
 
 - Um objeto JSON completo por datagrama, em UTF-8. Limite de 4096 bytes; procure ficar abaixo de 1200.
 - O M3 recusa JSON truncado, chaves repetidas, `NaN`/`Infinity` e números fora de faixa. A recusa não afeta as mensagens seguintes e aparece na aba **Diagnóstico** com o motivo.
-- A porta 53002 do M2 recebe só o 100/11. A resposta vai ao endereço de origem do pedido, que é a porta 53003 do M3.
-- Portas e IPs são configuráveis nos dois lados. No M3, em [`config/network.local.json`](../config/network.local.json) (`m3_udp_bind`, `routes.m2_local`).
+- A porta 5002 é a entrada do M2: o M3 não escuta nela. Eventos 200/x mandados à 5002 não chegam ao supervisório.
+- A resposta do 100/11 pode ir ao endereço de origem do pedido (porta 5003 do M3) ou à 5003 por broadcast.
+- No M3, as portas e IPs ficam em [`config/network.rede.json`](../config/network.rede.json) (rede do grupo) e
+  [`config/network.local.json`](../config/network.local.json) (tudo no mesmo PC): `m3_udp_bind`, `routes.m2_local`.
 
 ## 2. `idMU` e disjuntores
 
@@ -95,7 +100,7 @@ O M2 não envia; o TRIP vem do 200/3. O M3 continua aceitando a mensagem do cont
 O trip da proteção prevalece. O M2 só manda abrir (`comando` 1); fechar não faz parte do M2.
 
 - **200/1** (disjuntor da MU) e **200/2** (retaguarda, quando o disjuntor da MU não abriu em 100 ms) vão para o M6 simulado pelo
-  M3, na porta 53006. O M6 abre em menos de 10 ms e não responde ao M2, que confere a abertura pela queda da corrente.
+  M3, na porta 5006. O M6 abre em menos de 10 ms e não responde ao M2, que confere a abertura pela queda da corrente.
 - O M6 não recebe o `FIM_EVENTO`. Por isso **quem recusa o FECHAR é o M3**: enquanto o TRIP de uma MU estiver ligado, o pedido de
   fechar a chave daquela MU é bloqueado antes de sair, com o motivo `trip_protecao_ativo`. Abrir continua liberado.
 
@@ -156,39 +161,39 @@ O M2 ignora qualquer 100/11 recebido com `reconhecimento: true`.
 | 4 | `tipo_curva` | 0 NI, 1 MI, 2 EI, 3 LI, inteiro em `valor` |
 | 5 | `reconhecimento: true` | Aplicado |
 | 6 | `timeStamping` | ISO 8601 em UTC com milissegundos |
-| 7 | Transporte | Unicast para o IP do M3, porta 53003 |
+| 7 | Transporte | Porta 5003 do M3 (unicast ou broadcast; tabela do grupo de 06/12/2026) |
 | 8 | ID de evento | Não há; `idMU` + `timeStamping` distinguem os eventos |
 | 9 | Arbitragem | O trip prevalece; o M3 recusa o FECHAR enquanto o TRIP da MU estiver ligado |
-| 10 | Porta 53002 | Só o 100/11 |
+| 10 | Porta 5002 (entrada do M2) | Só o 100/11 |
 | 11 | `protection` canônica | O M2 não envia |
-| 12 | 200/1 e 200/2 | Porta 53006, `DJ-01`..`DJ-03` e um único `DJ-MONTANTE`, `comando` 1, sem confirmação |
+| 12 | 200/1 e 200/2 | Porta 5006, `DJ-01`..`DJ-03` e um único `DJ-MONTANTE`, `comando` 1, sem confirmação |
 | 13 | Avisos de MU | O M2 envia `MU_RESTABELECIDA` e `MU_REMOVIDA`; os dois encerram o alarme de timeout |
 | 14 | 100/11 para MU desconhecida | Opção 2: o M2 descarta |
 
-**Ainda em aberto:** a porta em que o M3 recebe as medições do M1. O M1 manda o broadcast para a 5000, e o M3 escuta o M1 hoje
-na 53001 e na 53003. Se a 5000 for a única, o M3 passa a escutar nela; com o M2 e o M3 no mesmo computador, os dois precisam
-abrir a porta compartilhada (`udp_shared_ports: true`).
+**Resolvido em 06/12/2026:** o M3 recebe as medições do M1 na 5000 (99/1 e 99/2), junto com o M2 e o M4. Com o M2 e o M3
+no mesmo computador, os dois precisam abrir a porta compartilhada (`udp_shared_ports: true`, já ligado em `network.rede.json`).
 
 ## 7. Como testar
 
-O M3 roda localmente, então os dois módulos podem ser testados no mesmo computador, com o M2 mandando para 127.0.0.1.
+Na rede do grupo, suba o M3 com `bash scripts/demo.sh --rede` (ou `.venv\Scripts\python.exe -m backend --config config/network.rede.json`).
+Os dois módulos também podem ser testados no mesmo computador, com o M2 mandando para 127.0.0.1.
 
 1. No computador com o repositório:
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1
    .venv\Scripts\python.exe -m backend
    ```
-   Interface em <http://127.0.0.1:8000/>. Para receber do M2 em outro computador, troque `routes.m2_local` para o IP do M2
-   (o `m3_udp_bind` já escuta em `0.0.0.0`). A interface web continua só local.
+   Interface em <http://127.0.0.1:8000/>. Com `config/network.rede.json`, o 100/11 sai em broadcast para a 5002 da sub-rede
+   (o `m3_udp_bind` já escuta em `0.0.0.0:5003`). A interface web continua só local.
 2. Mande um evento de teste (Python):
    ```python
    import json, socket
    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
    s.sendto(json.dumps({"URI": "200/3", "idMU": 3, "timeStamping": "2026-12-05T14:03:22.123Z",
-                        "tipoEvento": "INICIO_CURTO_50", "descricao": "teste"}).encode(), ("127.0.0.1", 53003))
+                        "tipoEvento": "INICIO_CURTO_50", "descricao": "teste"}).encode(), ("127.0.0.1", 5003))
    ```
    O TRIP aparece na Casa 3 do unifilar e na aba **Proteção**. Se o M3 recusar, o motivo aparece em **Diagnóstico → Rejeições**.
-3. Para testar o 100/11, deixe o M2 escutando a porta 53002 e envie um pedido pela aba **Proteção**.
+3. Para testar o 100/11, deixe o M2 escutando a porta 5002 e envie um pedido pela aba **Proteção**.
 4. O [`simulators/m2_protecao.py`](../simulators/m2_protecao.py) faz o papel do M2 inteiro (50/51 com curva IEC, 200/1, 200/2,
    200/3, 200/4 e respostas 100/11) e serve como exemplo de implementação.
 

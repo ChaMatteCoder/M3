@@ -3,7 +3,8 @@
 Implementação do produto especificado no memorial de engenharia **MEM-M3-001 rev. 2.0**: fontes LaTeX, contratos e
 scripts em [`memorial/`](memorial/); PDF compilado, ZIP original e referências da disciplina em [`docs/`](docs/).
 O supervisório recebe correntes RMS por MU, avisos de proteção, estados de chaves e alarmes geográficos,
-apresenta gráficos por MU, unifilar, estados e comandos M6 e o mapa de alarmes CEP, e publica estado ao M4.
+apresenta gráficos por MU, unifilar, estados e comandos M6 e o mapa de alarmes CEP, publica estado ao M4 e mostra
+os eventos acumulados que o M4 relata (aba **Eventos M4**).
 
 > **Alcance desta versão (0.1.0):** os seis itens do escopo, os oito requisitos de integração e os de qualidade
 > estão implementados e verificados contra **simuladores controlados** em processos separados. A integração com os
@@ -26,11 +27,31 @@ Interface: <http://127.0.0.1:8000/> (somente loopback). Só o backend, sem simul
 ```bash
 bash scripts/instalar.sh   # .venv + dependências fixadas (a interface já vem compilada)
 bash scripts/demo.sh       # backend + M1, M2, M4, M5 e M6 simulados; abre o navegador
+bash scripts/demo.sh --rede  # rede do grupo (ZeroTier): M1, M2, M4 e M5 reais, só o M6 simulado
 bash scripts/parar.sh      # encerra a demonstração
 bash scripts/testes.sh     # campanha automatizada + relatório em evidencias/
 ```
 
 Pacotes, download do repositório privado e rede do grupo: [`docs/UBUNTU.md`](docs/UBUNTU.md).
+
+### Portas do grupo (decididas em 06/12/2026)
+
+Cada módulo escuta na sua porta; quem envia manda para a porta de quem recebe.
+
+| Porta | Quem escuta | O que chega |
+|---|---|---|
+| 5000 | todos (M2, M3, M4) | medições do M1, 99/1 e 99/2, em broadcast |
+| 5001 | M1 | 100/10 do M2 |
+| 5002 | M2 | 100/11 do M3 |
+| 5003 | **M3** | 200/3 e 200/4 do M2, resposta do 100/11, CEP do M5, estado das chaves do M6, relatório do M4 |
+| 5004 | M4 | estado publicado pelo M3, 200/3 do M2 |
+| 5005 | M5 | — |
+| 5006 | M6 (simulado pelo M3) | comandos do M3, 200/1 e 200/2 do M2 |
+
+O M3 abre para a rede só a 5000 e a 5003. Os datagramas CEP (tipos `*_CEP`) são separados na 5003 sem parsing e seguem
+para o processo dedicado (ADR-09). Configurações: [`config/network.local.json`](config/network.local.json) (tudo no mesmo
+PC, para a demo e os testes) e [`config/network.rede.json`](config/network.rede.json) (rede do grupo, saídas para M2 e M4 em
+broadcast `10.132.160.255`, portas compartilhadas, M6 simulado escutando `0.0.0.0:5006`).
 
 Ferramentas instaladas nesta máquina: Python 3.13.17 (usuário), Node.js 26.13.1 LTS em `%LOCALAPPDATA%\Programs\nodejs`
 (zip oficial com SHA-256 conferido) e Git 2.56. Versões exatas das bibliotecas: [`requirements.lock.txt`](requirements.lock.txt)
@@ -52,9 +73,9 @@ e [`frontend/package-lock.json`](frontend/package-lock.json).
 ## Arquitetura (conforme o memorial)
 
 ```
-UDP 53003 (SCTR-JSON, M2 por URI, M1 achatado) ─┐
-UDP 53001 (M1 Heitor) · 53013 (perfil em mA) ───┤→ perfis/validação → Coordenador (único dono do estado) → saída UDP: M6 53006, M4 53004, M2 53002
-UDP 53005 CEP (0.0.0.0, aceita broadcast) → [processo dedicado: parse + montagem] ─(versões)─┘            │
+UDP 5003 (SCTR-JSON, M2 por URI, EST_CHAVE, M1) ─┬─ demais ───────┐
+                                                 └─ *_CEP → [processo dedicado: parse + montagem] ─(versões)─┐
+UDP 5000 (M1 Heitor, broadcast) · 53013 (perfil em mA, loopback) ──┤→ perfis/validação → Coordenador (único dono do estado) → saída UDP: M6 5006, M4 5004, M2 5002
                                                                                          └→ API local HTTP/WebSocket 8000 → interface React
 ```
 
@@ -64,9 +85,9 @@ UDP 53005 CEP (0.0.0.0, aceita broadcast) → [processo dedicado: parse + montag
 | `backend/application` | Coordenador: filas limitadas por classe, contabilidade auditável, projeção M4, snapshot/deltas por revisão, latência por ACK |
 | `backend/adapters` | JSON estrito, contrato SCTR-JSON 1.0, perfis M1/M2/mA, perfil CEP 0.5, adaptador CEP dedicado, UDP, API |
 | `frontend/` | React 18 + ECharts (um gráfico por MU) + Leaflet (Canvas), servida pronta em `frontend/dist` |
-| `simulators/` | M1 (canônico, Heitor, mA), M2 (proteção, 200/3, 200/4, 100/11, TRIP 101/1), M4 (validador), M5 (CEP demo e carga), M6 canônico (falhas injetáveis) e M6 no formato TR-06 |
+| `simulators/` | M1 (canônico, Heitor, mA), M2 (proteção, 200/3, 200/4, 100/11, TRIP 101/1), M4 (validador e relatório de eventos), M5 (CEP demo e carga), M6 canônico (falhas injetáveis) e M6 no formato TR-06 |
 | `config/` | Rede/limites, catálogo `demo-1`, área M3–M5, perfis, contorno municipal do IBGE com proveniência |
-| `tests/` | 128 testes por requisito (domínio, API/WebSocket e rede entre processos) |
+| `tests/` | 160 testes por requisito (domínio, API/WebSocket e rede entre processos) |
 | `scripts/` | Instalação, build, demo, testes, relatório, ensaio de carga e perfil de CPU do CEP |
 
 ## Verificação e evidências
@@ -126,12 +147,12 @@ Guia específico para o M2: [`docs/INTEGRACAO_M2.md`](docs/INTEGRACAO_M2.md). M6
 | Condição | O que falta |
 |---|---|
 | IC-01 M1/M2 | Capturar amostras reais; configurar `m1_heitor.origins` (origem de rede → MU) e o `event_value_map` do 200/3 |
-| IC-02 M4 | Confirmar campos e endpoint consumidos pelo M4 do Anderson |
-| IC-03/04 M5 | Ensaiar com o M5 do Gabriel na LAN (broadcast 53005), medir rajadas reais e identificar o produtor em `m5_cep_producers` |
+| IC-02 M4 | Relatório do M4 recebido na 5003 e mostrado na aba Eventos M4 (formato capturado na rede em 06/12/2026: `origem`, `seq`, `total_eventos`, `por_ied`, `condicoes`). Falta confirmar com o Anderson que o IED usa a numeração idMU e o formato dos itens de `ieds_ativos`; do lado dele, ler o `supervisor_state` |
+| IC-03/04 M5 | Ensaiar com o M5 do Gabriel na LAN (broadcast na 5003), medir rajadas reais e identificar o produtor em `m5_cep_producers` |
 | IC-05 M6 | Contrato de retorno, idempotência e arbitragem com o dispositivo real; posição física ≠ feedback de software |
 | IC-06 M2 | Faixas, codificação de curva e semântica do reconhecimento 100/11 |
 | VQ-02 | Ensaio H8 de 30 min com navegador e registro do ambiente |
 
-As entradas UDP principais (53003), do CEP (53005) e do M6 TR-06 (5002) escutam em `0.0.0.0`; na primeira execução o
-firewall do Windows pede permissão (libere para rede privada). Para a LAN, ajuste os IPs de destino em `routes`.
-O HTTP continua em loopback.
+As entradas UDP do M3 (5003, que também recebe o CEP, e 5000 do M1) escutam em `0.0.0.0`; na primeira execução o
+firewall do Windows pede permissão (libere para rede privada). Na rede do grupo, use `config/network.rede.json`
+(`demo --rede`); para outra sub-rede, troque o broadcast em `routes`. O HTTP continua em loopback.

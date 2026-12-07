@@ -35,9 +35,12 @@ class HeitorM1Profile:
     (mapa `mu_ids`); idMU fora do mapa vira chave temporária "m1-idmu-N" (vínculo pendente).
     `seq` não é usado para descartar mensagens: serve para diagnóstico de lacunas e ordem.
     O contador `timestamp` é preservado bruto e NÃO é convertido para UTC.
+    O M1 publica a mesma medição RMS em 99/1 e em 99/2 (este com `pickup_ativo: true`, durante
+    a falta, conforme capturado na rede do grupo em 06/12/2026); os dois são aceitos.
     """
 
     URI = "99/1"
+    URIS = frozenset({"99/1", "99/2"})
 
     def __init__(self, profile: dict[str, Any], cfg: dict[str, Any]) -> None:
         self.profile_id = f"{profile['profile']}-{profile['revision']}"
@@ -56,8 +59,8 @@ class HeitorM1Profile:
         self.seq_state: dict[str, dict[str, int]] = {}
 
     def matches(self, obj: dict[str, Any]) -> bool:
-        """Discriminador declarado: URI 99/1 (v0.2) ou campos RMS do perfil sem protocolo/URI (v0.1)."""
-        if obj.get("URI") == self.URI:
+        """Discriminador declarado: URI 99/1 ou 99/2 (v0.2) ou campos RMS do perfil sem protocolo/URI (v0.1)."""
+        if obj.get("URI") in self.URIS:
             return True
         return "protocol" not in obj and "URI" not in obj and any(p in obj for p in self.channel_paths.values())
 
@@ -79,7 +82,7 @@ class HeitorM1Profile:
         return st
 
     def normalize(self, obj: dict[str, Any], addr: tuple[str, int], now: float) -> MeasurementIn:
-        if "URI" in obj and obj["URI"] != self.URI:
+        if "URI" in obj and obj["URI"] not in self.URIS:
             raise Reject("uri_desconhecida", str(obj["URI"])[:40])
         samples = tuple((ch, _rms(obj[path], path)) for ch, path in self.channel_paths.items() if path in obj)
         if not samples:
@@ -242,3 +245,77 @@ class M2UriProfile:
         base.update(classe="diagnostico", codigo_erro=str(code)[:60], estado_sistema=str(obj.get("estadoSistema"))[:40],
                     abre_alarme=str(code) in self.alarm_codes)
         return "diagnostico", base
+
+
+def _count(value: Any, where: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise Reject("campo_invalido", where)
+    return value
+
+
+def _ied(value: Any, where: str) -> int:
+    """Número do IED: inteiro, ou texto só com dígitos (chave de objeto JSON)."""
+    if isinstance(value, str) and value.isdigit() and len(value) <= 9:
+        return int(value)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise Reject("campo_invalido", where)
+    return value
+
+
+class M4ReportProfile:
+    """M4 (Anderson): relatório de eventos acumulados, capturado na rede do grupo em 06/12/2026.
+
+    {"origem":"M4","seq":2301,"timestamp_ms":1796597839830,"total_eventos":2,"por_ied":{"4":1,"3":1},
+     "condicoes":[{"id":1,"expressao":"Ia > 15","total":2,"por_ied":{"4":1,"3":1},"ieds_ativos":[]}]}
+
+    Publicado a cada ~500 ms para a porta do M3 (5003). O número do IED segue a numeração idMU
+    do M1/M2 (mapa `mu_ids`); IED fora do mapa fica sem vínculo, sem inventar a MU. As contagens
+    são do M4: o M3 só mostra e registra o que mudou, não reavalia as condições.
+    """
+
+    FIELDS = frozenset({"origem", "seq", "timestamp_ms", "total_eventos", "por_ied", "condicoes"})
+    MAX_CONDITIONS = 64
+    MAX_IEDS = 64
+
+    def __init__(self, mu_ids: dict[Any, str]) -> None:
+        self.mu_ids = {int(k): v for k, v in mu_ids.items()}
+
+    @staticmethod
+    def matches(obj: dict[str, Any]) -> bool:
+        return obj.get("origem") == "M4"
+
+    def _per_ied(self, value: Any, where: str) -> list[dict[str, Any]]:
+        if not isinstance(value, dict) or len(value) > self.MAX_IEDS:
+            raise Reject("campo_invalido", where)
+        rows = [{"ied": _ied(k, where), "mu": None, "eventos": _count(v, f"{where}.{k}")} for k, v in value.items()]
+        for row in rows:
+            row["mu"] = self.mu_ids.get(row["ied"])
+        return sorted(rows, key=lambda r: r["ied"])
+
+    def normalize(self, obj: dict[str, Any], addr: tuple[str, int], wall_ms: float) -> dict[str, Any]:
+        missing = self.FIELDS - obj.keys()
+        if missing:
+            raise Reject("campo_ausente", ", ".join(sorted(missing)))
+        stamp = obj["timestamp_ms"]
+        if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(stamp):
+            raise Reject("campo_invalido", "timestamp_ms")
+        conds = obj["condicoes"]
+        if not isinstance(conds, list) or len(conds) > self.MAX_CONDITIONS:
+            raise Reject("campo_invalido", "condicoes")
+        out_conds = []
+        for i, c in enumerate(conds):
+            where = f"condicoes[{i}]"
+            if not isinstance(c, dict):
+                raise Reject("campo_invalido", where)
+            expr = c.get("expressao")
+            active = c.get("ieds_ativos", [])
+            if not isinstance(expr, str) or not isinstance(active, list) or len(active) > self.MAX_IEDS:
+                raise Reject("campo_invalido", where)
+            ids = sorted({_ied(x, f"{where}.ieds_ativos") for x in active})
+            out_conds.append({"id": _count(c.get("id"), f"{where}.id"), "expressao": expr[:120],
+                              "total": _count(c.get("total"), f"{where}.total"),
+                              "por_ied": self._per_ied(c.get("por_ied", {}), f"{where}.por_ied"),
+                              "ativos": [{"ied": n, "mu": self.mu_ids.get(n)} for n in ids]})
+        return {"host": addr[0], "origem": f"{addr[0]}:{addr[1]}", "seq": _count(obj["seq"], "seq"),
+                "timestamp_ms": stamp, "total": _count(obj["total_eventos"], "total_eventos"),
+                "por_ied": self._per_ied(obj["por_ied"], "por_ied"), "condicoes": out_conds, "rx_ms": wall_ms}

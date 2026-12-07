@@ -1,4 +1,4 @@
-"""Adaptador CEP: recepção 53005, limites de bytes, parsing, validação e montagem (sem ACK).
+"""Adaptador CEP: recepção (porta própria ou a 5003 do M3), limites de bytes, parsing, validação e montagem (sem ACK).
 
 ADR-09 (memorial, 'Isolamento e prova antecipada de carga CEP'): a prova de carga do
 primeiro build mostrou que, num único processo, a margem de 100 alarmes (~6300 partes/s)
@@ -121,8 +121,22 @@ class CepIngress:
                 "identidades_retidas": self.assembler.retained_count}
 
 
-def run_worker(conn, cfg: dict[str, Any]) -> None:
-    """Processo dedicado do adaptador CEP. Termina quando o pipe com o coordenador se fecha."""
+def is_cep_datagram(data: bytes) -> bool:
+    """Separação barata na porta compartilhada com o M3 (tabela do grupo: tudo para o M3 na 5003).
+
+    Todo tipo CEP 0.5 termina em `_CEP` (ALARME_CEP, ATUALIZACAO_CEP, FIM_ALARME_CEP, INICIO_SESSAO_CEP,
+    SESSAO_CEP); nenhuma outra mensagem aceita pelo M3 tem esse sufixo. Não interpreta o JSON, para que as
+    rajadas CEP não custem parsing no laço do coordenador (ADR-09). Um falso positivo é recusado pelo
+    adaptador CEP e aparece no diagnóstico."""
+    return b'_CEP"' in data
+
+
+def run_worker(conn, cfg: dict[str, Any], feed=None) -> None:
+    """Processo dedicado do adaptador CEP. Termina quando o pipe com o coordenador se fecha.
+
+    Sem `feed`, abre a própria porta CEP. Com `feed` (porta CEP igual à principal), não abre socket:
+    recebe do coordenador, por um pipe só de ida, lotes [(datagrama, origem, instante)] já separados
+    por `is_cep_datagram`; parsing e montagem continuam aqui, fora do laço do coordenador."""
     import socket
     import sys
 
@@ -131,35 +145,48 @@ def run_worker(conn, cfg: dict[str, Any]) -> None:
     limits = CepLimits(**cfg["limits"])
     clock = time.monotonic          # QueryPerformanceCounter no Windows: comparável entre processos
     ingress = CepIngress(limits, cfg["producers"], cfg["max_depth"])
-    try:
-        sock, info = bind_udp(cfg["host"], cfg["port"], cfg["rcvbuf"], cfg.get("shared", False))
-    except OSError as exc:
-        conn.send([("socket", {"bind": f"{cfg['host']}:{cfg['port']}", "ok": False, "erro": str(exc)})])
-        return
+    sock = None
+    if feed is None:
+        try:
+            sock, info = bind_udp(cfg["host"], cfg["port"], cfg["rcvbuf"], cfg.get("shared", False))
+        except OSError as exc:
+            conn.send([("socket", {"bind": f"{cfg['host']}:{cfg['port']}", "ok": False, "erro": str(exc)})])
+            return
+        sock.setblocking(True)
+        sock.settimeout(0.01)
+    else:
+        info = dict(cfg.get("socket_info") or {"bind": f"{cfg['host']}:{cfg['port']}", "ok": True})
+        info.update(entrada="porta principal, separada pelo tipo *_CEP")
     info.update(isolamento="processo dedicado")
-    sock.setblocking(True)
-    sock.settimeout(0.01)
     conn.send([("socket", info)])
     out: list = []
     last_flush = last_expire = last_stats = clock()
     try:
         while True:
-            try:
-                data, addr = sock.recvfrom(65535)
-                out.extend(ingress.handle(data, addr, clock()))
-                # drena o que já está no buffer antes de olhar temporizadores
-                sock.setblocking(False)
-                for _ in range(256):
-                    try:
-                        data, addr = sock.recvfrom(65535)
-                    except (BlockingIOError, socket.timeout):
-                        break
-                    except ConnectionResetError:
-                        continue
+            if feed is not None:
+                if feed.poll(0.01):
+                    for _ in range(64):                   # drena os lotes já enviados antes dos temporizadores
+                        for data, addr, mono in feed.recv():
+                            out.extend(ingress.handle(data, addr, mono))
+                        if not feed.poll():
+                            break
+            else:
+                try:
+                    data, addr = sock.recvfrom(65535)
                     out.extend(ingress.handle(data, addr, clock()))
-                sock.settimeout(0.01)
-            except (socket.timeout, BlockingIOError, ConnectionResetError):
-                pass
+                    # drena o que já está no buffer antes de olhar temporizadores
+                    sock.setblocking(False)
+                    for _ in range(256):
+                        try:
+                            data, addr = sock.recvfrom(65535)
+                        except (BlockingIOError, socket.timeout):
+                            break
+                        except ConnectionResetError:
+                            continue
+                        out.extend(ingress.handle(data, addr, clock()))
+                    sock.settimeout(0.01)
+                except (socket.timeout, BlockingIOError, ConnectionResetError):
+                    pass
             now = clock()
             if now - last_expire >= 0.05:
                 last_expire = now
@@ -180,7 +207,8 @@ def run_worker(conn, cfg: dict[str, Any]) -> None:
     except (EOFError, BrokenPipeError, OSError):
         pass                                       # coordenador encerrado: o adaptador encerra junto
     finally:
-        sock.close()
+        if sock is not None:
+            sock.close()
         sys.exit(0)
 
 

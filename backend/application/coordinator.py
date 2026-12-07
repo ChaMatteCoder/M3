@@ -21,10 +21,11 @@ from ..adapters import canonical
 from ..adapters.cep_ingress import CepIngress
 from ..adapters.m6_tr06 import Tr06M6Profile
 from ..adapters.cep_wire import CepEnd, CepManifest, CepSnapshot
-from ..adapters.profiles import DeclarativeRmsProfile, HeitorM1Profile, M2UriProfile
+from ..adapters.profiles import DeclarativeRmsProfile, HeitorM1Profile, M2UriProfile, M4ReportProfile
 from ..adapters.strict_json import Reject, loads_strict, wire
 from ..domain.catalog import Catalog, CatalogError, load_catalog
 from ..domain.cep import CepProducerState
+from ..domain.m4_report import M4ReportBoard
 from ..domain.measurements import Inventory, MeasurementIn
 from ..domain.supervision import GeoEventBoard, ParameterBlocked, ParameterBoard, ProtectionBoard
 from ..domain.switching import CommandBlocked, SwitchBoard
@@ -149,6 +150,9 @@ class Coordinator:
         self.m1 = HeitorM1Profile(settings.m1_profile, m1_cfg) if m1_cfg.get("enabled", True) else None
         self.m1_on_main = bool(m1_cfg.get("accept_on_main_port", False))
         self.m2 = M2UriProfile(settings.m2_profile, settings.network.get("m2", {}).get("mu_ids", {}))
+        # Relatório do M4: IED = idMU na numeração do M1/M2.
+        self.m4in = M4ReportProfile({**settings.network.get("m2", {}).get("mu_ids", {}), **m1_cfg.get("mu_ids", {})})
+        self.m4report = M4ReportBoard(L["events_retained"])
         self.external: dict[str, DeclarativeRmsProfile] = {}
         for _endpoint, prof in settings.external_profiles:
             try:
@@ -327,7 +331,8 @@ class Coordinator:
 
     # --------------------------------------------------------------- entradas
     def on_main(self, data: bytes, addr: tuple, mono: float | None = None) -> None:
-        """Porta do perfil canônico (53003): SCTR-JSON, URI do M2 e, se habilitado, M1 achatado."""
+        """Porta principal (5003): SCTR-JSON, URI do M2, EST_CHAVE do M6 TR-06, relatório do M4 e M1 achatado.
+        Quando o CEP divide a mesma porta, a runtime separa os datagramas CEP antes de chegar aqui."""
         mono = self.clock() if mono is None else mono
         ep = self._endpoint("principal")
         ep["rx"] += 1
@@ -335,7 +340,7 @@ class Coordinator:
             obj = loads_strict(data, self.max_datagram, self.max_depth)
             if "protocol" in obj:
                 self._ingest_canonical(canonical.validate(obj), addr, mono, ep)
-            elif self.m1 is not None and obj.get("URI") == self.m1.URI:     # M1 v0.2 (99/1)
+            elif self.m1 is not None and obj.get("URI") in self.m1.URIS:    # M1 v0.2 (99/1, 99/2)
                 self._admit("telemetria", ("medicao", mono, self.m1.normalize(obj, addr, mono)), ep, mono)
             elif "URI" in obj:
                 kind, record = self.m2.normalize(obj, addr, self.wall_ms(mono))
@@ -345,6 +350,8 @@ class Coordinator:
                     self._admit("eventos", ("m2", mono, record), ep, mono)
             elif obj.get("tipo") == "EST_CHAVE" and self.m6tr06 is not None:
                 self._ingest_tr06(obj, addr, mono, ep)
+            elif self.m4in.matches(obj):
+                self._admit("eventos", ("m4_relatorio", mono, self.m4in.normalize(obj, addr, self.wall_ms(mono))), ep, mono)
             elif self.m1 is not None and self.m1_on_main and self.m1.matches(obj):
                 self._admit("telemetria", ("medicao", mono, self.m1.normalize(obj, addr, mono)), ep, mono)
             else:
@@ -553,6 +560,11 @@ class Coordinator:
                 out = "evento_" + self.geo.apply(payload["data"], payload["node_id"], self.wall_ms(t_rx))
                 if out == "evento_conflito":
                     self.log("aviso", "M5", f"Evento {payload['data']['event_id']} repetido com conteúdo divergente", t_rx)
+            elif kind == "m4_relatorio":
+                result, notes = self.m4report.apply(payload)
+                out = "m4_" + result
+                for level, text in notes:
+                    self.log(level, "M4", text, t_rx)
             else:
                 result, notes = self.protection.apply_m2(payload, self.wall_ms(t_rx))
                 out = "m2_" + result
@@ -829,6 +841,10 @@ class Coordinator:
         if self.geo.dirty:
             delta["eventos_geo"] = [self.geo.events[k] for k in self.geo.dirty if k in self.geo.events]
             self.geo.dirty.clear()
+        if self.m4report.dirty or self.m4report.new_history:
+            delta["m4_relatorio"] = {"fontes": self.m4report.view(self.m4report.dirty),
+                                     "historico": self.m4report.take_new()}
+            self.m4report.dirty.clear()
         if self.params.dirty:
             delta["parametros"] = [self.params.requests[i].view() for i in self.params.dirty if i in self.params.requests]
             self.params.dirty.clear()
@@ -902,6 +918,7 @@ class Coordinator:
                 "eventos_geo": list(self.geo.events.values())[-200:],
                 "parametros": [r.view() for r in list(self.params.requests.values())[-100:]],
                 "opcoes_parametros": self.params.options(),
+                "m4_relatorio": {"fontes": self.m4report.view(), "historico": list(self.m4report.history)[-200:]},
                 "cep": {"meta": self._cep_view(mono), "alarmes": alarms, "removidos": [],
                         "historico": self.cep_history.tail(200)},
                 "diario": self.journal.tail(300),

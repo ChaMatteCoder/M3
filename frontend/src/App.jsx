@@ -7,12 +7,14 @@ import Medicoes from './components/Medicoes.jsx'
 import Mapa from './components/Mapa.jsx'
 import Protecao from './components/Protecao.jsx'
 import Diagnostico from './components/Diagnostico.jsx'
+import EventosM4 from './components/EventosM4.jsx'
 
 const TABS = [
   { id: 'supervisao', nome: 'Unifilar', titulo: 'Rede elétrica', icone: 'M3 4h14M6 4v5m8-5v5M6 11v5m8-5v5M4 16h4m4 0h4M6 11l3-2m5 2V9' },
   { id: 'medicoes', nome: 'Medições RMS', icone: 'M3 3v14h14M5 12l3-4 3 3 5-6' },
   { id: 'mapa', nome: 'Mapa de eventos', icone: 'm2.5 5 5-2 5 2 5-2v12l-5 2-5-2-5 2V5Zm5-2v12m5-10v12' },
   { id: 'protecao', nome: 'Proteção', titulo: 'Proteção e parâmetros', icone: 'M10 2.5 16 5v4.5c0 3.5-2.2 6-6 8-3.8-2-6-4.5-6-8V5l6-2.5ZM7.5 10l1.7 1.7 3.4-3.4' },
+  { id: 'm4', nome: 'Eventos M4', titulo: 'Eventos do M4', icone: 'M4 16V9m4 7V4m4 12v-5m4 5V7M3 16.5h14' },
   { id: 'diagnostico', nome: 'Diagnóstico', icone: 'M3 10h3l2.3-5 3.4 10 2.3-5h3' },
 ]
 
@@ -73,6 +75,7 @@ export default function App() {
     medicoes: S.mus.size,
     mapa: cepAtivos + S.geo.size,
     supervisao: pendentes || null,
+    m4: [...S.m4.fontes.values()].reduce((n, f) => n + f.condicoes.reduce((k, c) => k + c.ativos.length, 0), 0) || null,
   }
   const view = TABS.find((item) => item.id === tab)
 
@@ -109,6 +112,7 @@ export default function App() {
               {tab === 'medicoes' && <Medicoes inventoryHost={inventoryHost} onShowSwitch={showSwitch} />}
               {tab === 'mapa' && <Mapa />}
               {tab === 'protecao' && <Protecao />}
+              {tab === 'm4' && <EventosM4 />}
               {tab === 'diagnostico' && <Diagnostico />}
             </>
           )}

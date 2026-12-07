@@ -1,0 +1,201 @@
+{
+  "ensaio": "prova antecipada de carga RMS + CEP (portas +200)",
+  "data": "2026-12-06T20:40:12",
+  "parametros": {
+    "duracao": 30.0,
+    "mus": 8,
+    "hz": 20,
+    "alarmes": 50,
+    "casas": 1000,
+    "aquecimento": 8.0,
+    "taxa": 1.0,
+    "perda": 0.0,
+    "max_partes_s": 0.0
+  },
+  "ambiente": {
+    "sistema": "Linux-7.0.0-44-generic-x86_64-desconhecido-with-glibc2.43",
+    "cpu": "desconhecido",
+    "python": "3.12.14",
+    "nucleos_logicos": 8
+  },
+  "alcance": "Cliente WebSocket sintético confirma após aplicar em memória; não inclui renderização do navegador. Loopback, não LAN. Gerador M5 é simulador.",
+  "rx_na_janela": {
+    "cep": {
+      "rx": 95070,
+      "rejeitado": 0,
+      "duplicado": 0,
+      "admitido": 95070,
+      "descartado_antes": 0
+    },
+    "principal": {
+      "rx": 4914,
+      "rejeitado": 0,
+      "duplicado": 0,
+      "admitido": 4914,
+      "descartado_antes": 0
+    }
+  },
+  "filas_acumulado": {
+    "telemetria": {
+      "cap": 512,
+      "max": 1,
+      "admitido": 6096,
+      "processado": 6096,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "eventos": {
+      "cap": 128,
+      "max": 0,
+      "admitido": 0,
+      "processado": 0,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "controle": {
+      "cap": 32,
+      "max": 1,
+      "admitido": 114,
+      "processado": 114,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "cep_snapshots": {
+      "cap": 32,
+      "max": 2,
+      "admitido": 1920,
+      "processado": 1920,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    },
+    "cep_controle": {
+      "cap": 128,
+      "max": 1,
+      "admitido": 4,
+      "processado": 4,
+      "descartado_fila": 0,
+      "descartado_idade": 0,
+      "recusado": 0
+    }
+  },
+  "latencia_cliente": {
+    "n": 4832,
+    "media_ms": 80.4,
+    "p50_ms": 103.0,
+    "p95_ms": 155.0,
+    "p99_ms": 163.0,
+    "max_ms": 202.98
+  },
+  "cliente_ws": {
+    "snapshots": 1,
+    "deltas": 166,
+    "lacunas": 0,
+    "bytes": 2599291,
+    "maior_lote": 127235
+  },
+  "revisoes": {
+    "enviadas": 151,
+    "confirmadas": 152,
+    "ressincronizacoes": 0
+  },
+  "memoria_mib": {
+    "inicio": 64.0,
+    "fim": 66.8,
+    "max": 66.8,
+    "serie": [
+      64.6,
+      64.7,
+      64.8,
+      65.0,
+      65.1,
+      65.3,
+      65.6,
+      65.7,
+      65.7,
+      65.8,
+      66.1,
+      66.2,
+      66.5,
+      66.6,
+      66.8
+    ]
+  },
+  "cep": {
+    "produtores": [
+      {
+        "id": "g1-m5",
+        "sessao": "21636369-8b52-4b4a-97b7-50923ceb3ffd",
+        "qualidade": "sincronizada",
+        "manifesto_n": 1555,
+        "idade_sync_s": 7.4,
+        "sessao_desde_ms": 1796600371617.7197,
+        "alarmes_ativos": 50,
+        "vinculos_casa_alarme": 50000,
+        "casas_distintas": 50000,
+        "sessoes_aposentadas": 0,
+        "contadores": {
+          "aplicados": 1920,
+          "versao_antiga": 0,
+          "reabertura_antiga": 0,
+          "sessao_aposentada": 0,
+          "manifesto_antigo": 0,
+          "capacidade_alarmes": 0,
+          "fins": 0,
+          "manifestos": 3,
+          "inicios": 1,
+          "trocas_de_sessao": 0,
+          "parciais_aplicadas": 0,
+          "capacidade_casas": 0
+        }
+      }
+    ],
+    "isolamento": "processo dedicado",
+    "montagens_abertas": 0,
+    "identidades_retidas": 1918,
+    "estatisticas": {
+      "montagens_expiradas": 0,
+      "montagens_superadas": 0,
+      "versoes_parciais": 0,
+      "partes_admitidas": 120834,
+      "versoes_completas": 1918,
+      "latencia_montagem_ms_ultima": 3
+    }
+  },
+  "degradacoes": [],
+  "cep_na_janela": {
+    "montagens_expiradas": 0,
+    "montagens_superadas": 0,
+    "versoes_parciais": 0,
+    "partes_admitidas": 95067,
+    "versoes_completas": 1509
+  },
+  "balanco_rx_fecha": {
+    "cep": true,
+    "principal": true
+  },
+  "balanco_filas_fecha": {
+    "telemetria": true,
+    "eventos": true,
+    "controle": true,
+    "cep_snapshots": true,
+    "cep_controle": true
+  },
+  "socket_cep": {
+    "bind": "0.0.0.0:5203",
+    "ok": true,
+    "erros": 0,
+    "rcvbuf_solicitado": 4194304,
+    "rcvbuf_efetivo": 8388608,
+    "porta_compartilhada": false,
+    "origem_das_saidas": true,
+    "entrada": "porta principal, separada pelo tipo *_CEP",
+    "isolamento": "processo dedicado"
+  },
+  "mus": 8,
+  "pontos": 18288,
+  "gerador_m5": []
+}

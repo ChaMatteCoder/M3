@@ -38,7 +38,7 @@ def free(port: int) -> bool:
 
 @pytest.fixture(scope="module")
 def stack(tmp_path_factory):
-    ports = [53001, 53002, 53003, 53004, 53005, 53006, 53013, 53016, 53026, 5002, 5006]
+    ports = [5000, 5002, 5003, 5004, 5006, 53013, 53016, 53026]          # tabela do grupo + controles locais
     if not all(free(p + OFFSET) for p in ports):
         pytest.skip("portas de ensaio (+100) ocupadas")
     cfg_dir = tmp_path_factory.mktemp("cfg")
@@ -51,10 +51,11 @@ def stack(tmp_path_factory):
     for key in ("m3_udp_bind", "m5_cep_bind"):
         net[key]["port"] += OFFSET
     net["m1_heitor"]["bind"]["port"] += OFFSET
-    net.setdefault("m6_tr06", {}).setdefault("bind", {"host": "0.0.0.0", "port": 5002})["port"] += OFFSET
     for ep in net["external_endpoints"]:
         ep["bind"]["port"] += OFFSET
-    for route in net["routes"].values():
+    for route in net["routes"].values():           # ensaio em loopback, mesmo com rotas da LAN na configuração
+        if not route["host"].startswith("127."):   # 127.0.0.2 (atuador TR-06) continua separado da 5006 do M6
+            route["host"] = "127.0.0.1"
         route["port"] += OFFSET
     net["m6_tr06"].update(enabled=True, switches={"g1-q-003": "CH-01"})   # Q3 via atuador TR-06
     net["m3_http_bind"]["port"] = 8100
@@ -64,7 +65,7 @@ def stack(tmp_path_factory):
     env = {**__import__("os").environ, "PYTHONIOENCODING": "utf-8"}
     logs = tmp_path_factory.mktemp("logs")
     m4 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)          # o teste é o consumidor M4
-    m4.bind(("127.0.0.1", 53004 + OFFSET))
+    m4.bind(("127.0.0.1", 5004 + OFFSET))
     m4.settimeout(0.2)
     backend = subprocess.Popen([PY, "-m", "backend", "--config", config], cwd=ROOT, env=env,
                                stdout=open(logs / "backend.log", "w"), stderr=subprocess.STDOUT)
@@ -137,7 +138,7 @@ def test_vi06_caminho_completo_de_comando_entre_processos(stack):
 
 def test_vi06_medicoes_udp_descoberta_e_saida_m4(stack):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    target = ("127.0.0.1", 53003 + OFFSET)
+    target = ("127.0.0.1", 5003 + OFFSET)
     for seq in range(1, 21):
         sock.sendto(json.dumps(measurement("g2-mu-077", seq, a=7.5, b=7.6)).encode(), target)
         time.sleep(0.01)
@@ -165,7 +166,7 @@ def test_vi06_medicoes_udp_descoberta_e_saida_m4(stack):
         except socket.timeout:
             pass
     assert len(got) >= 3 and all(m["type"] == "supervisor_state" for m in got)
-    assert sources == {53003 + OFFSET}                       # saídas partem da porta principal do M3
+    assert sources == {5003 + OFFSET}                       # saídas partem da porta principal do M3
 
 
 def test_vi08_destino_desligado_nao_derruba_recepcao_e_resposta_ao_remetente(stack):
@@ -177,12 +178,12 @@ def test_vi08_destino_desligado_nao_derruba_recepcao_e_resposta_ao_remetente(sta
     before = api("/api/evidence")[1]["estatisticas"]["rx"]["principal"]["rx"]
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     for seq in range(1, 6):
-        sock.sendto(json.dumps(measurement("g2-mu-078", seq, a=3.0)).encode(), ("127.0.0.1", 53003 + OFFSET))
+        sock.sendto(json.dumps(measurement("g2-mu-078", seq, a=3.0)).encode(), ("127.0.0.1", 5003 + OFFSET))
     sock.close()
     assert wait_for(lambda: api("/api/evidence")[1]["estatisticas"]["rx"]["principal"]["rx"] >= before + 5)
 
     m2 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    m2.bind(("127.0.0.1", 53002 + OFFSET))
+    m2.bind(("127.0.0.1", 5002 + OFFSET))
     m2.settimeout(3)
     try:
         status, req = api("/api/parameters", {"mu_id": "g1-mu-002", "parametro": "pickup_F51", "valor": 12.5})
@@ -190,7 +191,7 @@ def test_vi08_destino_desligado_nao_derruba_recepcao_e_resposta_ao_remetente(sta
         data, addr = m2.recvfrom(65535)
         asked = json.loads(data)
         assert asked == {"URI": "100/11", "idMU": 2, "parametro": "pickup_F51", "valor": 12.5, "reconhecimento": False}
-        assert addr[1] == 53003 + OFFSET
+        assert addr[1] == 5003 + OFFSET
         m2.sendto(json.dumps(dict(asked, reconhecimento=True)).encode(), addr)   # responde ao remetente
     finally:
         m2.close()
@@ -205,7 +206,7 @@ def test_vi08_destino_desligado_nao_derruba_recepcao_e_resposta_ao_remetente(sta
 def test_vi06_cep_sem_ack_e_montagem_em_rede(stack):
     cep = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     cep.settimeout(0.3)
-    target = ("127.0.0.1", 53005 + OFFSET)
+    target = ("127.0.0.1", 5003 + OFFSET)
     msg = alarm_message("sessao-rede", 7, 41, houses_grid(1000, 1000, -18.92, -48.28))
     parts = split_parts(msg)
     for part in reversed(parts):
@@ -235,7 +236,7 @@ def test_vi07_cep_recebido_por_broadcast(stack):
     # Último teste do módulo: usa sessão própria para não interferir nos anteriores.
     before = api("/api/diagnostics")[1]["cep"]["produtores"][0]["contadores"]["manifestos"]
     try:
-        out.sendto(json.dumps(manifest_message("sessao-broadcast", 1, [])).encode(), ("255.255.255.255", 53005 + OFFSET))
+        out.sendto(json.dumps(manifest_message("sessao-broadcast", 1, [])).encode(), ("255.255.255.255", 5003 + OFFSET))
     except OSError as exc:
         pytest.skip(f"sem interface de rede para broadcast: {exc}")
     finally:

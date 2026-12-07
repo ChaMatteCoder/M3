@@ -1,0 +1,271 @@
+{
+  "status": "group_port_table_2026-12-06",
+  "mode": "rede_do_grupo",
+  "port_table": {
+    "regra": "porta de quem recebe (decisão do grupo em 06/12/2026)",
+    "5000": "M1 -> todos: medições 99/1 e 99/2 (broadcast)",
+    "5001": "entrada do M1 (100/10 do M2)",
+    "5002": "entrada do M2 (100/11 do M3)",
+    "5003": "entrada do M3 (200/3, 200/4, resposta 100/11, CEP do M5, estado das chaves do M6, relatório do M4)",
+    "5004": "entrada do M4 (estado do M3, 200/3 do M2)",
+    "5005": "entrada do M5",
+    "5006": "entrada do M6 (comandos do M3, 200/1 do M2)"
+  },
+  "rede": {
+    "interface": "ZeroTier",
+    "sub_rede": "10.132.160.0/24",
+    "broadcast": "10.132.160.255",
+    "nota": "Troque o broadcast se a sub-rede mudar. O M6 continua simulado neste PC (escuta 0.0.0.0:5006)."
+  },
+  "node_id": "g1-m3",
+  "catalog": "catalog.demo.json",
+  "area": "area.demo.m3_m5.json",
+  "basemap": "geo/uberlandia_ibge.geojson",
+  "m3_udp_bind": {
+    "host": "0.0.0.0",
+    "port": 5003
+  },
+  "m3_http_bind": {
+    "host": "127.0.0.1",
+    "port": 8000
+  },
+  "http_allowed_origins": [
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173"
+  ],
+  "routes": {
+    "m2_local": {
+      "host": "10.132.160.255",
+      "port": 5002
+    },
+    "m3_local": {
+      "host": "127.0.0.1",
+      "port": 5003
+    },
+    "m4_local": {
+      "host": "10.132.160.255",
+      "port": 5004
+    },
+    "m6_local": {
+      "host": "127.0.0.1",
+      "port": 5006
+    },
+    "m3_cep_local": {
+      "host": "127.0.0.1",
+      "port": 5003
+    },
+    "m6_tr06": {
+      "host": "127.0.0.2",
+      "port": 5006
+    }
+  },
+  "command_return_routes": {
+    "g1-m2": "m2_local",
+    "g1-m3": "m3_local"
+  },
+  "fanout": {
+    "M1": [
+      "m2_local",
+      "m3_local",
+      "m4_local"
+    ],
+    "M2": [
+      "m3_local",
+      "m4_local",
+      "m6_local"
+    ],
+    "M3_supervisor_state": [
+      "m4_local"
+    ],
+    "M3_command": [
+      "m6_local"
+    ],
+    "M5_alarm": [
+      "m3_local"
+    ],
+    "M6_switch_state": [
+      "m3_local"
+    ],
+    "M5_CEP": [
+      "m3_cep_local"
+    ],
+    "M3_parameter_100_11": [
+      "m2_local"
+    ]
+  },
+  "broadcast_enabled": true,
+  "udp_shared_ports": true,
+  "udp_shared_ports_nota": "true permite que outros módulos no mesmo computador escutem as mesmas portas (necessário para receber o mesmo broadcast); unicast chega a só um deles",
+  "lan_policy": "Rede do grupo: saídas para M2 e M4 em broadcast da sub-rede ZeroTier; M6 simulado neste PC. Portas compartilhadas para outro módulo no mesmo PC receber o mesmo broadcast. HTTP continua em loopback.",
+  "limits": {
+    "max_datagram_bytes": 4096,
+    "target_datagram_bytes": 1200,
+    "max_json_depth": 16,
+    "telemetry_queue": 512,
+    "event_queue": 128,
+    "control_queue": 32,
+    "m4_output_queue": 128,
+    "max_mus": 32,
+    "history_seconds": 60,
+    "events_retained": 2000,
+    "commands_retained": 1000,
+    "dedup_entries": 50000,
+    "dedup_ttl_seconds": 60,
+    "ui_update_ms": 200,
+    "state_stale_ms": 2000,
+    "telemetry_max_age_ms": 250,
+    "ack_wait_ms": 1000,
+    "state_wait_ms": 2000,
+    "automatic_command_retries": 0,
+    "ui_snapshot_limit_bytes": 8388608,
+    "ui_delta_limit_bytes": 1048576,
+    "max_ws_clients": 2,
+    "ws_queue_per_client": 2,
+    "m4_summary_period_ms": 1000
+  },
+  "m5_cep_bind": {
+    "host": "0.0.0.0",
+    "port": 5003
+  },
+  "m5_cep_producers": [
+    {
+      "id": "g1-m5",
+      "hosts": [
+        "*"
+      ]
+    }
+  ],
+  "integration_profile_status": "CEP 0.5: 20000 casas/alarme, montagem por inatividade com versões parciais, recebido na porta do M3 (0.0.0.0:5003, aceita broadcast) e separado pelo tipo *_CEP",
+  "m6_integration": {
+    "mode": "separate_process_simulator",
+    "feedback": "simulated",
+    "physical_integration": "requires_separate_qualification"
+  },
+  "m5_cep_profile": "profiles/m5_cep_v0_5.json",
+  "m5_cep_limits": {
+    "udp_json_bytes": 1200,
+    "logical_message_bytes": 2621440,
+    "parts_per_message": 2048,
+    "parallel_assemblies": 256,
+    "assembly_timeout_seconds": 1,
+    "houses_per_alarm": 20000,
+    "active_alarms": 100,
+    "m5_completed_message_cache_entries": 32768,
+    "completed_and_closed_retention_seconds": 120,
+    "ui_snapshot_bytes": 8388608,
+    "ui_delta_bytes": 1048576,
+    "complete_snapshot_queue": 32,
+    "control_queue": 128,
+    "visible_house_markers": 5000,
+    "detail_http_page_bytes": 262144,
+    "socket_receive_buffer_requested_bytes": 4194304,
+    "socket_receive_buffer_minimum_bytes": 262144,
+    "session_manifest_max_bytes": 1400,
+    "cep_sync_stale_seconds": 25,
+    "assembly_max_seconds": 5,
+    "accept_partial": true,
+    "assembly_budget_bytes": 33554432,
+    "max_house_links": 300000,
+    "unconfirmed_retention_seconds": 25
+  },
+  "external_profiles": {
+    "M1": "profiles/m1_heitor_rms_v0_2.json",
+    "M2": "profiles/m2_uri_v0_2.json"
+  },
+  "m1_heitor": {
+    "enabled": true,
+    "bind": {
+      "host": "0.0.0.0",
+      "port": 5000
+    },
+    "accept_on_main_port": true,
+    "discover_unknown_origins": true,
+    "origins": [],
+    "mu_ids": {
+      "1": "g1-mu-001",
+      "2": "g1-mu-002",
+      "3": "g1-mu-003"
+    }
+  },
+  "external_endpoints": [
+    {
+      "enabled": true,
+      "profile": "profiles/external_rms_ma.example.json",
+      "bind": {
+        "host": "127.0.0.1",
+        "port": 53013
+      }
+    }
+  ],
+  "m2": {
+    "mu_ids": {
+      "1": "g1-mu-001",
+      "2": "g1-mu-002",
+      "3": "g1-mu-003"
+    },
+    "parameter_wait_ms": 1000,
+    "parameters": {
+      "pickup_F50": {
+        "label": "Pickup ANSI 50 (instantâneo)",
+        "unit": "A",
+        "min": 0.1,
+        "max": 1000.0,
+        "status": "faixa combinada com o M2 em 05/12/2026"
+      },
+      "pickup_F51": {
+        "label": "Pickup ANSI 51 (temporizado)",
+        "unit": "A",
+        "min": 0.1,
+        "max": 1000.0,
+        "status": "faixa combinada com o M2 em 05/12/2026"
+      },
+      "dial_F51": {
+        "label": "Dial de tempo ANSI 51",
+        "unit": "",
+        "min": 0.01,
+        "max": 10.0,
+        "status": "faixa combinada com o M2 em 05/12/2026"
+      }
+    }
+  },
+  "rms_urgent_projection": {
+    "status": "implemented_bounded_bucket_projection",
+    "bucket_ms": 50,
+    "values": [
+      "minimum",
+      "maximum",
+      "last"
+    ],
+    "maximum_points_per_bucket": 3,
+    "maximum_points_per_series_60_seconds": 3601,
+    "preserve_contribution_counts": true
+  },
+  "m6_tr06": {
+    "enabled": true,
+    "profile": "TR-06 (CMD_CHAVE 103/2, EST_CHAVE 103/1)",
+    "route": "m6_tr06",
+    "feedback": "software",
+    "hosts": [],
+    "switches": {},
+    "nota": "switches: chave do catálogo -> idChave do atuador, ex.: {\"g1-q-001\": \"CH-01\"}. Chaves fora do mapa usam o contrato canônico.",
+    "nota_portas": "EST_CHAVE (103/1) chega na porta do M3 (5003). O atuador TR-06 simulado escuta 127.0.0.2:5006 para não disputar a 5006 com o M6 canônico no mesmo PC."
+  },
+  "m6_disjuntores_m2": {
+    "nota": "200/1 e 200/2 do M2 para o M6 simulado (porta 5006), combinado em 05/12/2026: \"DJ-\" + idMU com dois dígitos e um único disjuntor a montante, que no unifilar de demonstração equivale a abrir todas as chaves do barramento.",
+    "disjuntores": {
+      "DJ-01": "g1-q-001",
+      "DJ-02": "g1-q-002",
+      "DJ-03": "g1-q-003"
+    },
+    "montante": {
+      "id": "DJ-MONTANTE",
+      "chaves": [
+        "g1-q-001",
+        "g1-q-002",
+        "g1-q-003"
+      ]
+    }
+  }
+}

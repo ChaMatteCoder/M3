@@ -38,7 +38,6 @@ def make_config(tmp: Path) -> Path:
     for key in ("m3_udp_bind", "m5_cep_bind"):
         net[key]["port"] += OFFSET
     net["m1_heitor"]["bind"]["port"] += OFFSET
-    net.setdefault("m6_tr06", {}).setdefault("bind", {"host": "0.0.0.0", "port": 5002})["port"] += OFFSET
     for ep in net["external_endpoints"]:
         ep["bind"]["port"] += OFFSET
     for route in net["routes"].values():
@@ -118,8 +117,8 @@ def main() -> None:
                                            "--alarmes", str(args.alarmes), "--casas", str(args.casas),
                                            "--taxa", str(args.taxa), "--perda", str(args.perda),
                                            "--max-partes-s", str(args.max_partes_s),
-                                           "--duracao", str(total), "--sem-fim", "--silencioso",
-                                           "--destino", f"127.0.0.1:{53005 + OFFSET}"], cwd=ROOT, env=env,
+                                           "--duracao", str(total), "--sem-fim", "--silencioso"],   # rota m3_cep_local
+                                          cwd=ROOT, env=env,
                                           stdout=open(tmp / "m5.log", "w"), stderr=subprocess.STDOUT))
         print(f"aquecimento {args.aquecimento:.0f} s ...", flush=True)
         time.sleep(args.aquecimento)

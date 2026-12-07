@@ -1,13 +1,23 @@
 {
-  "status": "proposed_not_group_approved",
+  "status": "group_port_table_2026-12-06",
   "mode": "individual_loopback",
+  "port_table": {
+    "regra": "porta de quem recebe (decisão do grupo em 06/12/2026)",
+    "5000": "M1 -> todos: medições 99/1 e 99/2 (broadcast)",
+    "5001": "entrada do M1 (100/10 do M2)",
+    "5002": "entrada do M2 (100/11 do M3)",
+    "5003": "entrada do M3 (200/3, 200/4, resposta 100/11, CEP do M5, estado das chaves do M6, relatório do M4)",
+    "5004": "entrada do M4 (estado do M3, 200/3 do M2)",
+    "5005": "entrada do M5",
+    "5006": "entrada do M6 (comandos do M3, 200/1 do M2)"
+  },
   "node_id": "g1-m3",
   "catalog": "catalog.demo.json",
   "area": "area.demo.m3_m5.json",
   "basemap": "geo/uberlandia_ibge.geojson",
   "m3_udp_bind": {
     "host": "0.0.0.0",
-    "port": 53003
+    "port": 5003
   },
   "m3_http_bind": {
     "host": "127.0.0.1",
@@ -22,26 +32,26 @@
   "routes": {
     "m2_local": {
       "host": "127.0.0.1",
-      "port": 53002
+      "port": 5002
     },
     "m3_local": {
       "host": "127.0.0.1",
-      "port": 53003
+      "port": 5003
     },
     "m4_local": {
       "host": "127.0.0.1",
-      "port": 53004
+      "port": 5004
     },
     "m6_local": {
       "host": "127.0.0.1",
-      "port": 53006
+      "port": 5006
     },
     "m3_cep_local": {
       "host": "127.0.0.1",
-      "port": 53005
+      "port": 5003
     },
     "m6_tr06": {
-      "host": "127.0.0.1",
+      "host": "127.0.0.2",
       "port": 5006
     }
   },
@@ -82,7 +92,7 @@
   "broadcast_enabled": false,
   "udp_shared_ports": false,
   "udp_shared_ports_nota": "true permite que outros módulos no mesmo computador escutem as mesmas portas (necessário para receber o mesmo broadcast); unicast chega a só um deles",
-  "lan_policy": "Configure real hosts or directed broadcast per destination port; HTTP remains loopback.",
+  "lan_policy": "Tabela do grupo: cada módulo escuta na sua porta (5000-5006). Na rede do grupo use network.rede.json (broadcast da sub-rede). HTTP continua em loopback.",
   "limits": {
     "max_datagram_bytes": 4096,
     "target_datagram_bytes": 1200,
@@ -111,7 +121,7 @@
   },
   "m5_cep_bind": {
     "host": "0.0.0.0",
-    "port": 53005
+    "port": 5003
   },
   "m5_cep_producers": [
     {
@@ -121,7 +131,7 @@
       ]
     }
   ],
-  "integration_profile_status": "CEP 0.5: 20000 casas/alarme, montagem por inatividade com versões parciais, recepção em 0.0.0.0 (broadcast)",
+  "integration_profile_status": "CEP 0.5: 20000 casas/alarme, montagem por inatividade com versões parciais, recebido na porta do M3 (0.0.0.0:5003, aceita broadcast) e separado pelo tipo *_CEP",
   "m6_integration": {
     "mode": "separate_process_simulator",
     "feedback": "simulated",
@@ -162,7 +172,7 @@
     "enabled": true,
     "bind": {
       "host": "0.0.0.0",
-      "port": 53001
+      "port": 5000
     },
     "accept_on_main_port": true,
     "discover_unknown_origins": true,
@@ -229,18 +239,15 @@
   "m6_tr06": {
     "enabled": true,
     "profile": "TR-06 (CMD_CHAVE 103/2, EST_CHAVE 103/1)",
-    "bind": {
-      "host": "0.0.0.0",
-      "port": 5002
-    },
     "route": "m6_tr06",
     "feedback": "software",
     "hosts": [],
     "switches": {},
-    "nota": "switches: chave do catálogo -> idChave do atuador, ex.: {\"g1-q-001\": \"CH-01\"}. Chaves fora do mapa usam o contrato canônico."
+    "nota": "switches: chave do catálogo -> idChave do atuador, ex.: {\"g1-q-001\": \"CH-01\"}. Chaves fora do mapa usam o contrato canônico.",
+    "nota_portas": "EST_CHAVE (103/1) chega na porta do M3 (5003). O atuador TR-06 simulado escuta 127.0.0.2:5006 para não disputar a 5006 com o M6 canônico no mesmo PC."
   },
   "m6_disjuntores_m2": {
-    "nota": "200/1 e 200/2 do M2 para o M6 simulado (porta 53006), combinado em 05/12/2026: \"DJ-\" + idMU com dois dígitos e um único disjuntor a montante, que no unifilar de demonstração equivale a abrir todas as chaves do barramento.",
+    "nota": "200/1 e 200/2 do M2 para o M6 simulado (porta 5006), combinado em 05/12/2026: \"DJ-\" + idMU com dois dígitos e um único disjuntor a montante, que no unifilar de demonstração equivale a abrir todas as chaves do barramento.",
     "disjuntores": {
       "DJ-01": "g1-q-001",
       "DJ-02": "g1-q-002",

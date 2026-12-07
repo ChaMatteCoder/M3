@@ -54,10 +54,12 @@ A interface abre em <http://127.0.0.1:8000/>. Para encerrar: `bash scripts/parar
 
 ## 4. Na rede do grupo
 
-- O M3 escuta em `0.0.0.0` (todas as placas de rede). Descubra o IP da máquina com `hostname -I` e passe aos colegas.
+- Suba com `bash scripts/demo.sh --rede`: usa `config/network.rede.json`, com M1, M2, M4 e M5 reais e só o M6 simulado.
+- Portas (tabela do grupo, porta de quem recebe): o M3 escuta `0.0.0.0:5000` (M1) e `0.0.0.0:5003` (M2, CEP do M5, M6,
+  respostas do 100/11); o M6 simulado escuta `0.0.0.0:5006`. Descubra o IP da máquina com `hostname -I`.
 - O firewall do Ubuntu (`ufw`) vem desligado. Se estiver ligado, libere as portas UDP de entrada:
-  `sudo ufw allow 53001,53003,53005,53006,5002/udp`.
-- O endereço do M2 vai em `routes.m2_local` de `config/network.local.json`. Com mais de uma placa de rede, prefira broadcast
-  dirigido (ex.: `192.168.1.255`) a `255.255.255.255`.
-- Se outro módulo rodar no mesmo computador e precisar da mesma porta, ligue `udp_shared_ports: true`.
+  `sudo ufw allow 5000,5003,5006/udp`.
+- As saídas para o M2 (5002) e o M4 (5004) vão em broadcast da sub-rede (`10.132.160.255` na ZeroTier do grupo). Com outra
+  sub-rede, troque o `host` dessas rotas em `config/network.rede.json`; prefira broadcast dirigido a `255.255.255.255`.
+- Portas compartilhadas já vêm ligadas (`udp_shared_ports: true`) para outro módulo no mesmo computador ouvir a 5000.
 - A interface web continua só local (127.0.0.1), como pede o memorial.

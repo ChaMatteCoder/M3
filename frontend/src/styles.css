@@ -378,3 +378,8 @@ details summary { cursor: pointer; margin-top: 8px; color: var(--accent); font-w
   .statusbar { padding-inline: 10px; }
   .session-status { order: 1; width: 100%; }
 }
+
+/* Eventos do M4 */
+.m4-total { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 2px; }
+.big-num { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; }
+td .badge + .badge { margin-left: 4px; }

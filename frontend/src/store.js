@@ -29,6 +29,7 @@ function blank() {
     parametros: new Map(),
     opcoesParametros: null,
     cep: { meta: null, alarmes: new Map(), historico: [] },
+    m4: { fontes: new Map(), historico: [] },
     diario: [],
     estatisticas: null,
     lacunas: 0,
@@ -128,6 +129,19 @@ function applyCep(cep, isSnapshot) {
   }
 }
 
+// Relatório do M4: último relatório por origem + histórico de mudanças (numerado, sem repetição).
+function applyM4(rel, isSnapshot) {
+  if (!rel) return
+  if (isSnapshot) S.m4 = { fontes: new Map(), historico: [] }
+  byKey(S.m4.fontes, rel.fontes, (x) => x.host)
+  const last = S.m4.historico.length ? S.m4.historico[S.m4.historico.length - 1].n : 0
+  const fresh = (rel.historico || []).filter((e) => e.n > last)
+  if (fresh.length) {
+    S.m4.historico.push(...fresh)
+    keepTail(S.m4.historico, MAX_HIST)
+  }
+}
+
 export function applySnapshot(msg) {
   const keep = { conn: S.conn, connSince: S.connSince }
   Object.assign(S, blank(), keep)
@@ -150,6 +164,7 @@ export function applySnapshot(msg) {
   byKey(S.parametros, msg.parametros, (x) => x.id)
   S.opcoesParametros = msg.opcoes_parametros
   applyCep(msg.cep, true)
+  applyM4(msg.m4_relatorio, true)
   S.diario = [...(msg.diario || [])]
   S.estatisticas = msg.estatisticas
   S.loaded = true
@@ -191,6 +206,7 @@ export function applyDelta(msg) {
   byKey(S.geo, msg.eventos_geo, (x) => x.key)
   byKey(S.parametros, msg.parametros, (x) => x.id)
   applyCep(msg.cep, false)
+  applyM4(msg.m4_relatorio, false)
   if (msg.diario) {
     S.diario.push(...msg.diario)
     keepTail(S.diario, MAX_DIARIO)

@@ -2,7 +2,7 @@
 
   python -m simulators.m5_cep                              cenário de demonstração (3 alarmes)
   python -m simulators.m5_cep --cenario carga --alarmes 50 --casas 1000 --duracao 60
-  python -m simulators.m5_cep --broadcast --destino 192.168.0.255:53005     (LAN)
+  python -m simulators.m5_cep --broadcast --destino 192.168.0.255:5003      (LAN: porta do M3)
 
 Cenário 'demo' (determinístico, tempos em segundos desde o início):
    0  INICIO_SESSAO_CEP

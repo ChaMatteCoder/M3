@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from typing import Any
 
+from .adapters.cep_ingress import is_cep_datagram
 from .adapters.udp import UdpGateway
 from .application.coordinator import Coordinator
 from .settings import Settings
@@ -36,20 +38,41 @@ class Runtime:
         self._work = asyncio.Event()
         self._tasks: list[asyncio.Task] = []
         self.oversize = {"delta": 0, "snapshot": 0}
+        # CEP na porta principal: datagramas *_CEP seguem em lotes para o adaptador dedicado.
+        self._cep_feed = None
+        self._cep_buf: list[tuple[bytes, tuple, float]] = []
+        self._cep_flush_armed = False
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     # ------------------------------------------------------------------ ciclo
     async def start(self) -> None:
         coord = self.coord
         net = self.settings.network
         coord.wake = self._work.set
+        self._loop = asyncio.get_running_loop()
         if self.open_sockets:
             self.gateway = UdpGateway(self.settings.routes, bool(net.get("broadcast_enabled", False)),
                                       bool(net.get("udp_shared_ports", False)))
             coord.sender = self.gateway.send
-            await self._open("principal", net["m3_udp_bind"], coord.on_main,
-                             self.settings.limits.get("main_socket_receive_buffer_bytes", 1048576), primary=True)
             cep = self.settings.cep_limits
-            if net.get("m5_cep_isolation", "processo") == "processo":
+            main_bind = net["m3_udp_bind"]
+            isolated = net.get("m5_cep_isolation", "processo") == "processo"
+            # Tabela de portas do grupo (porta de quem recebe): o CEP do M5 chega na mesma porta do M3.
+            shared_ingress = int(net["m5_cep_bind"]["port"]) == int(main_bind["port"])
+            rcvbuf = self.settings.limits.get("main_socket_receive_buffer_bytes", 1048576)
+            handler = coord.on_main
+            if shared_ingress:
+                rcvbuf = max(rcvbuf, cep.socket_receive_buffer_requested_bytes)
+                handler = self._main_with_cep if isolated else self._main_with_cep_local
+            main_info = await self._open("principal", main_bind, handler, rcvbuf, primary=True)
+            if shared_ingress:
+                cep_info = dict(main_info or {"bind": f"{main_bind['host']}:{main_bind['port']}", "ok": False,
+                                              "erro": "porta principal indisponível"})
+                if isolated:
+                    self._start_cep_worker(cep_info)
+                else:
+                    coord.sockets["cep"] = dict(cep_info, entrada="porta principal, separada pelo tipo *_CEP")
+            elif isolated:
                 self._start_cep_worker()
             else:
                 info = await self._open("cep", net["m5_cep_bind"], coord.on_cep, cep.socket_receive_buffer_requested_bytes)
@@ -74,8 +97,36 @@ class Runtime:
                        loop.create_task(self._periodic(self.settings.limits["ui_update_ms"] / 1000.0, self.flush_now),
                                         name="m3-lotes-ui")]
 
-    def _start_cep_worker(self) -> None:
-        """ADR-09: adaptador CEP em processo dedicado; lotes chegam por pipe anônimo privado."""
+    def _main_with_cep(self, data: bytes, addr: tuple) -> None:
+        """Porta principal compartilhada com o CEP: só a separação por bytes acontece neste laço."""
+        if not is_cep_datagram(data):
+            self.coord.on_main(data, addr)
+            return
+        self._cep_buf.append((data, addr, time.monotonic()))
+        if len(self._cep_buf) >= 64:
+            self._flush_cep()
+        elif not self._cep_flush_armed and self._loop is not None:
+            self._cep_flush_armed = True
+            self._loop.call_later(0.002, self._flush_cep)
+
+    def _main_with_cep_local(self, data: bytes, addr: tuple) -> None:
+        (self.coord.on_cep if is_cep_datagram(data) else self.coord.on_main)(data, addr)
+
+    def _flush_cep(self) -> None:
+        self._cep_flush_armed = False
+        if not self._cep_buf or self._cep_feed is None:
+            return                                   # adaptador ainda subindo: o lote segue no próximo envio
+        batch, self._cep_buf = self._cep_buf, []
+        try:
+            self._cep_feed.send(batch)
+        except (OSError, ValueError):
+            pass                                     # adaptador encerrado: cep_worker_down já sinaliza a degradação
+
+    def _start_cep_worker(self, main_socket_info: dict[str, Any] | None = None) -> None:
+        """ADR-09: adaptador CEP em processo dedicado; lotes chegam por pipe anônimo privado.
+
+        Com `main_socket_info`, o CEP divide a porta principal: o adaptador não abre socket e recebe os
+        datagramas *_CEP por um segundo pipe, só de ida."""
         import multiprocessing
         import threading
 
@@ -84,10 +135,19 @@ class Runtime:
         ctx = multiprocessing.get_context("spawn")
         parent, child = ctx.Pipe(duplex=True)
         self._cep_conn = parent
-        self._cep_proc = ctx.Process(target=run_worker, args=(child, worker_config(self.settings)),
+        cfg = worker_config(self.settings)
+        feed_rx = None
+        if main_socket_info is not None:
+            cfg["socket_info"] = main_socket_info
+            feed_rx, self._cep_feed = ctx.Pipe(duplex=False)
+        self._cep_proc = ctx.Process(target=run_worker, args=(child, cfg, feed_rx),
                                      name="m3-adaptador-cep", daemon=True)
         self._cep_proc.start()
         child.close()
+        if feed_rx is not None:
+            feed_rx.close()
+        if self._cep_buf:
+            self._flush_cep()
         loop = asyncio.get_running_loop()
         coord = self.coord
 
@@ -120,6 +180,9 @@ class Runtime:
         if proc.is_alive():
             proc.terminate()
         self._cep_conn.close()
+        if self._cep_feed is not None:
+            self._cep_feed.close()
+            self._cep_feed = None
         self._cep_proc = None
 
     async def _open(self, name: str, bind: dict[str, Any], handler, rcvbuf: int | None = None,

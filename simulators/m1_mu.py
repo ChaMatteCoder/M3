@@ -1,7 +1,7 @@
 """Fontes sintéticas M1: MUs enviando correntes RMS.
 
   python -m simulators.m1_mu --mus 3 --hz 20                      (contrato canônico SCTR-JSON)
-  python -m simulators.m1_mu --perfil heitor --mus 1              (JSON achatado do M1, porta 53001)
+  python -m simulators.m1_mu --perfil heitor --mus 1              (JSON achatado do M1, porta 5000)
   python -m simulators.m1_mu --perfil ma --mus 1                  (perfil externo declarativo em mA)
   python -m simulators.m1_mu --ids g2-mu-099 --invalida-primeiro  (MU nova durante a execução)
 

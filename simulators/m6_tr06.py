@@ -6,9 +6,9 @@ Máquina de estados do TR-06: INICIALIZACAO -> ABERTA (fail-safe) <-> FECHADA; T
 leva a BLOQUEADA_TRIP (relé aberto, FECHAR recusado); TRIP (FIM) ou reset local volta a ABERTA,
 sem religar sozinho.
 
-Rede: recebe CMD_CHAVE (103/2) e TRIP (101/1) na porta do M6 (rota m6_tr06, padrão 5006);
-publica EST_CHAVE (103/1) a cada 1 s e logo após cada comando, na porta de estados do M3
-(m6_tr06.bind, padrão 5002), por unicast em 127.0.0.1 ou por --broadcast.
+Rede: recebe CMD_CHAVE (103/2) e TRIP (101/1) na porta do M6 (rota m6_tr06, 127.0.0.2:5006);
+publica EST_CHAVE (103/1) a cada 1 s e logo após cada comando, na porta do M3 (rota m3_local,
+5003, pela tabela do grupo), por unicast em 127.0.0.1 ou por --broadcast.
 
 Porta de controle (JSON), padrão 53026:
   {"controle":"trip","estado":"INICIO"|"FIM"}   {"controle":"reset"}   {"controle":"estado"}
@@ -132,7 +132,7 @@ def main() -> None:
     args = ap.parse_args()
     net = load_network(args.config)
     route = net["routes"]["m6_tr06"]
-    state_port = int(net["m6_tr06"]["bind"]["port"])
+    state_port = int(net["routes"]["m3_local"]["port"])          # EST_CHAVE vai à porta do M3
     act = Tr06Actuator(args.id_chave, args.id_mu, ("127.0.0.1", state_port), args.broadcast, args.silencioso)
     sock = bind(route["host"], int(route["port"]), timeout=0.01)
     control = bind("127.0.0.1", args.porta_controle, timeout=0.0)
