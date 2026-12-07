@@ -92,8 +92,9 @@ UDP 5000 (M1 Heitor, broadcast) · 53013 (perfil em mA, loopback) ──┤→ p
 
 ## Verificação e evidências
 
-`scripts\testes.ps1` gera `evidencias/relatorio-testes-*.md` com a matriz VD/VI/VQ. Última execução:
-**128 testes, 0 falhas**, cobrindo VD-01..06, VI-01..08 e VQ-01..05 (VQ-06 é verificado por inspeção deste pacote).
+`scripts\testes.ps1` (Windows) ou `bash scripts/testes.sh` (Linux) gera `evidencias/relatorio-testes-*.md` com a matriz
+VD/VI/VQ. Última execução (06/12/2026, Ubuntu, `evidencias/relatorio-testes-20261206-213306.md`):
+**160 testes, 0 falhas**, cobrindo VD-01..06, VI-01..08 e VQ-01..05 (VQ-06 é verificado por inspeção deste pacote).
 O ensaio VI-06 sobe o backend e o M6 simulado como processos reais e conclui o ciclo
 comando → aceite → estado correlacionado por UDP, além de montar 1000 casas recebidas em ordem invertida sem enviar ACK ao M5.
 
