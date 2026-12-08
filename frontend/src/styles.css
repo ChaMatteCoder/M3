@@ -356,7 +356,8 @@ details summary { cursor: pointer; margin-top: 8px; color: var(--accent); font-w
 
 /* Mapa */
 .map-card { display: flex; flex-direction: column; }
-.map { height: clamp(400px, 66vh, 740px); border: 1px solid var(--border); background: var(--panel); isolation: isolate; }
+/* altura que deixa a legenda abaixo do mapa visível em telas de 720 px */
+.map { height: clamp(340px, calc(100dvh - 350px), 740px); border: 1px solid var(--border); background: var(--panel); isolation: isolate; }
 .leaflet-container { font: inherit; }
 .leaflet-container .leaflet-bar, .leaflet-container .leaflet-bar a { border-radius: 0; }
 .asset-tip { font-size: 11px; padding: 1px 5px; }
@@ -404,8 +405,22 @@ details summary { cursor: pointer; margin-top: 8px; color: var(--accent); font-w
 }
 
 /* Eventos do M4 */
-.m4-total { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 2px; }
-.big-num { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 10px; margin: 4px 0 10px; }
+.kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 9px 12px; border: 1px solid var(--border); background: var(--panel); }
+.kpi-label { display: flex; align-items: center; gap: 5px; color: var(--text-muted); font-size: 12px; font-weight: 650; }
+.kpi-value { font-size: 30px; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi-value small { font-size: 14px; font-weight: 500; color: var(--text-muted); }
+.kpi-value.kpi-text { font-size: 22px; line-height: 1.5; }
+.kpi-sub { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.kpi.alarm { border-color: var(--bad); background: var(--bad-bg); }
+.kpi.alarm .kpi-label, .kpi.alarm .kpi-value, .kpi.alarm .kpi-value small, .kpi.alarm .kpi-sub { color: var(--bad); }
+.mt-s { margin-top: 6px; }
+.m4-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px 18px; margin-top: 14px; }
+.m4-charts section { min-width: 0; }
+.m4-charts h3 { margin: 0; }
+.m4-charts p { margin: 3px 0 8px; }
+.m4-detail { margin-top: 12px; border-top: 1px solid var(--border); }
+.m4-detail table { margin-top: 4px; }
 td .badge + .badge { margin-left: 4px; }
 
 /* Modo apresentação (projetor): tema claro forçado por data-theme e letras maiores; desligado, nada muda.
@@ -422,7 +437,9 @@ html.projetor .ph-unit { font-size: 15px; }
 html.projetor .card h3, html.projetor .panel-bar h2, html.projetor .panel-bar h3 { font-size: 17px; }
 html.projetor .card h2 { font-size: 21px; }
 html.projetor .brand { font-size: 18px; }
-html.projetor .big-num { font-size: 36px; }
+html.projetor .kpi-label, html.projetor .kpi-sub { font-size: 14px; }
+html.projetor .kpi-value { font-size: 36px; }
+html.projetor .kpi-value.kpi-text { font-size: 26px; }
 html.projetor .ph-val { font-size: 24px; }
 html.projetor .mu-focused .ph-val { font-size: clamp(24px, 3vw, 34px); }
 html.projetor .reported-state .pos { font-size: 23px; }
