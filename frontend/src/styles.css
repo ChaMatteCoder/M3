@@ -196,7 +196,8 @@ p { margin: 8px 0; }
 .empty.big { padding: 60px 12px; font-size: 15px; }
 
 /* Estados */
-.badge { display: inline-flex; align-items: baseline; gap: 4px; padding: 1px 5px; font-size: 12px; font-weight: 650; }
+.ico { display: inline-block; flex: none; vertical-align: -0.14em; overflow: visible; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 5px; font-size: 12px; font-weight: 650; }
 .s-ok, .q-good, .c-ok { background: var(--ok-bg); color: var(--ok); }
 .s-warn, .q-stale, .c-warn, .c-pending { background: var(--warn-bg); color: var(--warn); }
 .s-bad, .c-bad { background: var(--bad-bg); color: var(--bad); }
@@ -237,6 +238,8 @@ p { margin: 8px 0; }
 .unifilar .sw-pend, .unifilar .q-stale { fill: var(--warn); }
 .unifilar .sw-lock, .unifilar .trip-badge { fill: var(--bad); }
 .unifilar .sw-pend, .unifilar .sw-lock, .unifilar .trip-badge { font-size: 12px; font-weight: 700; }
+.unifilar .svg-ico { color: var(--text-muted); }
+.unifilar .svg-ico.warn { color: var(--warn); }
 .unifilar .load { fill: var(--panel); stroke: var(--border); stroke-width: 1.4; }
 .unifilar .load.trip { fill: var(--bad-bg); stroke: var(--bad); }
 .unifilar .load-rule { stroke: var(--grid); }

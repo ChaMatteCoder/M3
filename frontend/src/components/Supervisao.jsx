@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store.js'
 import { postJson } from '../connection.js'
 import { ACAO, Badge, COMANDO, FEEDBACK, POSICAO, QUALIDADE_CHAVE, QUALIDADE_MU, age, clockMs, num } from '../format.jsx'
+import { Icon } from '../icons.jsx'
 import OrigemM6, { origemTexto } from './OrigemM6.jsx'
 
 const COL = 244
@@ -71,8 +72,10 @@ function SwitchSymbol({ x, sw, name, selected, onSelect, pending }) {
       <circle cx={x} cy={SW_BOT} r={4.5} className="term" />
       <text x={x + 41} y={SW_TOP + 11} className="sw-label">{name}</text>
       <text x={x + 41} y={SW_TOP + 30} className={`sw-state ${info.cls}`}>{info.texto}</text>
-      <text x={x + 41} y={SW_TOP + 47} className={`sw-sub ${quality.cls}`}>{quality.icone} {quality.texto}</text>
-      {pending && <text x={x + 41} y={SW_TOP + 64} className="sw-pend">… {ACAO[pending.acao]} pendente</text>}
+      <Icon name={quality.icone} className={stale ? 'svg-ico warn' : 'svg-ico'} x={x + 41} y={SW_TOP + 37.5} size={11} />
+      <text x={x + 56} y={SW_TOP + 47} className={`sw-sub ${quality.cls}`}>{quality.texto}</text>
+      {pending && <Icon name="aguardando" className="svg-ico warn" x={x + 41} y={SW_TOP + 54.5} size={11} />}
+      {pending && <text x={x + 56} y={SW_TOP + 64} className="sw-pend">{ACAO[pending.acao]} pendente</text>}
       {sw?.bloqueada && (
         <text x={x + 41} y={SW_TOP + (pending ? 81 : 64)} className="sw-lock">Bloqueada · TRIP</text>
       )}
@@ -98,8 +101,9 @@ function LoadBox({ x, node, asset, mu, prot }) {
         </g>
       ))}
       <line x1={x - half + 12} x2={x + half - 12} y1={LOAD_Y + 124} y2={LOAD_Y + 124} className="load-rule" />
-      <text x={x - half + 12} y={LOAD_Y + 144} className={`load-sub ${q?.cls || ''}`}>
-        {q ? `${q.icone} ${q.texto} · ${age(mu.ultima_ms)}` : 'Sem medição'}
+      {q && <Icon name={q.icone} className={q.cls === 'q-stale' ? 'svg-ico warn' : 'svg-ico'} x={x - half + 12} y={LOAD_Y + 134.5} size={11} />}
+      <text x={x - half + (q ? 27 : 12)} y={LOAD_Y + 144} className={`load-sub ${q?.cls || ''}`}>
+        {q ? `${q.texto} · ${age(mu.ultima_ms)}` : 'Sem medição'}
       </text>
       {mu && <text x={x - half + 12} y={LOAD_Y + 162} className="load-sub mono">{mu.id}</text>}
       {asset?.position == null && <text x={x - half + 12} y={LOAD_Y + 180} className="load-sub">Sem posição no catálogo</text>}
@@ -182,7 +186,7 @@ function LastCommand({ command, switchName }) {
       <ol className="command-steps">
         {steps.map(({ label, done, time }) => (
           <li key={label}>
-            <span className={done ? 'step-mark done' : 'step-mark'}>{done ? '✓' : '—'}</span>
+            <span className={done ? 'step-mark done' : 'step-mark'}>{done ? <Icon name="ok" /> : '—'}</span>
             <span>{label}</span>
             {time != null && <time dateTime={new Date(time).toISOString()} className="mono muted">{clockMs(time)}</time>}
           </li>
@@ -254,7 +258,7 @@ function CommandPanel({ switchId, onClear }) {
       </div>
       <div className="reported-state">
         <div className="small muted">Posição informada pelo M6</div>
-        <div className={`pos ${pos.cls}`}><span aria-hidden="true">{pos.icone}</span> {pos.texto}</div>
+        <div className={`pos ${pos.cls}`}><Icon name={pos.icone} /> {pos.texto}</div>
         <div className="report-quality">
           <Badge info={QUALIDADE_CHAVE[sw.qualidade]} />{sw.rx_ms != null && <span className="small muted">{age(sw.rx_ms)}</span>}
         </div>
@@ -278,7 +282,7 @@ function CommandPanel({ switchId, onClear }) {
       ) : (
         <div className="confirm" role="group" aria-label="Confirmar comando">
           <p>Confirmar <b>{ACAO[confirm]}</b> a chave <b>{switchName}</b>?</p>
-          {confirm === 'close' && sw.bloqueada && <p className="warn-text small">⚠ O M6 deve recusar o fechamento por proteção.</p>}
+          {confirm === 'close' && sw.bloqueada && <p className="warn-text small"><Icon name="alerta" /> O M6 deve recusar o fechamento por proteção.</p>}
           <p className="muted small">O M3 envia uma vez e aguarda o retorno do estado do M6.</p>
           <div className="actions">
             <button type="button" className="btn primary" disabled={disabled} onClick={send}>Confirmar {ACAO[confirm]}</button>
@@ -286,7 +290,7 @@ function CommandPanel({ switchId, onClear }) {
           </div>
         </div>
       )}
-      {error && <div className="note bad" role="alert">✕ Não enviado. {error}</div>}
+      {error && <div className="note bad" role="alert"><Icon name="erro" /> Não enviado. {error}</div>}
       <LastCommand command={latest} switchName={switchName} />
       <details className="switch-details">
         <summary>Detalhes da chave</summary>

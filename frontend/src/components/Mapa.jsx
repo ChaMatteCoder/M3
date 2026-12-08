@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { S as STORE, useStore } from '../store.js'
 import { Badge, CEP_KIND, COD_EVENTO_CEP, SYNC_CEP, age, clock, int } from '../format.jsx'
+import { Icon } from '../icons.jsx'
 
 const PALETTE = ['#C0392B', '#8E44AD', '#D35400', '#1565C0', '#00897B', '#6D4C41', '#AD1457', '#2E7D32', '#5E35B1', '#EF6C00']
 
@@ -289,7 +290,7 @@ export default function Mapa() {
           <span><span className="rect-ico" /> recorte M3–M5</span>
         </div>
         <p className="small muted">
-          {base.ok === false ? '⚠ Base cartográfica local ausente: ' : 'Base local: '}
+          {base.ok === false ? <><Icon name="alerta" /> Base cartográfica local ausente: </> : 'Base local: '}
           {base.prov ? `${base.prov.conteudo} — ${base.prov.fonte}, obtida em ${base.prov.obtido_em}.` : 'contorno municipal do IBGE.'}
           {' '}Casas individuais: {int(plan.used)} de no máximo {int(budget)}
           {plan.modes && [...plan.modes.values()].includes('grade') && <> · alarmes grandes agrupados em grade</>}
@@ -328,9 +329,9 @@ export default function Mapa() {
                       <button className="link" onClick={() => focus(a)}>Alarme {a.id}</button>
                       <span className="muted small"> {a.producer}</span>
                       {a.estado === 'pendente'
-                        ? <span className="badge c-warn">⚠ pendente de geometria</span>
-                        : <span className="badge c-bad">● ativo</span>}
-                      {a.parcial && <span className="badge c-warn" title="Versão encerrada por prazo sem todas as partes">⚠ incompleto: {int(a.partes_recebidas)} de {int(a.partes)} partes</span>}
+                        ? <span className="badge c-warn"><Icon name="alerta" /> pendente de geometria</span>
+                        : <span className="badge c-bad"><Icon name="ponto" /> ativo</span>}
+                      {a.parcial && <span className="badge c-warn" title="Versão encerrada por prazo sem todas as partes"><Icon name="alerta" /> incompleto: {int(a.partes_recebidas)} de {int(a.partes)} partes</span>}
                       <div className="small">
                         {a.n_casas != null ? `${int(a.n_casas)} casas` : 'casas ainda não recebidas'}
                         {a.cod_evento != null && <> · {COD_EVENTO_CEP[a.cod_evento] || `código ${a.cod_evento}`}</>}
@@ -364,7 +365,7 @@ export default function Mapa() {
                   <b>{e.id}</b> · código {e.codigo}{e.tipo ? ` (${e.tipo})` : ''} · {clock(e.rx_ms)}
                   {e.repeticoes > 0 && ` · repetido ${e.repeticoes}×`}
                   <div>{e.localizados.map((a) => a.rotulo).join(', ') || '—'}</div>
-                  {e.pendentes.length > 0 && <div className="warn-text">⚠ localização pendente: {e.pendentes.join(', ')}</div>}
+                  {e.pendentes.length > 0 && <div className="warn-text"><Icon name="alerta" /> localização pendente: {e.pendentes.join(', ')}</div>}
                 </li>
               ))}
             </ul>

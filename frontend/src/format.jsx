@@ -1,5 +1,6 @@
 // Rótulos e formatação. Todo estado tem texto/ícone próprio além da cor (M3-RQ-04).
 import { serverNow } from './store.js'
+import { Icon } from './icons.jsx'
 
 const nf = new Map()
 export function num(value, digits = 2) {
@@ -38,47 +39,47 @@ export function clockMs(ms) {
 }
 
 export const POSICAO = {
-  open: { texto: 'ABERTA', icone: '○', cls: 'pos-open' },
-  closed: { texto: 'FECHADA', icone: '●', cls: 'pos-closed' },
-  unknown: { texto: 'DESCONHECIDA', icone: '?', cls: 'pos-unknown' },
+  open: { texto: 'ABERTA', icone: 'anel', cls: 'pos-open' },
+  closed: { texto: 'FECHADA', icone: 'ponto', cls: 'pos-closed' },
+  unknown: { texto: 'DESCONHECIDA', icone: 'desconhecido', cls: 'pos-unknown' },
 }
 
 export const QUALIDADE_CHAVE = {
-  desconhecido: { texto: 'Sem informação', icone: '?', cls: 'q-unknown' },
-  atual: { texto: 'Atual', icone: '✓', cls: 'q-good' },
-  desatualizado: { texto: 'Desatualizado', icone: '⌛', cls: 'q-stale' },
+  desconhecido: { texto: 'Sem informação', icone: 'desconhecido', cls: 'q-unknown' },
+  atual: { texto: 'Atual', icone: 'ok', cls: 'q-good' },
+  desatualizado: { texto: 'Desatualizado', icone: 'desatualizado', cls: 'q-stale' },
 }
 
 export const QUALIDADE_MU = {
-  atual: { texto: 'Atual', icone: '✓', cls: 'q-good' },
-  desatualizada: { texto: 'Desatualizada', icone: '⌛', cls: 'q-stale' },
+  atual: { texto: 'Atual', icone: 'ok', cls: 'q-good' },
+  desatualizada: { texto: 'Desatualizada', icone: 'desatualizado', cls: 'q-stale' },
 }
 
 export const COMANDO = {
-  requested: { texto: 'Solicitado', icone: '…', cls: 'c-pending' },
-  sent: { texto: 'Enviado — aguardando aceite', icone: '⏳', cls: 'c-pending' },
-  accepted: { texto: 'Aceito — aguardando estado', icone: '⏳', cls: 'c-pending' },
-  state_observed: { texto: 'Estado observado', icone: '✓', cls: 'c-ok' },
-  rejected: { texto: 'Rejeitado', icone: '✕', cls: 'c-bad' },
-  unconfirmed: { texto: 'Não confirmado', icone: '⚠', cls: 'c-warn' },
+  requested: { texto: 'Solicitado', icone: 'andamento', cls: 'c-pending' },
+  sent: { texto: 'Enviado — aguardando aceite', icone: 'aguardando', cls: 'c-pending' },
+  accepted: { texto: 'Aceito — aguardando estado', icone: 'aguardando', cls: 'c-pending' },
+  state_observed: { texto: 'Estado observado', icone: 'ok', cls: 'c-ok' },
+  rejected: { texto: 'Rejeitado', icone: 'erro', cls: 'c-bad' },
+  unconfirmed: { texto: 'Não confirmado', icone: 'alerta', cls: 'c-warn' },
 }
 
 export const ACAO = { open: 'ABRIR', close: 'FECHAR' }
 
 export const SERVICO = {
-  PARADO: { icone: '■', cls: 's-off' },
-  INICIALIZANDO: { icone: '…', cls: 's-warn' },
-  OPERACIONAL: { icone: '✓', cls: 's-ok' },
-  DEGRADADO: { icone: '⚠', cls: 's-warn' },
-  'FALHA DE CONFIGURAÇÃO': { icone: '✕', cls: 's-bad' },
-  ENCERRANDO: { icone: '■', cls: 's-off' },
+  PARADO: { icone: 'parado', cls: 's-off' },
+  INICIALIZANDO: { icone: 'andamento', cls: 's-warn' },
+  OPERACIONAL: { icone: 'ok', cls: 's-ok' },
+  DEGRADADO: { icone: 'alerta', cls: 's-warn' },
+  'FALHA DE CONFIGURAÇÃO': { icone: 'erro', cls: 's-bad' },
+  ENCERRANDO: { icone: 'parado', cls: 's-off' },
 }
 
 export const CONEXAO = {
-  DESCONECTADA: { texto: 'Desconectada', icone: '✕', cls: 's-bad' },
-  AGUARDANDO_SNAPSHOT: { texto: 'Aguardando snapshot', icone: '…', cls: 's-warn' },
-  SINCRONIZADA: { texto: 'Sincronizada', icone: '✓', cls: 's-ok' },
-  RESSINCRONIZANDO: { texto: 'Ressincronizando', icone: '↻', cls: 's-warn' },
+  DESCONECTADA: { texto: 'Desconectada', icone: 'erro', cls: 's-bad' },
+  AGUARDANDO_SNAPSHOT: { texto: 'Aguardando snapshot', icone: 'andamento', cls: 's-warn' },
+  SINCRONIZADA: { texto: 'Sincronizada', icone: 'ok', cls: 's-ok' },
+  RESSINCRONIZANDO: { texto: 'Ressincronizando', icone: 'reconectando', cls: 's-warn' },
 }
 
 export const FEEDBACK = {
@@ -103,23 +104,23 @@ export const CEP_KIND = {
 export const COD_EVENTO_CEP = { 1: 'Queda de energia', 2: 'Retomada parcial' }
 
 export const SYNC_CEP = {
-  sincronizada: { texto: 'Sincronizada', icone: '✓', cls: 's-ok' },
-  degradada: { texto: 'Sincronização degradada', icone: '⚠', cls: 's-warn' },
-  sem_dados: { texto: 'Sem dados do M5', icone: '?', cls: 's-off' },
+  sincronizada: { texto: 'Sincronizada', icone: 'ok', cls: 's-ok' },
+  degradada: { texto: 'Sincronização degradada', icone: 'alerta', cls: 's-warn' },
+  sem_dados: { texto: 'Sem dados do M5', icone: 'desconhecido', cls: 's-off' },
 }
 
 export const PARAM_STATUS = {
-  enviado: { texto: 'Enviado — aguardando reconhecimento', icone: '⏳', cls: 'c-pending' },
-  reconhecido: { texto: 'Reconhecido (compatível)', icone: '✓', cls: 'c-ok' },
-  divergente: { texto: 'Retorno divergente', icone: '✕', cls: 'c-bad' },
-  nao_confirmado: { texto: 'Não confirmado', icone: '⚠', cls: 'c-warn' },
+  enviado: { texto: 'Enviado — aguardando reconhecimento', icone: 'aguardando', cls: 'c-pending' },
+  reconhecido: { texto: 'Reconhecido (compatível)', icone: 'ok', cls: 'c-ok' },
+  divergente: { texto: 'Retorno divergente', icone: 'erro', cls: 'c-bad' },
+  nao_confirmado: { texto: 'Não confirmado', icone: 'alerta', cls: 'c-warn' },
 }
 
 export function Badge({ info, children, title }) {
   if (!info) return null
   return (
     <span className={`badge ${info.cls}`} title={title}>
-      <span aria-hidden="true">{info.icone}</span> {children ?? info.texto}
+      <Icon name={info.icone} /> {children ?? info.texto}
     </span>
   )
 }

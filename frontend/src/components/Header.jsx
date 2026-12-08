@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useStore, serverNow } from '../store.js'
 import { Badge, CONEXAO, SERVICO, age, clock } from '../format.jsx'
+import { Icon } from '../icons.jsx'
 import { savedPresentation, setPresentation } from '../apresentacao.js'
 
 export default function Header() {
   const S = useStore()
   const sv = S.servico
   const conn = CONEXAO[S.conn]
-  const svc = sv ? SERVICO[sv.estado] || { icone: '?', cls: 's-off' } : null
+  const svc = sv ? SERVICO[sv.estado] || { icone: 'desconhecido', cls: 's-off' } : null
   const offline = S.conn !== 'SINCRONIZADA'
   return (
     <header className="header">
@@ -27,18 +28,18 @@ export default function Header() {
       </div>
       {offline && S.loaded && (
         <div className="banner warn" role="status">
-          ⚠ Interface {conn.texto.toLowerCase()}: os dados exibidos são os últimos recebidos (último lote {age(S.lastMsgAt - (Date.now() - serverNow()))}).
+          <Icon name="alerta" /> Interface {conn.texto.toLowerCase()}: os dados exibidos são os últimos recebidos (último lote {age(S.lastMsgAt - (Date.now() - serverNow()))}).
           Comandos ficam indisponíveis até a ressincronização; nada é reenviado automaticamente.
         </div>
       )}
-      {S.erroConexao && <div className="banner bad">✕ {S.erroConexao}</div>}
+      {S.erroConexao && <div className="banner bad"><Icon name="erro" /> {S.erroConexao}</div>}
       {sv && sv.degradacoes.length > 0 && (
         <div className="banner warn" role="status">
-          ⚠ Degradação: {sv.degradacoes.map((d) => `${d.detalhe} (${d.ocorrencias}×)`).join(' · ')}
+          <Icon name="alerta" /> Degradação: {sv.degradacoes.map((d) => `${d.detalhe} (${d.ocorrencias}×)`).join(' · ')}
         </div>
       )}
       {sv && sv.problemas_config.length > 0 && (
-        <div className="banner bad">✕ Configuração: {sv.problemas_config.join(' · ')}</div>
+        <div className="banner bad"><Icon name="erro" /> Configuração: {sv.problemas_config.join(' · ')}</div>
       )}
     </header>
   )

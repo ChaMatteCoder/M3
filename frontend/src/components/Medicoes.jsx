@@ -6,6 +6,7 @@ import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } f
 import { CanvasRenderer } from 'echarts/renderers'
 import { serverNow, useStore } from '../store.js'
 import { Badge, POSICAO, QUALIDADE_MU, age, int, num } from '../format.jsx'
+import { Icon } from '../icons.jsx'
 import { chartFont } from '../apresentacao.js'
 
 echarts.use([LineChart, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, CanvasRenderer])
@@ -106,7 +107,7 @@ function MuPanel({ mu, windowMs, asset, sw, switchName, onShowSwitch, focused })
           {focused ? <h1 className="view-title">{title}</h1> : <h2>{title}</h2>}
           <div className="mu-metadata">
             {asset && <span className="mono">{mu.id}</span>}
-            {!asset && <span className="pending-link">⚠ Vínculo pendente no catálogo</span>}
+            {!asset && <span className="pending-link"><Icon name="alerta" /> Vínculo pendente no catálogo</span>}
             {switchLabel && <span>Chave {switchLabel}</span>}
             <Badge info={q}>{q.texto} · {age(mu.ultima_ms)}</Badge>
           </div>

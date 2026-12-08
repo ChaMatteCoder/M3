@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useStore } from '../store.js'
 import { clock, clockMs, int, num } from '../format.jsx'
+import { Icon } from '../icons.jsx'
 
 function useDiagnostics(ms) {
   const [data, setData] = useState(null)
@@ -24,7 +25,7 @@ function useDiagnostics(ms) {
   return data
 }
 
-const NIVEL = { info: 'i', aviso: '⚠', erro: '✕' }
+const NIVEL = { info: 'info', aviso: 'alerta', erro: 'erro' }
 
 export default function Diagnostico() {
   const S = useStore()
@@ -48,7 +49,7 @@ export default function Diagnostico() {
                 <tr key={name}>
                   <td className="mono">{name}</td><td>{int(ep.rx)}</td><td>{int(ep.rejeitado)}</td><td>{int(ep.duplicado)}</td>
                   <td>{int(ep.admitido)}</td><td>{int(ep.descartado_antes)}</td>
-                  <td>{d ? (d.balanco_rx_fecha[name] ? '✓ fecha' : '✕ não fecha') : '…'}</td>
+                  <td>{d ? (d.balanco_rx_fecha[name] ? <><Icon name="ok" /> fecha</> : <><Icon name="erro" /> não fecha</>) : '…'}</td>
                 </tr>
               ))}
             </tbody>
@@ -67,7 +68,7 @@ export default function Diagnostico() {
               ))}
             </tbody>
           </table>
-          {d && <div className="small">{Object.values(d.balanco_filas_fecha).every(Boolean) ? '✓ balanço de todas as filas fecha' : '✕ balanço de fila não fecha'}</div>}
+          {d && <div className="small">{Object.values(d.balanco_filas_fecha).every(Boolean) ? <><Icon name="ok" /> balanço de todas as filas fecha</> : <><Icon name="erro" /> balanço de fila não fecha</>}</div>}
         </div>
         <div className="card">
           <h3>Latência local (ACK de aplicação da interface)</h3>
@@ -99,7 +100,7 @@ export default function Diagnostico() {
               <dt>Tempo em execução</dt><dd>{num(st.uptime_s, 0)} s</dd>
               {Object.entries(d.sockets).map(([name, s]) => (
                 <Fragment key={name}><dt>Socket {name}</dt>
-                  <dd className="mono">{s.ok ? '✓' : (s.opcional ? '–' : '✕')} {s.bind}{s.rcvbuf_solicitado ? ` · SO_RCVBUF ${int(s.rcvbuf_efetivo)} B (solicitado ${int(s.rcvbuf_solicitado)})` : ''}
+                  <dd className="mono">{s.ok ? <Icon name="ok" /> : (s.opcional ? '–' : <Icon name="erro" />)} {s.bind}{s.rcvbuf_solicitado ? ` · SO_RCVBUF ${int(s.rcvbuf_efetivo)} B (solicitado ${int(s.rcvbuf_solicitado)})` : ''}
                     {s.opcional ? ' · escuta tolerante' : ''}{s.eco_proprio ? ` · ${int(s.eco_proprio)} ecos do próprio M3 ignorados` : ''}{s.erro ? ` · ${s.erro}` : ''}</dd></Fragment>
               ))}
             </dl>
@@ -135,7 +136,7 @@ export default function Diagnostico() {
           <ul className="plain small diary">
             {diario.map((x, i) => (
               <li key={i} className={`lv-${x.nivel}`}>
-                <span className="mono">{clock(x.t)}</span> <span aria-hidden="true">{NIVEL[x.nivel]}</span> <b>{x.origem}</b> — {x.texto}
+                <span className="mono">{clock(x.t)}</span> <Icon name={NIVEL[x.nivel]} /> <b>{x.origem}</b> — {x.texto}
               </li>
             ))}
           </ul>

@@ -5,6 +5,7 @@ import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } f
 import { CanvasRenderer } from 'echarts/renderers'
 import { serverNow, useStore } from '../store.js'
 import { Badge, age, clock, int } from '../format.jsx'
+import { Icon } from '../icons.jsx'
 import { chartFont } from '../apresentacao.js'
 
 echarts.use([LineChart, BarChart, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, CanvasRenderer])
@@ -134,12 +135,12 @@ function dispositivoOption(rows, dev) {
 }
 
 const HIST = {
-  eventos: { icone: '⚡', cls: 'c-bad', texto: 'Evento' },
-  ativou: { icone: '●', cls: 'c-warn', texto: 'Ativou' },
-  desativou: { icone: '○', cls: 'c-ok', texto: 'Desativou' },
-  condicao_nova: { icone: '+', cls: 'q-unknown', texto: 'Condição nova' },
-  condicao_removida: { icone: '−', cls: 'q-unknown', texto: 'Condição removida' },
-  contadores_reduzidos: { icone: '↺', cls: 'c-warn', texto: 'Contadores reduzidos' },
+  eventos: { icone: 'evento', cls: 'c-bad', texto: 'Evento' },
+  ativou: { icone: 'ponto', cls: 'c-warn', texto: 'Ativou' },
+  desativou: { icone: 'anel', cls: 'c-ok', texto: 'Desativou' },
+  condicao_nova: { icone: 'mais', cls: 'q-unknown', texto: 'Condição nova' },
+  condicao_removida: { icone: 'menos', cls: 'q-unknown', texto: 'Condição removida' },
+  contadores_reduzidos: { icone: 'reinicio', cls: 'c-warn', texto: 'Contadores reduzidos' },
 }
 
 // Nome do dispositivo: casa do catálogo quando o IED tem vínculo (idMU → MU → ativo).
@@ -181,7 +182,7 @@ function Fonte({ f, dev, pontos }) {
     <div className="card">
       <div className="card-head">
         <h3>Relatório do M4 <span className="mono muted small">{f.origem}</span></h3>
-        <Badge info={stale ? { icone: '⚠', cls: 'c-bad', texto: 'M4 sem comunicação' } : { icone: '✓', cls: 'q-good', texto: 'Atual' }} />
+        <Badge info={stale ? { icone: 'alerta', cls: 'c-bad', texto: 'M4 sem comunicação' } : { icone: 'ok', cls: 'q-good', texto: 'Atual' }} />
       </div>
       {stale && (
         <div className="note bad small" role="status">Sem relatório do M4 há {Math.round(silencio / 100) / 10} s (mais de 3 períodos):
@@ -201,7 +202,7 @@ function Fonte({ f, dev, pontos }) {
       {atendidas.length === 0 ? <p className="muted small">Nenhuma condição atendida neste momento.</p> : (
         <ul className="chips">
           {atendidas.map((c) => (
-            <li key={c.id} className="badge c-bad">● C{c.id} {c.expressao} · ativa em{' '}
+            <li key={c.id} className="badge c-bad"><Icon name="ponto" /> C{c.id} {c.expressao} · ativa em{' '}
               {c.ativos.map((a) => `IED ${a.ied} (${dev.name(a.ied, a.mu)})`).join(', ')}</li>
           ))}
         </ul>
@@ -234,7 +235,7 @@ function Fonte({ f, dev, pontos }) {
                 <td><Device ied={r.ied} mu={r.mu} dev={dev} /></td>
                 <td className="mono">{int(r.eventos)}</td>
                 <td>{r.ativas.length === 0 ? <span className="muted">—</span>
-                  : r.ativas.map((c) => <span key={c.id} className="badge c-warn">● {c.id}: {c.expressao}</span>)}</td>
+                  : r.ativas.map((c) => <span key={c.id} className="badge c-warn"><Icon name="ponto" /> {c.id}: {c.expressao}</span>)}</td>
               </tr>
             ))}
           </tbody>
@@ -257,7 +258,7 @@ function Fonte({ f, dev, pontos }) {
                   </ul>
                 )}</td>
                 <td>{c.ativos.length === 0 ? <span className="muted">não</span>
-                  : c.ativos.map((a) => <span key={a.ied} className="badge c-warn" title={dev.sub(a.ied, a.mu)}>● {dev.name(a.ied, a.mu)}</span>)}</td>
+                  : c.ativos.map((a) => <span key={a.ied} className="badge c-warn" title={dev.sub(a.ied, a.mu)}><Icon name="ponto" /> {dev.name(a.ied, a.mu)}</span>)}</td>
               </tr>
             ))}
           </tbody>

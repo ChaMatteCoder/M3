@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store.js'
 import { postJson } from '../connection.js'
 import { Badge, PARAM_STATUS, age, clock, clockMs, num } from '../format.jsx'
+import { Icon } from '../icons.jsx'
 
 function ParameterForm() {
   const S = useStore()
@@ -88,8 +89,8 @@ function ParameterForm() {
         <div key={r.maior} className="small muted">Regra do M2: {r.maior} &gt; {r.menor}, conferida com o valor em vigor na MU.
           Para subir os dois, mande primeiro o {r.maior}; para descer, primeiro o {r.menor}. Pedido recusado fica sem resposta.</div>
       ))}
-      {problem && (mu || param || valor) && <div className="small warn-text">⚠ {problem}</div>}
-      {msg && <div className={`note ${msg.ok ? 'ok' : 'bad'}`}>{msg.ok ? '✓' : '✕'} {msg.text}</div>}
+      {problem && (mu || param || valor) && <div className="small warn-text"><Icon name="alerta" /> {problem}</div>}
+      {msg && <div className={`note ${msg.ok ? 'ok' : 'bad'}`}>{msg.ok ? <Icon name="ok" /> : <Icon name="erro" />} {msg.text}</div>}
       <div className="table-wrap">
         <table>
           <thead><tr><th>ID</th><th>MU</th><th>Parâmetro</th><th>Valor</th><th>Situação</th><th>Retorno</th><th>Notas</th></tr></thead>
@@ -132,8 +133,8 @@ export default function Protecao() {
                   <td className="mono">{p.protecao === 'm2-uri' ? '200/3' : p.protecao}
                     {p.evento && <div className="small muted">{p.evento}</div>}</td>
                   <td>{p.funcao ? `ANSI ${p.funcao}` : '—'}</td>
-                  <td>{p.estado === 'trip' ? <span className="badge c-bad">⚡ TRIP</span>
-                    : p.estado === 'normal' ? <span className="badge c-ok">✓ normal</span> : <span className="badge q-unknown">? desconhecido</span>}
+                  <td>{p.estado === 'trip' ? <span className="badge c-bad"><Icon name="evento" /> TRIP</span>
+                    : p.estado === 'normal' ? <span className="badge c-ok"><Icon name="ok" /> normal</span> : <span className="badge q-unknown"><Icon name="desconhecido" /> desconhecido</span>}
                     {p.repeticoes > 0 && <span className="small muted"> repetido {p.repeticoes}×</span>}</td>
                   <td>{age(p.rx_ms)}<div className="small muted">mudou {clock(p.mudou_ms)}</div></td>
                 </tr>
@@ -150,8 +151,8 @@ export default function Protecao() {
                 <tr key={`${a.mu}|${a.codigo}`} className={a.ativo ? 'row-trip' : ''}>
                   <td className="mono">{a.mu}</td>
                   <td>{a.codigo}<div className="small muted">{a.estado_sistema}</div></td>
-                  <td>{a.ativo ? <span className="badge c-bad">● ativo</span>
-                    : <span className="badge c-ok">✓ encerrado</span>}
+                  <td>{a.ativo ? <span className="badge c-bad"><Icon name="ponto" /> ativo</span>
+                    : <span className="badge c-ok"><Icon name="ok" /> encerrado</span>}
                     {!a.ativo && <div className="small muted">por {a.encerrado_por} às {clock(a.encerrado_ms)}</div>}
                     {a.ocorrencias > 1 && <div className="small muted">{a.ocorrencias} ocorrências</div>}</td>
                   <td>{clock(a.aberto_ms)}<div className="small muted">{a.descricao}</div></td>

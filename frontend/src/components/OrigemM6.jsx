@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store.js'
 import { postJson } from '../connection.js'
+import { Icon } from '../icons.jsx'
 
 const PROTOCOLO = { 'sctr-json': 'SCTR-JSON', 'm6-tr06': 'TR-06' }
 const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/
@@ -171,8 +172,8 @@ export default function OrigemM6() {
           </div>
         </div>
       )}
-      {error && <div className="note bad" role="alert">✕ Não aplicado. {error}</div>}
-      {done && <div className="note ok small">✓ {done}</div>}
+      {error && <div className="note bad" role="alert"><Icon name="erro" /> Não aplicado. {error}</div>}
+      {done && <div className="note ok small"><Icon name="ok" /> {done}</div>}
       <details>
         <summary>Como ligar um M6 de outro grupo</summary>
         <ul className="plain small">
