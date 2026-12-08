@@ -55,6 +55,8 @@ A interface abre em <http://127.0.0.1:8000/>. Para encerrar: `bash scripts/parar
 ## 4. Na rede do grupo
 
 - Suba com `bash scripts/demo.sh --rede`: usa `config/network.rede.json`, com M1, M2, M4 e M5 reais e só o M6 simulado.
+- Em outra sub-rede (ex.: switch por cabo, 192.168.0.x), acrescente o broadcast dela:
+  `bash scripts/demo.sh --rede --broadcast 192.168.0.255`. O script gera `config/network.rede.gerada.json` (fora do git).
 - Portas (tabela do grupo, porta de quem recebe): o M3 escuta `0.0.0.0:5000` (M1) e `0.0.0.0:5003` (M2, CEP do M5, M6,
   respostas do 100/11); o M6 simulado escuta `0.0.0.0:5006`. Descubra o IP da máquina com `hostname -I`.
 - O firewall do Ubuntu (`ufw`) vem desligado. Se estiver ligado, libere as portas UDP de entrada:

@@ -1,5 +1,134 @@
+import { useEffect, useRef } from 'react'
+import * as echarts from 'echarts/core'
+import { BarChart, LineChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
 import { serverNow, useStore } from '../store.js'
 import { Badge, age, clock, int } from '../format.jsx'
+
+echarts.use([LineChart, BarChart, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, CanvasRenderer])
+
+// O M4 publica a cada ~500 ms: três períodos sem relatório indicam que ele caiu, não que deixou de haver eventos.
+const M4_SILENCIO_MS = 1500
+// ISA-101: cinza para o normal, cor só para o anormal (condição atendida agora, M4 sem comunicação).
+const DASHES = ['dashed', 'dotted', [8, 3, 2, 3], [2, 4], [12, 4]]
+
+function css(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888'
+}
+
+function EChart({ option, height, label }) {
+  const el = useRef(null)
+  const chart = useRef(null)
+  useEffect(() => {
+    const c = echarts.init(el.current, null, { renderer: 'canvas' })
+    chart.current = c
+    const ro = new ResizeObserver(() => c.resize())
+    ro.observe(el.current)
+    return () => {
+      ro.disconnect()
+      c.dispose()
+    }
+  }, [])
+  useEffect(() => {
+    chart.current?.setOption(option, { notMerge: true, lazyUpdate: true })
+  }, [option])
+  return <div ref={el} className="chart" style={{ height }} role="img" aria-label={label} />
+}
+
+// Por evento (acumulado): total_eventos e total por condição em degraus, no instante de recepção do relatório.
+// Cada ponto substitui o anterior (os valores já vêm acumulados); o reinício do M4 corta as linhas.
+function acumuladoOption(pontos, f) {
+  const text = css('--text')
+  const muted = css('--text-muted')
+  const grid = css('--grid')
+  const warn = css('--warn')
+  const ids = []
+  const nomes = new Map()
+  for (const p of pontos) {
+    for (const c of p.condicoes) {
+      if (!nomes.has(c.id)) ids.push(c.id)
+      nomes.set(c.id, `C${c.id} ${c.expressao}`)
+    }
+  }
+  const total = []
+  const porCond = new Map(ids.map((id) => [id, []]))
+  let anterior = null
+  for (const p of pontos) {
+    if (p.reinicio && anterior) {
+      total.push([p.t, anterior.total], [p.t, null])
+      for (const id of ids) {
+        const c = anterior.condicoes.find((x) => x.id === id)
+        porCond.get(id).push([p.t, c ? c.total : null], [p.t, null])
+      }
+    }
+    total.push([p.t, p.total])
+    for (const id of ids) {
+      const c = p.condicoes.find((x) => x.id === id)
+      porCond.get(id).push([p.t, c ? c.total : null])          // condição removida: a linha dela termina
+    }
+    anterior = p
+  }
+  if (anterior && f.rx_ms > anterior.t) {                       // último valor vale até o último relatório recebido
+    total.push([f.rx_ms, anterior.total])
+    for (const id of ids) {
+      const c = anterior.condicoes.find((x) => x.id === id)
+      porCond.get(id).push([f.rx_ms, c ? c.total : null])
+    }
+  }
+  const reinicios = pontos.filter((p, i) => i > 0 && p.reinicio).map((p) => ({ xAxis: p.t }))
+  const base = { type: 'line', step: 'end', showSymbol: false, connectNulls: false, animation: false }
+  return {
+    animation: false,
+    grid: { left: 44, right: 16, top: 26, bottom: 54 },
+    tooltip: { trigger: 'axis' },
+    legend: { type: 'scroll', bottom: 0, icon: 'rect', itemWidth: 22, itemHeight: 3, textStyle: { color: muted },
+      pageTextStyle: { color: muted } },
+    xAxis: { type: 'time', splitNumber: 4,
+      axisLabel: { color: muted, formatter: '{HH}:{mm}:{ss}', hideOverlap: true }, splitLine: { show: false },
+      axisLine: { lineStyle: { color: grid } } },
+    yAxis: { type: 'value', minInterval: 1, min: 0, name: 'eventos', nameTextStyle: { color: muted },
+      axisLabel: { color: muted }, splitLine: { lineStyle: { color: grid } } },
+    series: [
+      { ...base, name: 'Total', data: total, lineStyle: { color: text, width: 2.5 }, itemStyle: { color: text },
+        markLine: reinicios.length ? { symbol: 'none', silent: true, data: reinicios,
+          lineStyle: { color: warn, type: 'solid', width: 2 }, label: { formatter: 'M4 reiniciado', color: warn } } : undefined },
+      ...ids.map((id, i) => ({ ...base, name: nomes.get(id), data: porCond.get(id),
+        lineStyle: { color: muted, width: 1.5, type: DASHES[i % DASHES.length] }, itemStyle: { color: muted } })),
+    ],
+  }
+}
+
+// Por dispositivo: uma barra por IED com o acumulado do último relatório (por_ied); vermelho só onde há
+// condição atendida agora (ieds_ativos).
+function dispositivoOption(rows, dev) {
+  const muted = css('--text-muted')
+  const grid = css('--grid')
+  const normal = css('--unknown')
+  const bad = css('--bad')
+  const ordered = [...rows].reverse()                         // primeiro IED no topo
+  return {
+    animation: false,
+    grid: { left: 8, right: 40, top: 8, bottom: 24, containLabel: true },
+    tooltip: {
+      trigger: 'item',
+      formatter: (item) => {
+        const r = ordered[item.dataIndex]
+        const conds = r.porCondicao.map((c) => `C${c.id} ${c.expressao}: ${c.eventos}`).join('<br/>')
+        const ativas = r.ativas.length ? `<br/><b>Atendida agora:</b> ${r.ativas.map((c) => `C${c.id}`).join(', ')}` : ''
+        return `<b>${dev.name(r.ied, r.mu)}</b> · IED ${r.ied}<br/>${r.eventos} evento(s)${conds ? `<br/>${conds}` : ''}${ativas}`
+      },
+    },
+    xAxis: { type: 'value', minInterval: 1, min: 0, axisLabel: { color: muted }, splitLine: { lineStyle: { color: grid } } },
+    yAxis: { type: 'category', data: ordered.map((r) => `IED ${r.ied} · ${dev.name(r.ied, r.mu)}`),
+      axisLabel: { color: muted }, axisLine: { lineStyle: { color: grid } } },
+    series: [{
+      type: 'bar', barMaxWidth: 22, animation: false,
+      data: ordered.map((r) => ({ value: r.eventos, itemStyle: { color: r.ativas.length ? bad : normal } })),
+      label: { show: true, position: 'right', color: muted },
+    }],
+  }
+}
 
 const HIST = {
   eventos: { icone: '⚡', cls: 'c-bad', texto: 'Evento' },
@@ -29,25 +158,32 @@ function Device({ ied, mu, dev }) {
   )
 }
 
-function Fonte({ f, dev, staleMs }) {
-  const stale = serverNow() - f.rx_ms > staleMs
-  // Dispositivos: todos que aparecem nas contagens ou como ativos em alguma condição.
+function Fonte({ f, dev, pontos }) {
+  const silencio = serverNow() - f.rx_ms
+  const stale = silencio > M4_SILENCIO_MS
+  // Dispositivos: todos que aparecem nas contagens, nas condições ou como ativos em alguma condição.
   const rows = new Map()
-  for (const r of f.por_ied) rows.set(r.ied, { ied: r.ied, mu: r.mu, eventos: r.eventos, ativas: [] })
+  const row = (ied, mu) => {
+    if (!rows.has(ied)) rows.set(ied, { ied, mu, eventos: 0, ativas: [], porCondicao: [] })
+    return rows.get(ied)
+  }
+  for (const r of f.por_ied) row(r.ied, r.mu).eventos = r.eventos
   for (const c of f.condicoes) {
-    for (const a of c.ativos) {
-      const row = rows.get(a.ied) || { ied: a.ied, mu: a.mu, eventos: 0, ativas: [] }
-      row.ativas.push(c)
-      rows.set(a.ied, row)
-    }
+    for (const r of c.por_ied) row(r.ied, r.mu).porCondicao.push({ id: c.id, expressao: c.expressao, eventos: r.eventos })
+    for (const a of c.ativos) row(a.ied, a.mu).ativas.push(c)
   }
   const devices = [...rows.values()].sort((a, b) => a.ied - b.ied)
+  const atendidas = f.condicoes.filter((c) => c.ativos.length)
   return (
     <div className="card">
       <div className="card-head">
         <h3>Relatório do M4 <span className="mono muted small">{f.origem}</span></h3>
-        <Badge info={stale ? { icone: '⌛', cls: 'q-stale', texto: 'Desatualizado' } : { icone: '✓', cls: 'q-good', texto: 'Atual' }} />
+        <Badge info={stale ? { icone: '⚠', cls: 'c-bad', texto: 'M4 sem comunicação' } : { icone: '✓', cls: 'q-good', texto: 'Atual' }} />
       </div>
+      {stale && (
+        <div className="note bad small" role="status">Sem relatório do M4 há {Math.round(silencio / 100) / 10} s (mais de 3 períodos):
+          o M4 pode ter caído. Os gráficos mostram o último relatório recebido, não ausência de eventos.</div>
+      )}
       <p className="small muted">
         seq {int(f.seq)} · recebido {age(f.rx_ms)} · {int(f.recebidos)} relatório(s) desde {clock(f.primeiro_ms)}
         {f.lacunas > 0 && ` · ${int(f.lacunas)} perdido(s)`}
@@ -58,7 +194,34 @@ function Fonte({ f, dev, staleMs }) {
         <span className="muted">evento(s) acumulado(s) pelo M4</span>
       </div>
 
+      <h3 className="mt">Atendida agora</h3>
+      {atendidas.length === 0 ? <p className="muted small">Nenhuma condição atendida neste momento.</p> : (
+        <ul className="chips">
+          {atendidas.map((c) => (
+            <li key={c.id} className="badge c-bad">● C{c.id} {c.expressao} · ativa em{' '}
+              {c.ativos.map((a) => `IED ${a.ied} (${dev.name(a.ied, a.mu)})`).join(', ')}</li>
+          ))}
+        </ul>
+      )}
+
+      <h3 className="mt">Por evento (acumulado)</h3>
+      <p className="small muted">total_eventos e total por condição ao longo do tempo, na hora em que o M3 recebeu cada relatório.
+        Os valores já vêm acumulados pelo M4: cada relatório substitui o anterior, sem somar.</p>
+      {pontos.length === 0 ? <p className="muted small">Aguardando o primeiro relatório.</p> : (
+        <div className="chart-box">
+          <EChart option={acumuladoOption(pontos, f)} height={240} label="Eventos acumulados do M4 ao longo do tempo" />
+        </div>
+      )}
+
       <h3 className="mt">Por dispositivo</h3>
+      {devices.length === 0 ? <p className="muted small">Nenhum evento por dispositivo.</p> : (
+        <div className="chart-box">
+          <EChart option={dispositivoOption(devices, dev)} height={Math.max(120, 40 + devices.length * 34)}
+            label="Eventos acumulados do M4 por dispositivo" />
+        </div>
+      )}
+
+      <h3 className="mt">Detalhe por dispositivo</h3>
       {devices.length === 0 ? <p className="muted small">Nenhum evento por dispositivo.</p> : (
         <table>
           <thead><tr><th>Dispositivo</th><th>Eventos</th><th>Condição ativa agora</th></tr></thead>
@@ -75,7 +238,7 @@ function Fonte({ f, dev, staleMs }) {
         </table>
       )}
 
-      <h3 className="mt">Por condição</h3>
+      <h3 className="mt">Detalhe por condição</h3>
       {f.condicoes.length === 0 ? <p className="muted small">O M4 não informou condições.</p> : (
         <table>
           <thead><tr><th>#</th><th>Expressão</th><th>Total</th><th>Por dispositivo</th><th>Ativa agora</th></tr></thead>
@@ -125,17 +288,17 @@ export default function EventosM4() {
   const S = useStore()
   const dev = useDevices(S)
   const fontes = [...S.m4.fontes.values()]
-  const staleMs = Math.max(S.limites.desatualizado_ms || 2000, 2000)
   return (
     <div className="grid-two">
       <div>
         {fontes.length === 0 ? (
           <div className="card">
             <h3>Nenhum relatório do M4 recebido</h3>
-            <p className="small muted">O M4 envia o relatório por UDP para a porta 5003 do M3, a cada ~500 ms, no formato
+            <p className="small muted">O M4 envia o relatório por UDP para a porta 5003 do M3 (na rede do grupo, a 5004 também é
+              aceita), a cada ~500 ms, no formato
               {' '}<span className="mono">{'{"origem":"M4","seq":…,"total_eventos":…,"por_ied":{…},"condicoes":[…]}'}</span>.</p>
           </div>
-        ) : fontes.map((f) => <Fonte key={f.host} f={f} dev={dev} staleMs={staleMs} />)}
+        ) : fontes.map((f) => <Fonte key={f.host} f={f} dev={dev} pontos={S.m4.serie.filter((p) => p.fonte === f.host)} />)}
         <p className="small muted mt">As contagens são do M4, que avalia as condições. O M3 só mostra o último relatório e registra
           o que mudou de um relatório para o seguinte.</p>
       </div>

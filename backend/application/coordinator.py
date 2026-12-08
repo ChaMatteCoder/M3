@@ -979,9 +979,9 @@ class Coordinator:
         if self.geo.dirty:
             delta["eventos_geo"] = [self.geo.events[k] for k in self.geo.dirty if k in self.geo.events]
             self.geo.dirty.clear()
-        if self.m4report.dirty or self.m4report.new_history:
+        if self.m4report.dirty or self.m4report.new_history or self.m4report.new_series:
             delta["m4_relatorio"] = {"fontes": self.m4report.view(self.m4report.dirty),
-                                     "historico": self.m4report.take_new()}
+                                     "historico": self.m4report.take_new(), "serie": self.m4report.take_new_series()}
             self.m4report.dirty.clear()
         if self.params.dirty:
             delta["parametros"] = [self.params.requests[i].view() for i in self.params.dirty if i in self.params.requests]
@@ -1057,7 +1057,8 @@ class Coordinator:
                 "eventos_geo": list(self.geo.events.values())[-200:],
                 "parametros": [r.view() for r in list(self.params.requests.values())[-100:]],
                 "opcoes_parametros": self.params.options(),
-                "m4_relatorio": {"fontes": self.m4report.view(), "historico": list(self.m4report.history)[-200:]},
+                "m4_relatorio": {"fontes": self.m4report.view(), "historico": list(self.m4report.history)[-200:],
+                                 "serie": list(self.m4report.series)},
                 "cep": {"meta": self._cep_view(mono), "alarmes": alarms, "removidos": [],
                         "historico": self.cep_history.tail(200)},
                 "diario": self.journal.tail(300),

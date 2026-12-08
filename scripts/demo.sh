@@ -2,6 +2,7 @@
 # Demonstração do M3 com os papéis externos SIMULADOS (cada um em processo separado).
 #   bash scripts/demo.sh                 tudo no mesmo PC (config/network.local.json) e abre o navegador
 #   bash scripts/demo.sh --rede          rede do grupo (config/network.rede.json): M1, M2, M4 e M5 reais; só o M6 simulado
+#   bash scripts/demo.sh --rede --broadcast 192.168.0.255   mesma rede do grupo em outra sub-rede (ex.: switch por cabo)
 #   bash scripts/demo.sh --sem-cep       sem o gerador CEP do M5
 #   bash scripts/demo.sh --sem-m1        sem o M1 simulado (medições vindas do M1 real)
 #   bash scripts/demo.sh --sem-m2        sem o M2 simulado (proteção e 100/11 com o M2 real)
@@ -16,10 +17,11 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 config=config/network.local.json
-rede=0; sem_cep=0; sem_m1=0; sem_m2=0; sem_m4=0; sem_navegador=0; tr06=0; mus=3; hz=20
+rede=0; broadcast=""; sem_cep=0; sem_m1=0; sem_m2=0; sem_m4=0; sem_navegador=0; tr06=0; mus=3; hz=20
 while [ $# -gt 0 ]; do
     case "$1" in
         --rede) rede=1; config=config/network.rede.json; sem_cep=1; sem_m1=1; sem_m2=1; sem_m4=1 ;;
+        --broadcast) broadcast="$2"; shift ;;
         --sem-cep) sem_cep=1 ;;
         --sem-m1) sem_m1=1 ;;
         --sem-m2) sem_m2=1 ;;
@@ -28,7 +30,7 @@ while [ $# -gt 0 ]; do
         --m6-tr06) tr06=1 ;;
         --mus) mus="$2"; shift ;;
         --hz) hz="$2"; shift ;;
-        -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
         *) echo "opção desconhecida: $1" >&2; exit 2 ;;
     esac
     shift
@@ -38,6 +40,26 @@ py=.venv/bin/python
 [ -x "$py" ] || py=.venv/Scripts/python.exe
 [ -x "$py" ] || { echo "Ambiente não preparado: execute bash scripts/instalar.sh" >&2; exit 1; }
 [ -f frontend/dist/index.html ] || echo "!! Interface não compilada: execute bash scripts/instalar.sh" >&2
+
+if [ -n "$broadcast" ]; then   # mesma configuração da rede do grupo, trocando só o endereço de broadcast
+    [ "$rede" = 1 ] || { echo "--broadcast vale só com --rede" >&2; exit 2; }
+    "$py" - "$broadcast" <<'PY' || exit 2
+import ipaddress, json, sys
+from pathlib import Path
+try:
+    novo = str(ipaddress.IPv4Address(sys.argv[1]))
+except ValueError:
+    sys.exit(f"broadcast inválido: {sys.argv[1]}")
+cfg = json.loads(Path("config/network.rede.json").read_text(encoding="utf-8"))
+antigo = cfg["rede"]["broadcast"]
+for rota in cfg["routes"].values():
+    if rota["host"] == antigo:
+        rota["host"] = novo
+cfg["rede"].update(broadcast=novo, sub_rede="", nota=f"Gerada por demo.sh --broadcast a partir de network.rede.json ({antigo} -> {novo}); não editar.")
+Path("config/network.rede.gerada.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+PY
+    config=config/network.rede.gerada.json
+fi
 
 logs="$root/evidencias/demo"
 mkdir -p "$logs"
@@ -99,7 +121,7 @@ echo "Interface: http://127.0.0.1:8000/   (encerrar: bash scripts/parar.sh)"
 if [ "$rede" = 1 ]; then
     echo "Rede do grupo: M3 escuta 0.0.0.0:5000 (M1) e 0.0.0.0:5003 (M2, M5/CEP, M6, respostas 100/11, relatório do M4);"
     echo "escuta tolerante também na 5001, 5002, 5004 e 5005, para quem publicar na própria porta (veja o Diagnóstico);"
-    echo "envia 100/11 ao M2 e o estado ao M4 em broadcast 10.132.160.255 (5002 e 5004); M6 simulado em 0.0.0.0:5006."
+    echo "envia 100/11 ao M2 e o estado ao M4 em broadcast ${broadcast:-10.132.160.255} (5002 e 5004); M6 simulado em 0.0.0.0:5006."
 else
     echo "Sugestões: abrir/fechar chaves no unifilar; em Proteção, pickup_F51 = 25 A na g1-mu-003 -> TRIP 51 em ~1,5 s -> M6 abre Q3; FECHAR fica recusado até o FIM_EVENTO."
 fi

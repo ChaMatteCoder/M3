@@ -160,7 +160,7 @@ Guia específico para o M2: [`docs/INTEGRACAO_M2.md`](docs/INTEGRACAO_M2.md). M6
 | Condição | O que falta |
 |---|---|
 | IC-01 M1/M2 | Capturar amostras reais; configurar `m1_heitor.origins` (origem de rede → MU) e o `event_value_map` do 200/3 |
-| IC-02 M4 | Relatório do M4 recebido na 5003 e mostrado na aba Eventos M4 (formato capturado na rede em 06/12/2026: `origem`, `seq`, `total_eventos`, `por_ied`, `condicoes`). Falta confirmar com o Anderson que o IED usa a numeração idMU e o formato dos itens de `ieds_ativos`; do lado dele, ler o `supervisor_state` |
+| IC-02 M4 | Relatório do M4 recebido na 5003 e mostrado na aba Eventos M4, com os dois gráficos pedidos no enunciado: acumulado no tempo (total e por condição, em degraus, com corte no reinício do M4) e barras por dispositivo, em vermelho onde há condição atendida agora; aviso de "M4 sem comunicação" após 1,5 s sem relatório (formato capturado na rede em 06/12/2026: `origem`, `seq`, `total_eventos`, `por_ied`, `condicoes`; `timestamp_ms` opcional desde o ensaio de 07/12). Falta confirmar com o Anderson que o IED usa a numeração idMU e o formato dos itens de `ieds_ativos`; do lado dele, ler o `supervisor_state` |
 | IC-03/04 M5 | Ensaiar com o M5 do Gabriel na LAN (broadcast na 5003), medir rajadas reais e identificar o produtor em `m5_cep_producers` |
 | IC-05 M6 | Contrato de retorno, idempotência e arbitragem com o dispositivo real; posição física ≠ feedback de software |
 | IC-06 M2 | Faixas, codificação de curva e semântica do reconhecimento 100/11 |

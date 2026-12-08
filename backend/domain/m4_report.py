@@ -4,6 +4,10 @@ As contagens são do M4 (motor de condições dele). O M3 não reavalia condiç�
 guarda o último relatório de cada origem, mostra os totais acumulados e por
 dispositivo, e registra no histórico os eventos novos e as ativações que
 aparecem de um relatório para o seguinte.
+
+Para o gráfico do acumulado, guarda também uma série com um ponto a cada mudança dos contadores (total e
+total por condição), no instante de recepção. Os valores do M4 já são acumulados: cada ponto substitui o
+anterior, nunca é somado. O reinício do M4 (seq volta a 0) entra na série como corte.
 """
 from __future__ import annotations
 
@@ -11,6 +15,7 @@ from collections import deque
 from typing import Any
 
 RESTART_GAP = 100        # seq menor que o último por mais que isso: o M4 recomeçou a contagem
+SERIES_POINTS = 600      # pontos da série do acumulado (só nas mudanças), somando todas as origens
 
 
 class M4ReportBoard:
@@ -20,6 +25,18 @@ class M4ReportBoard:
         self.new_history: list[dict[str, Any]] = []
         self.dirty: set[str] = set()
         self._n = 0
+        self.series: deque = deque(maxlen=SERIES_POINTS)
+        self.new_series: list[dict[str, Any]] = []
+        self._p = 0
+
+    def _point(self, rec: dict[str, Any], restart: bool = False) -> None:
+        self._p += 1
+        point = {"n": self._p, "fonte": rec["host"], "t": rec["rx_ms"], "seq": rec["seq"], "total": rec["total"],
+                 "condicoes": [{"id": c["id"], "expressao": c["expressao"], "total": c["total"]}
+                               for c in rec["condicoes"]],
+                 "reinicio": restart}
+        self.series.append(point)
+        self.new_series.append(point)
 
     def _entry(self, rec: dict[str, Any], kind: str, cond: dict[str, Any] | None = None, **extra: Any) -> dict[str, Any]:
         self._n += 1
@@ -43,17 +60,20 @@ class M4ReportBoard:
         else:
             if rec["seq"] == prev["seq"]:
                 return "duplicado", notes
-            if prev["seq"] - RESTART_GAP <= rec["seq"] < prev["seq"]:
+            restarted = rec["seq"] < prev["seq"] and (rec["seq"] == 0 or rec["seq"] < prev["seq"] - RESTART_GAP)
+            if rec["seq"] < prev["seq"] and not restarted:
                 return "fora_de_ordem", notes
             stats = {k: prev[k] for k in ("recebidos", "lacunas", "reinicios", "primeiro_ms")}
             stats["recebidos"] += 1
-            if rec["seq"] < prev["seq"]:
+            if restarted:
                 stats["reinicios"] += 1
                 result = "reinicio"
                 notes.append(("aviso", f"M4 em {host} recomeçou a contagem (seq {prev['seq']} → {rec['seq']})"))
             elif rec["seq"] > prev["seq"] + 1:
                 stats["lacunas"] += rec["seq"] - prev["seq"] - 1
             notes.extend(self._changes(prev, rec))
+        if prev is None or result == "reinicio" or _counters(rec) != _counters(prev):
+            self._point(rec, restart=result == "reinicio")
         self.sources[host] = {**rec, **stats}
         self.dirty.add(host)
         return result, notes
@@ -101,6 +121,14 @@ class M4ReportBoard:
     def take_new(self) -> list[dict[str, Any]]:
         out, self.new_history = self.new_history, []
         return out
+
+    def take_new_series(self) -> list[dict[str, Any]]:
+        out, self.new_series = self.new_series, []
+        return out
+
+
+def _counters(rec: dict[str, Any]) -> tuple:
+    return rec["total"], tuple((c["id"], c["total"]) for c in rec["condicoes"])
 
 
 def _mu_text(mu: str | None) -> str:

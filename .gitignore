@@ -8,3 +8,4 @@ evidencias/testes-*.xml
 .*/
 !.github/
 /Memorial_Engenharia_Modulo3_LaTeX_Final_v2_0.zip
+config/network.rede.gerada.json

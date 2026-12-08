@@ -30,7 +30,7 @@ function blank() {
     parametros: new Map(),
     opcoesParametros: null,
     cep: { meta: null, alarmes: new Map(), historico: [] },
-    m4: { fontes: new Map(), historico: [] },
+    m4: { fontes: new Map(), historico: [], serie: [] },
     diario: [],
     estatisticas: null,
     lacunas: 0,
@@ -65,6 +65,7 @@ export function serverNow() {
 const MAX_DIARIO = 400
 const MAX_HIST = 300
 const MAX_M2 = 200
+const MAX_SERIE_M4 = 600
 
 function keepTail(arr, n) {
   if (arr.length > n) arr.splice(0, arr.length - n)
@@ -130,16 +131,22 @@ function applyCep(cep, isSnapshot) {
   }
 }
 
-// Relatório do M4: último relatório por origem + histórico de mudanças (numerado, sem repetição).
+// Relatório do M4: último relatório por origem, histórico de mudanças e série do acumulado (numerados, sem repetição).
 function applyM4(rel, isSnapshot) {
   if (!rel) return
-  if (isSnapshot) S.m4 = { fontes: new Map(), historico: [] }
+  if (isSnapshot) S.m4 = { fontes: new Map(), historico: [], serie: [] }
   byKey(S.m4.fontes, rel.fontes, (x) => x.host)
   const last = S.m4.historico.length ? S.m4.historico[S.m4.historico.length - 1].n : 0
   const fresh = (rel.historico || []).filter((e) => e.n > last)
   if (fresh.length) {
     S.m4.historico.push(...fresh)
     keepTail(S.m4.historico, MAX_HIST)
+  }
+  const lastP = S.m4.serie.length ? S.m4.serie[S.m4.serie.length - 1].n : 0
+  const points = (rel.serie || []).filter((p) => p.n > lastP)
+  if (points.length) {
+    S.m4.serie.push(...points)
+    keepTail(S.m4.serie, MAX_SERIE_M4)
   }
 }
 

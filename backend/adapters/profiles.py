@@ -268,12 +268,13 @@ class M4ReportProfile:
     {"origem":"M4","seq":2301,"timestamp_ms":1796597839830,"total_eventos":2,"por_ied":{"4":1,"3":1},
      "condicoes":[{"id":1,"expressao":"Ia > 15","total":2,"por_ied":{"4":1,"3":1},"ieds_ativos":[]}]}
 
-    Publicado a cada ~500 ms para a porta do M3 (5003). O número do IED segue a numeração idMU
+    Publicado a cada ~500 ms para a porta do M3 (5003). Desde o ensaio de 07/12/2026 no switch, o M4 envia sem
+    `timestamp_ms`: o campo é opcional e, quando vem, é validado. O número do IED segue a numeração idMU
     do M1/M2 (mapa `mu_ids`); IED fora do mapa fica sem vínculo, sem inventar a MU. As contagens
     são do M4: o M3 só mostra e registra o que mudou, não reavalia as condições.
     """
 
-    FIELDS = frozenset({"origem", "seq", "timestamp_ms", "total_eventos", "por_ied", "condicoes"})
+    FIELDS = frozenset({"origem", "seq", "total_eventos", "por_ied", "condicoes"})      # timestamp_ms é opcional
     MAX_CONDITIONS = 64
     MAX_IEDS = 64
 
@@ -296,8 +297,9 @@ class M4ReportProfile:
         missing = self.FIELDS - obj.keys()
         if missing:
             raise Reject("campo_ausente", ", ".join(sorted(missing)))
-        stamp = obj["timestamp_ms"]
-        if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(stamp):
+        stamp = obj.get("timestamp_ms")
+        if stamp is not None and (isinstance(stamp, bool) or not isinstance(stamp, (int, float))
+                                  or not math.isfinite(stamp)):
             raise Reject("campo_invalido", "timestamp_ms")
         conds = obj["condicoes"]
         if not isinstance(conds, list) or len(conds) > self.MAX_CONDITIONS:

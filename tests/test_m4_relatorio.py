@@ -40,6 +40,14 @@ def test_relatorio_vazio_tambem_e_aceito(env):
     assert env.coord.reject_codes == {} and env.coord.m4report.view()[0]["total"] == 0
 
 
+def test_relatorio_sem_timestamp_ms_e_aceito(env):
+    """Formato do M4 no ensaio de 07/12/2026 no switch: sem timestamp_ms, a cada 500 ms na 5004."""
+    msg = {"origem": "M4", "seq": 362, "total_eventos": 0, "por_ied": {}, "condicoes": []}
+    env.feed(msg, ("192.168.0.4", 52981))
+    [f] = env.coord.m4report.view()
+    assert env.coord.reject_codes == {} and f["seq"] == 362 and f["timestamp_ms"] is None
+
+
 def test_eventos_novos_e_ativacoes_vao_para_o_historico(env):
     board = env.coord.m4report
     env.feed(report(10, {"3": 1}), M4)
@@ -117,3 +125,29 @@ def test_relatorio_vai_para_a_interface_no_snapshot_e_no_delta(env):
 
 def test_relatorio_do_m4_nao_e_confundido_com_cep():
     assert not is_cep_datagram(wire(report(1)))
+
+
+# ------------------------------------------- gráficos do enunciado: acumulado no tempo e por dispositivo
+def test_serie_do_acumulado_so_ganha_ponto_quando_algum_contador_muda(env):
+    coord = env.coord
+    coord.flush()
+    env.feed(report(1, {"3": 1}), M4)                                      # linha de base
+    env.feed(report(2, {"3": 1}), M4)                                      # mesmos contadores: sem ponto
+    env.feed(report(3, {"3": 2, "4": 1}), M4)
+    serie = list(coord.m4report.series)
+    assert [(p["seq"], p["total"], p["reinicio"]) for p in serie] == [(1, 1, False), (3, 3, False)]
+    assert serie[1]["condicoes"] == [{"id": 1, "expressao": "Ia > 15", "total": 3}]
+    delta = coord.flush()
+    assert [p["seq"] for p in delta["m4_relatorio"]["serie"]] == [1, 3]   # o delta leva só os pontos novos
+    assert [p["seq"] for p in coord.snapshot()["m4_relatorio"]["serie"]] == [1, 3]
+
+
+def test_seq_voltando_a_zero_e_reinicio_mesmo_logo_apos_a_partida(env):
+    """Antes, seq 0 depois de seq 50 era tratado como fora de ordem e descartado até o seq passar de 50."""
+    board = env.coord.m4report
+    env.feed(report(50, {"3": 2}), M4)
+    env.feed(report(0, {}), M4)
+    f = board.view()[0]
+    assert f["seq"] == 0 and f["reinicios"] == 1 and f["total"] == 0
+    assert [(p["seq"], p["reinicio"]) for p in board.series] == [(50, False), (0, True)]
+    assert any("recomeçou a contagem" in e["texto"] for e in env.coord.journal.tail(20))
