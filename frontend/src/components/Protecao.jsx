@@ -162,7 +162,7 @@ export default function Protecao() {
         )}
         <h3 className="mt">Recursos M2 por URI (200/3 eventos, 200/4 diagnósticos)</h3>
         {S.m2.length === 0 ? <p className="muted small">Nenhum recurso 200/3 ou 200/4 recebido.</p> : (
-          <ul className="plain small">
+          <ul className="plain small feed">
             {[...S.m2].reverse().slice(0, 40).map((e, i) => (
               <li key={i}>
                 <span className="mono">{clock(e.rx_ms)}</span> · <b>{e.uri}</b> · idMU {e.id_mu}{e.mu ? ` (${e.mu})` : ' (sem vínculo)'} ·{' '}

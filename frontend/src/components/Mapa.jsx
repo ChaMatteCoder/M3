@@ -358,7 +358,7 @@ export default function Mapa() {
         <div className="card">
           <h3>Eventos do contrato canônico</h3>
           {S.geo.size === 0 ? <p className="muted small">Nenhum geographic_event recebido.</p> : (
-            <ul className="plain small">
+            <ul className="plain small feed">
               {[...S.geo.values()].reverse().slice(0, 20).map((e) => (
                 <li key={e.key}>
                   <b>{e.id}</b> · código {e.codigo}{e.tipo ? ` (${e.tipo})` : ''} · {clock(e.rx_ms)}

@@ -24,6 +24,7 @@
   --phase-a: #1f5fad;
   --phase-b: #a95512;
   --phase-c: #27754c;
+  --chart-fs: 12px;
   color-scheme: light;
 }
 
@@ -112,6 +113,18 @@ p { margin: 8px 0; }
 .session-status { margin-right: auto; flex-wrap: wrap; gap: 3px 16px; overflow-wrap: anywhere; }
 .statusbar b { font-weight: 500; }
 .statusbar > time { border-left: 1px solid var(--border); padding-left: 14px; }
+.mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.mode-toggle:hover { background: var(--selected); color: var(--text); }
+.mode-toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 650; }
 .banner { padding: 8px 18px; border-bottom: 1px solid var(--border); font-size: 13px; }
 .banner.warn { background: var(--warn-bg); color: var(--warn); }
 .banner.bad { background: var(--bad-bg); color: var(--bad); }
@@ -302,7 +315,12 @@ ul.plain li:last-child { border-bottom: 0; }
 details summary { cursor: pointer; margin-top: 8px; color: var(--accent); font-weight: 650; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips li { background: var(--panel); border: 1px solid var(--border); padding: 2px 7px; font-size: 12px; }
-.diary { max-height: 620px; overflow-y: auto; }
+.diary { max-height: clamp(300px, calc(100dvh - 250px), 620px); overflow-y: auto; }
+/* Listas que crescem com o tempo: altura limitada e rolagem interna (o mais novo fica no topo) */
+.feed { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
+.feed.tall { max-height: clamp(280px, calc(100dvh - 270px), 640px); }
+.feed thead th { position: sticky; top: 0; z-index: 1; }
+.feed-count { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .diary .lv-aviso { color: var(--warn); }
 .diary .lv-erro { color: var(--bad); }
 .hist { max-height: 300px; overflow-y: auto; }
@@ -359,6 +377,9 @@ details summary { cursor: pointer; margin-top: 8px; color: var(--accent); font-w
 .form-row select, .form-row input, .inventory input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 0; background: var(--card); }
 .form-row select, .form-row input { min-width: 125px; max-width: 100%; }
 
+@media (max-width: 1500px) {
+  .grid-two.grid-diag { grid-template-columns: minmax(0, 1fr); }   /* tabelas largas sem cortar colunas */
+}
 @media (max-width: 1200px) {
   .workspace { grid-template-columns: 189px minmax(0, 1fr); }
   .content { padding-inline: 16px; }
@@ -383,6 +404,25 @@ details summary { cursor: pointer; margin-top: 8px; color: var(--accent); font-w
 .m4-total { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 2px; }
 .big-num { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; }
 td .badge + .badge { margin-left: 4px; }
+
+/* Modo apresentação (projetor): tema claro forçado por data-theme e letras maiores; desligado, nada muda.
+   O unifilar não entra: ele é um SVG que já escala com a largura. */
+html.projetor { --chart-fs: 14px; }
+html.projetor body { font-size: 16px; }
+html.projetor .small, html.projetor .badge, html.projetor th, html.projetor .kv dt, html.projetor .chips li,
+html.projetor .form-row label, html.projetor .command-steps li, html.projetor .btn.sm, html.projetor .ph-name,
+html.projetor .statusbar, html.projetor .service-status, html.projetor .feed-count { font-size: 14px; }
+html.projetor table { font-size: 15px; }
+html.projetor .count, html.projetor .inventory-list small, html.projetor .asset-tip { font-size: 13px; }
+html.projetor .banner, html.projetor .note, html.projetor .inventory > label, html.projetor .inventory > h3,
+html.projetor .ph-unit { font-size: 15px; }
+html.projetor .card h3, html.projetor .panel-bar h2, html.projetor .panel-bar h3 { font-size: 17px; }
+html.projetor .card h2 { font-size: 21px; }
+html.projetor .brand { font-size: 18px; }
+html.projetor .big-num { font-size: 36px; }
+html.projetor .ph-val { font-size: 24px; }
+html.projetor .mu-focused .ph-val { font-size: clamp(24px, 3vw, 34px); }
+html.projetor .reported-state .pos { font-size: 23px; }
 
 /* Origem do M6 */
 .m6-origin .form-row input.port { min-width: 0; width: 90px; }

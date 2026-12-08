@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useStore, serverNow } from '../store.js'
 import { Badge, CONEXAO, SERVICO, age, clock } from '../format.jsx'
+import { savedPresentation, setPresentation } from '../apresentacao.js'
 
 export default function Header() {
   const S = useStore()
@@ -42,6 +44,24 @@ export default function Header() {
   )
 }
 
+function PresentationToggle() {
+  const [on, setOn] = useState(savedPresentation)
+  function toggle() {
+    setPresentation(!on)
+    setOn(!on)
+  }
+  return (
+    <button type="button" className="mode-toggle" aria-pressed={on} onClick={toggle}
+      title={on ? 'Voltar ao tema do sistema e aos tamanhos normais' : 'Tema claro e letras maiores, para projetor'}>
+      <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"
+        strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+        <path d="M2.5 3.5h15v10h-15zM10 13.5v3M6.5 16.5h7" />
+      </svg>
+      Modo apresentação
+    </button>
+  )
+}
+
 export function StatusBar() {
   const S = useStore()
   const now = serverNow()
@@ -54,6 +74,7 @@ export function StatusBar() {
       <div className="session-status">
         {S.servico && <><span>Nó <b className="mono">{S.servico.no}</b></span><span>Sessão <b className="mono">{S.servico.sessao}</b></span></>}
       </div>
+      <PresentationToggle />
       <span>Revisão <b className="mono">{S.rev ?? '—'}</b></span>
       <time className="mono" dateTime={new Date(now).toISOString()} title="Hora local">{clock(now)}</time>
     </footer>

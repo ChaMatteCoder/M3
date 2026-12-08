@@ -5,6 +5,7 @@ import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } f
 import { CanvasRenderer } from 'echarts/renderers'
 import { serverNow, useStore } from '../store.js'
 import { Badge, age, clock, int } from '../format.jsx'
+import { chartFont } from '../apresentacao.js'
 
 echarts.use([LineChart, BarChart, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, CanvasRenderer])
 
@@ -80,6 +81,7 @@ function acumuladoOption(pontos, f) {
   const base = { type: 'line', step: 'end', showSymbol: false, connectNulls: false, animation: false }
   return {
     animation: false,
+    textStyle: { fontSize: chartFont() },
     grid: { left: 44, right: 16, top: 26, bottom: 54 },
     tooltip: { trigger: 'axis' },
     legend: { type: 'scroll', bottom: 0, icon: 'rect', itemWidth: 22, itemHeight: 3, textStyle: { color: muted },
@@ -109,6 +111,7 @@ function dispositivoOption(rows, dev) {
   const ordered = [...rows].reverse()                         // primeiro IED no topo
   return {
     animation: false,
+    textStyle: { fontSize: chartFont() },
     grid: { left: 8, right: 40, top: 8, bottom: 24, containLabel: true },
     tooltip: {
       trigger: 'item',
@@ -303,9 +306,16 @@ export default function EventosM4() {
           o que mudou de um relatório para o seguinte.</p>
       </div>
       <div className="card">
-        <h3>Mudanças observadas</h3>
+        <div className="card-head">
+          <h3>Mudanças observadas</h3>
+          {S.m4.historico.length > 0 && (
+            <span className="feed-count">
+              {S.m4.historico.length > 80 ? `80 mais recentes de ${S.m4.historico.length}` : `${S.m4.historico.length} registradas`}
+            </span>
+          )}
+        </div>
         {S.m4.historico.length === 0 ? <p className="muted small">Nenhuma mudança desde que o M3 começou a receber.</p> : (
-          <ul className="plain small">
+          <ul className="plain small feed tall">
             {[...S.m4.historico].reverse().slice(0, 80).map((e) => (
               <li key={e.n}>
                 <span className="mono">{clock(e.t)}</span> <Badge info={HIST[e.tipo]} /> {describe(e, dev)}

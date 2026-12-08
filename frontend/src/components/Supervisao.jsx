@@ -312,7 +312,7 @@ function CommandHistory() {
     <div className="card">
       <h3>Histórico de comandos</h3>
       {list.length === 0 ? <p className="muted">Nenhuma solicitação nesta sessão.</p> : (
-        <div className="table-wrap">
+        <div className="table-wrap feed">
           <table>
             <thead><tr><th>ID</th><th>Chave</th><th>Ação</th><th>Andamento</th><th>Aceite</th><th>Estado</th><th>Observações</th></tr></thead>
             <tbody>
@@ -335,7 +335,7 @@ function CommandHistory() {
       {S.bloqueados.length > 0 && (
         <details>
           <summary>Solicitações bloqueadas antes do envio ({S.bloqueados.length})</summary>
-          <ul className="plain small">
+          <ul className="plain small feed">
             {[...S.bloqueados].reverse().map((b, i) => (
               <li key={i}>{clockMs(b.t)} · {b.chave} · {ACAO[b.acao] || b.acao}: {b.mensagem}</li>
             ))}

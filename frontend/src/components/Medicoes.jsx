@@ -6,6 +6,7 @@ import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } f
 import { CanvasRenderer } from 'echarts/renderers'
 import { serverNow, useStore } from '../store.js'
 import { Badge, POSICAO, QUALIDADE_MU, age, int, num } from '../format.jsx'
+import { chartFont } from '../apresentacao.js'
 
 echarts.use([LineChart, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, CanvasRenderer])
 
@@ -45,6 +46,7 @@ function MuChart({ mu, windowMs, rev, sec, switchChangedAt, switchLabel }) {
     const start = Math.max(now - windowMs, Math.min(firstSample, now - 10_000))
     const text = css('--text-muted')
     const grid = css('--grid')
+    const fs = chartFont()
     const series = Object.keys(mu.ch).sort().map((ch) => {
       const s = mu.ch[ch]
       const data = new Array(s.t.length)
@@ -61,7 +63,7 @@ function MuChart({ mu, windowMs, rev, sec, switchChangedAt, switchLabel }) {
         silent: true, symbol: 'none', animation: false,
         lineStyle: { color: text, type: 'dashed' },
         label: {
-          formatter: '{b}', position: 'end', rotate: 0, align: 'right', color: text, fontSize: 12,
+          formatter: '{b}', position: 'end', rotate: 0, align: 'right', color: text, fontSize: fs,
           backgroundColor: css('--card'), padding: [2, 5],
         },
         data: showMarker ? [{ name: switchLabel, xAxis: switchChangedAt }] : [],
@@ -70,7 +72,7 @@ function MuChart({ mu, windowMs, rev, sec, switchChangedAt, switchLabel }) {
     c.setOption({
       animation: false,
       grid: { left: 52, right: 20, top: 34, bottom: 48 },
-      legend: { bottom: 4, textStyle: { color: text, fontSize: 12 }, itemWidth: 18 },
+      legend: { bottom: 4, textStyle: { color: text, fontSize: fs }, itemWidth: 18 },
       tooltip: {
         trigger: 'axis',
         valueFormatter: (v) => `${num(v, 2)} A`,
@@ -78,12 +80,12 @@ function MuChart({ mu, windowMs, rev, sec, switchChangedAt, switchLabel }) {
       },
       xAxis: {
         type: 'time', min: start, max: now,
-        axisLabel: { color: text, fontSize: 10, hideOverlap: true, formatter: '{HH}:{mm}:{ss}' },
+        axisLabel: { color: text, fontSize: fs - 2, hideOverlap: true, formatter: '{HH}:{mm}:{ss}' },
         splitLine: { show: false }, axisLine: { lineStyle: { color: grid } },
       },
       yAxis: {
-        type: 'value', name: 'A (RMS)', nameTextStyle: { color: text, fontSize: 10 }, scale: true,
-        axisLabel: { color: text, fontSize: 10 }, splitLine: { lineStyle: { color: grid } },
+        type: 'value', name: 'A (RMS)', nameTextStyle: { color: text, fontSize: fs - 2 }, scale: true,
+        axisLabel: { color: text, fontSize: fs - 2 }, splitLine: { lineStyle: { color: grid } },
       },
       series,
     }, { replaceMerge: ['series'] })

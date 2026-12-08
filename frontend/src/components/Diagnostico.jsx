@@ -33,7 +33,7 @@ export default function Diagnostico() {
   const [nivel, setNivel] = useState('todos')
   const diario = [...S.diario].reverse().filter((x) => nivel === 'todos' || x.nivel === nivel).slice(0, 200)
   return (
-    <div className="grid-two">
+    <div className="grid-two grid-diag">
       <div className="col">
         <div className="card">
           <div className="card-head">
@@ -117,7 +117,7 @@ export default function Diagnostico() {
           {d && d.rejeicoes_recentes.length > 0 && (
             <details>
               <summary>Últimas rejeições ({d.rejeicoes_recentes.length})</summary>
-              <ul className="plain small">
+              <ul className="plain small feed">
                 {[...d.rejeicoes_recentes].reverse().slice(0, 40).map((r, i) => (
                   <li key={i}><span className="mono">{clockMs(r.t)}</span> {r.endpoint} · {r.origem} · <b>{r.codigo}</b> {r.detalhe} ({r.bytes} B)</li>
                 ))}
