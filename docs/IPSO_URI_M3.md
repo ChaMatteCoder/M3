@@ -32,4 +32,4 @@ A porta é a padrão de [`config/network.local.json`](../config/network.local.js
 - O M1 passou a usar `URI: "99/1"` e `idMU` (com a mesma numeração do M2), o que fecha a diferença registrada no memorial
   (IC-01). O `idMU` é ligado às MUs do catálogo por `m1_heitor.mu_ids` em `config/network.local.json`.
 - Para fechar a tabela falta combinar: o código do `supervisor_state` com o M4, o formato final do M6 da bancada (TR-06 ou
-  contrato canônico). As portas seguem a tabela do grupo de 06/12/2026 (porta de quem recebe, 5000 a 5006; ver README).
+  contrato canônico). As portas seguem a tabela do grupo de 06/12/2026 (porta de quem recebe, 5000 a 5006; ver [REDE_DO_GRUPO.md](REDE_DO_GRUPO.md)).
