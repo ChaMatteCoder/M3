@@ -1,0 +1,49 @@
+% ------------------------------------------------------------------ Apêndice C Evidências
+\section{Evidências e rastreabilidade dos números}\label{ap:evidencias}
+
+Todos os números de ensaio deste relatório vêm dos arquivos abaixo, exportados pelo próprio M3 (botão \emph{Baixar
+evidência} ou \cod{GET /api/evidence}) ou gravados pelos scripts de verificação. O script \arq{relatorio/tools/dados.py} lê
+esses arquivos e gera \arq{relatorio/dados/valores.tex} (as macros com os valores usados no texto) e os CSV dos gráficos.
+A Tabela~\ref{tab:hashes} traz os primeiros 16 dígitos hexadecimais do SHA-256 de cada arquivo, para conferir que o arquivo
+consultado é o mesmo usado aqui.
+
+\makeatletter\newcommand{\inputhashes}{\@@input dados/hashes.tex }\makeatother
+\begin{table}[!htbp]
+\centering\small
+\caption{Arquivos de evidência e prefixo do SHA-256}\label{tab:hashes}
+\begin{tabularx}{\textwidth}{@{}Y l@{}}
+\toprule
+\textbf{Arquivo} & \textbf{SHA-256 (prefixo)} \\
+\midrule
+\inputhashes
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{O que cada arquivo sustenta no relatório}\label{tab:evid-uso}
+\begin{tabularx}{\textwidth}{@{}L{6.4cm} Y@{}}
+\toprule
+\textbf{Arquivo} & \textbf{Usado em} \\
+\midrule
+\arq{apresentacao-20261208.json} & Contadores, latência, diário, rejeições e sockets da apresentação (Seção~\ref{sec:apresentacao}). \\
+\arq{apresentacao-20261208-snapshot.json} & Registro do M2 em milissegundos, relatório do M4, MUs e chaves ao fim da sessão (Seção~\ref{sec:trip}). \\
+\arq{ensaio-switch-20261207.json} & Ensaio no switch: recepção por porta, trips, 100/11, degradações do CEP (Tabela~\ref{tab:ensaio07}). \\
+\arq{ensaio-switch-20261207-m4.json} & Sessão com o M4 corrigido e NC-06. \\
+\arq{relatorio-testes-20261208-193638.md}, \arq{testes-20261208-193638.xml} & Campanha de \VTsPassaram{} testes (Figura~\ref{fig:testes}). \\
+\arq{ensaio_carga-*.json} & Ensaios de carga (Tabela~\ref{tab:carga}). \\
+\arq{historico_antes_adr09/*.json} & Carga antes do processo CEP dedicado (Tabela~\ref{tab:adr09}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Fora dos arquivos.} Dois dados vieram do próprio computador do M3, depois da sessão: os contadores UDP do
+kernel (\cod{/proc/net/snmp}: \cod{InErrors = 0}, \cod{RcvbufErrors = 0} desde a partida às 13:20) e a identificação do
+processador. Os registros dos simuladores da demonstração local (\arq{evidencias/demo/*.log}) ficam fora do controle de
+versão. As capturas de tela estão em \arq{relatorio/figuras/}, e cada legenda indica se o dado é real ou de demonstração
+simulada.
+
+\paragraph{Documentos do grupo.} O DT-SCTR-01 rev.~1.0 \cite{dtsctr}, documento técnico de arquitetura e interfaces do
+sistema elaborado pelo Anderson (M4), é a referência das não conformidades (NC-01 a NC-12) e das máquinas de estado citadas
+neste relatório. O memorial MEM-M3-001 \cite{memorial} é a referência dos requisitos e das decisões do M3.

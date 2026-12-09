@@ -1,0 +1,28 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=129,stepnumber=1]
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}tasks} \PY{o}{=} \PY{p}{[}\PY{n}{loop}\PY{o}{.}\PY{n}{create\PYZus{}task}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}processor}\PY{p}{(}\PY{p}{)}\PY{p}{,} \PY{n}{name}\PY{o}{=}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{m3\PYZhy{}processador}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}\PY{p}{,}
+                       \PY{n}{loop}\PY{o}{.}\PY{n}{create\PYZus{}task}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}periodic}\PY{p}{(}\PY{l+m+mf}{0.05}\PY{p}{,} \PY{n}{coord}\PY{o}{.}\PY{n}{tick}\PY{p}{)}\PY{p}{,} \PY{n}{name}\PY{o}{=}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{m3\PYZhy{}temporizadores}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}\PY{p}{,}
+                       \PY{n}{loop}\PY{o}{.}\PY{n}{create\PYZus{}task}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}periodic}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{settings}\PY{o}{.}\PY{n}{limits}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ui\PYZus{}update\PYZus{}ms}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{/} \PY{l+m+mf}{1000.0}\PY{p}{,} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{flush\PYZus{}now}\PY{p}{)}\PY{p}{,}
+                                        \PY{n}{name}\PY{o}{=}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{m3\PYZhy{}lotes\PYZhy{}ui}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}\PY{p}{]}
+\end{Verbatim}
+\trechogap
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=298,stepnumber=1]
+    \PY{k}{async} \PY{k}{def}\PY{+w}{ }\PY{n+nf}{\PYZus{}processor}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+        \PY{n}{coord} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{coord}
+        \PY{k}{while} \PY{k+kc}{True}\PY{p}{:}
+            \PY{k}{await} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}work}\PY{o}{.}\PY{n}{wait}\PY{p}{(}\PY{p}{)}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}work}\PY{o}{.}\PY{n}{clear}\PY{p}{(}\PY{p}{)}
+            \PY{k}{while} \PY{n}{coord}\PY{o}{.}\PY{n}{has\PYZus{}work}\PY{p}{(}\PY{p}{)}\PY{p}{:}
+                \PY{n}{coord}\PY{o}{.}\PY{n}{process}\PY{p}{(}\PY{l+m+mi}{256}\PY{p}{)}
+                \PY{k}{await} \PY{n}{asyncio}\PY{o}{.}\PY{n}{sleep}\PY{p}{(}\PY{l+m+mi}{0}\PY{p}{)}       \PY{c+c1}{\PYZsh{} devolve o laço à recepção entre lotes}
+
+    \PY{k}{async} \PY{k}{def}\PY{+w}{ }\PY{n+nf}{\PYZus{}periodic}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{period}\PY{p}{:} \PY{n+nb}{float}\PY{p}{,} \PY{n}{fn}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+        \PY{n}{loop} \PY{o}{=} \PY{n}{asyncio}\PY{o}{.}\PY{n}{get\PYZus{}running\PYZus{}loop}\PY{p}{(}\PY{p}{)}
+        \PY{n}{next\PYZus{}t} \PY{o}{=} \PY{n}{loop}\PY{o}{.}\PY{n}{time}\PY{p}{(}\PY{p}{)} \PY{o}{+} \PY{n}{period}
+        \PY{k}{while} \PY{k+kc}{True}\PY{p}{:}
+            \PY{k}{await} \PY{n}{asyncio}\PY{o}{.}\PY{n}{sleep}\PY{p}{(}\PY{n+nb}{max}\PY{p}{(}\PY{l+m+mf}{0.0}\PY{p}{,} \PY{n}{next\PYZus{}t} \PY{o}{\PYZhy{}} \PY{n}{loop}\PY{o}{.}\PY{n}{time}\PY{p}{(}\PY{p}{)}\PY{p}{)}\PY{p}{)}
+            \PY{n}{next\PYZus{}t} \PY{o}{=} \PY{n+nb}{max}\PY{p}{(}\PY{n}{next\PYZus{}t} \PY{o}{+} \PY{n}{period}\PY{p}{,} \PY{n}{loop}\PY{o}{.}\PY{n}{time}\PY{p}{(}\PY{p}{)}\PY{p}{)}
+            \PY{k}{try}\PY{p}{:}
+                \PY{n}{fn}\PY{p}{(}\PY{p}{)}
+            \PY{k}{except} \PY{n+ne}{Exception} \PY{k}{as} \PY{n}{exc}\PY{p}{:}        \PY{c+c1}{\PYZsh{} um ciclo com falha não derruba o serviço}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{coord}\PY{o}{.}\PY{n}{log}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{erro}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{serviço}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Falha em ciclo periódico: }\PY{l+s+si}{\PYZob{}}\PY{n}{exc}\PY{l+s+si}{!r\PYZcb{}}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+\end{Verbatim}

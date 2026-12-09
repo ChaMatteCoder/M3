@@ -1,0 +1,108 @@
+% ------------------------------------------------------------------ 1 Introdução
+\section{Introdução}\label{sec:intro}
+
+\subsection{Objetivo deste relatório}
+Este relatório apresenta o Módulo 3 como produto de engenharia. Ele cobre como o módulo foi planejado, por que cada
+decisão foi tomada, onde cada comportamento está no código e o que os ensaios com os módulos reais comprovaram. O texto
+foi escrito para ser auditado: cada afirmação de desempenho aponta para um arquivo de evidência, e cada mecanismo aponta
+para o arquivo e as linhas que o implementam.
+
+\subsection{O M3 no sistema}
+O sistema reproduz, em escala de laboratório, uma subestação digital. A aquisição (M1), a proteção (M2), a filtragem de
+eventos (M4), o processamento de eventos complexos (M5) e a atuação (M6) rodam em computadores distintos e trocam JSON sobre
+UDP. O M3 é o ponto em que tudo isso se encontra: é o único módulo com fluxos de entrada vindos de todos os outros e com
+saídas para três deles (Figura~\ref{fig:contexto}).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize,lab/.style={rotulo,text=navy,font=\sffamily\tiny},sub/.style={rotulo,font=\sffamily\tiny}]
+  \node[blocoM3,minimum width=3.6cm,minimum height=4.3cm,font=\sffamily\small\bfseries,align=center] (m3) at (0,0)
+       {M3\\Supervisório\\[4pt]\mdseries\scriptsize escuta :5000 e :5003\\\mdseries\scriptsize (+ tolerante\\\mdseries\scriptsize :5001/2/4/5)};
+  \node[externo,minimum width=2.6cm,minimum height=1.25cm] (m1) at (-6.2,1.4) {\textbf{M1} — Merging unit\\RMS por MU};
+  \node[externo,minimum width=2.6cm,minimum height=1.25cm] (m2) at (-6.2,-1.4) {\textbf{M2} — Proteção\\50 / 51 / 50BF};
+  \node[externo,minimum width=2.6cm,minimum height=1.25cm] (m4) at (6.2,1.4) {\textbf{M4} — Filtragem\\de eventos};
+  \node[externo,minimum width=2.6cm,minimum height=1.25cm] (m5) at (6.2,-1.4) {\textbf{M5} — CEP\\alarmes geográficos};
+  \node[externo,minimum width=2.9cm,minimum height=1.25cm,fill=warn!6] (m6) at (-1.9,-4.6) {\textbf{M6} — Atuador\\simulado no PC do M3};
+  \node[bloco,minimum width=2.6cm,minimum height=1.25cm] (ui) at (2.6,-4.6) {\textbf{Operador}\\navegador (React)};
+
+  \draw[seta] (m1.east) -- node[above,lab]{99/1, 99/2}node[below,sub]{broadcast :5000} (m1.east -| m3.west);
+  \draw[seta] ([yshift=2.5mm]m2.east) -- node[above,lab]{200/3, 200/4, 100/11 :5003} ([yshift=2.5mm]m2.east -| m3.west);
+  \draw[seta] ([yshift=-2.5mm]m2.east -| m3.west) -- node[below,lab]{100/11 :5002} ([yshift=-2.5mm]m2.east);
+  \draw[seta] ([yshift=2.5mm]m4.west) -- node[above,lab]{relatório (origem M4) :5003} ([yshift=2.5mm]m4.west -| m3.east);
+  \draw[seta] ([yshift=-2.5mm]m4.west -| m3.east) -- node[below,lab]{supervisor\_state :5004} ([yshift=-2.5mm]m4.west);
+  \draw[seta] (m5.west) -- node[above,lab]{*\_CEP multipartes :5003}node[below,sub]{partes de até 1.200 B} (m5.west -| m3.east);
+  \draw[seta] ([xshift=-4mm]m6.north |- m3.south) -- node[left,lab,align=right]{command\\CMD\_CHAVE\\:5006} ([xshift=-4mm]m6.north);
+  \draw[seta] ([xshift=4mm]m6.north) -- node[right,lab,align=left]{switch\_state\\EST\_CHAVE\\:5003} ([xshift=4mm]m6.north |- m3.south);
+  \draw[seta,<->] (ui.north |- m3.south) -- node[right,lab,align=left]{HTTP + WebSocket\\127.0.0.1:8000} (ui.north);
+
+  % malha de proteção (fora do M3)
+  \draw[->,line width=1.5pt,draw=muted!45] (m1.west) -- ++(-0.45,0) |- node[pos=0.25,left,sub,align=right]{99/1\\99/2} (m2.west);
+  \draw[->,line width=1.5pt,draw=muted!45] (m2.south) |- node[pos=0.72,below,sub]{200/1, 200/2 (trip) :5006} (m6.west);
+\end{tikzpicture}
+\caption[Contexto do M3 no sistema]{Contexto do M3: fluxos de entrada e saída, com as portas da tabela do grupo (06/12/2026).
+Linhas cinza grossas: malha de proteção M1~$\rightarrow$~M2~$\rightarrow$~M6, que não passa pelo M3. Adaptado da Figura~2.1
+do DT-SCTR-01 (Anderson, M4).}
+\label{fig:contexto}
+\end{figure}
+
+A malha de proteção (M1~$\rightarrow$~M2~$\rightarrow$~M6) é a malha crítica do sistema e \emph{não} depende do M3. O
+supervisório observa e comanda, mas não está no caminho do trip. Essa separação é deliberada: uma falha do supervisório não
+pode impedir a abertura de um disjuntor. O papel do M3 é dar ao operador uma visão correta e oportuna do estado da rede e
+permitir ações conscientes, com cada comando rastreável do pedido até o estado observado.
+
+\subsection{Escopo funcional}
+O enunciado da disciplina~\cite{sugestoes} define seis itens para o supervisório. O memorial os desdobrou em requisitos funcionais
+(Tabela~\ref{tab:escopo}); a rastreabilidade completa até código, teste e evidência está na Seção~\ref{sec:requisitos}.
+
+\begin{table}[!htbp]
+\centering\tabfont
+\caption{Escopo do M3 (enunciado) e como cada item aparece no produto}\label{tab:escopo}
+\begin{tabularx}{\textwidth}{@{}l Y L{4.9cm}@{}}
+\toprule
+\textbf{Item} & \textbf{Enunciado} & \textbf{No produto} \\
+\midrule
+ESC-01 & Identificar todas as MUs e apresentar um gráfico por MU para as correntes. & Aba \emph{Medições RMS}: um gráfico ECharts por MU, três fases. \\
+ESC-02 & Incorporar automaticamente o gráfico de uma nova MU. & Descoberta pela primeira medição válida; MU sem vínculo aparece como \enquote{vínculo pendente}. \\
+ESC-03 & Unifilar com os últimos valores dos ativos. & Aba \emph{Unifilar e comandos}: SVG gerado do catálogo, valores por fase, qualidade e idade. \\
+ESC-04 & Indicar o estado aberto/fechado das chaves do M6. & Posição, qualidade e origem do retorno, só a partir do M6. \\
+ESC-05 & Abrir/fechar dispositivos do M6. & Comando absoluto com confirmação, um pendente por chave, ciclo de vida visível. \\
+ESC-06 & Apresentar em mapa os eventos do M5. & Aba \emph{Mapa de eventos}: Leaflet em Canvas, alarmes de até 20.000 casas. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Além do enunciado, o M3 assumiu quatro responsabilidades de integração combinadas com o grupo: o ajuste de proteção
+100/11 ao M2, o estado consolidado ao M4, a apresentação do relatório de eventos do M4 (aba \emph{Eventos M4}) e o
+diagnóstico de recepção, que acabou servindo ao grupo inteiro para achar problemas de endereçamento.
+
+\subsection{Diferenciais do M3}\label{sec:diferenciais}
+A Tabela~\ref{tab:diferenciais} resume o que distingue este módulo. Cada linha aponta para a seção em que o mecanismo é
+explicado e para a evidência que o comprova.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Diferenciais do M3, com a evidência de cada um}\label{tab:diferenciais}
+\begin{tabularx}{\textwidth}{@{}L{3.3cm} Y L{4.3cm}@{}}
+\toprule
+\textbf{Diferencial} & \textbf{O que o M3 faz} & \textbf{Evidência} \\
+\midrule
+Engenharia antes do código & Memorial com requisitos, 9 ADRs, cálculos de dimensionamento e matriz de verificação, escrito antes da implementação. & MEM-M3-001 rev.~2.0 (31/10); Seções~\ref{sec:planejamento} e~\ref{sec:requisitos}. \\
+Contabilidade auditável & Toda mensagem recebida acaba em exatamente uma categoria: rejeitada, duplicada, admitida ou descartada. As contas fecham por porta e por fila. & \VApRxTotal{} datagramas na apresentação, balanços fechados (Seção~\ref{sec:apresentacao}). \\
+Prioridade de tempo real & Filas limitadas por classe: controle antes de eventos, eventos antes de CEP, CEP antes de telemetria. Medição com mais de 250~ms é descartada e contada. & Código~\ref{cod:process}; ocupação máxima da telemetria: \VApFilaTelMax{} na apresentação. \\
+CEP isolado em processo & O alarme geográfico, de alto volume, roda em outro processo e não disputa o interpretador com comandos e medições (ADR-09). & Perda de cerca de 30\,\% antes e 0 rejeições depois (Seção~\ref{sec:cep}). \\
+Latência medida no navegador & A tela confirma cada revisão depois de desenhar; o backend mede recepção~$\rightarrow$~tela no mesmo relógio. & p95 de \VApLatPNoventaCinco{}~ms com módulos reais, n~=~\VApLatN{} (Seção~\ref{sec:latencia}). \\
+Semântica honesta & Posição só vem do M6; comando não é posição; silêncio não muda estado; trip prevalece sobre o operador. & Máquinas da Seção~\ref{sec:maquinas}; Q3 permaneceu FECHADA no trip real (Seção~\ref{sec:trip}). \\
+Adaptação a cada colega & Perfis declarativos para M1, M2, M4, M5 e TR-06, mais a escuta tolerante criada depois do ensaio de 06/12. & 4 módulos reais integrados ao mesmo tempo, 0 rejeições de M1, M4 e M5. \\
+Diagnóstico para o grupo & O M3 mostra rejeições com motivo e origem; foi assim que o grupo achou NC-02, o \cod{timestamp\_ms} do M4 e os datagramas CEP acima de 1.200~B. & Seção~\ref{sec:ensaios}. \\
+Verificação automatizada & \VTsPassaram{} testes por caso de verificação, incluindo testes entre processos reais por UDP. & \arq{evidencias/relatorio-testes-20261208-193638.md}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Organização}
+A Seção~\ref{sec:planejamento} mostra como o projeto foi planejado e conduzido. A Seção~\ref{sec:requisitos} liga
+requisitos a código e testes. As Seções~\ref{sec:arquitetura} a~\ref{sec:ihm} descrevem a arquitetura, as interfaces,
+as máquinas de estado e a interface do operador, sempre com o trecho de código correspondente. As Seções~\ref{sec:verificacao}
+e~\ref{sec:ensaios} trazem os testes e os ensaios com o grupo, e a Seção~\ref{sec:m6} trata do M6 simulado. A
+Seção~\ref{sec:defesa} reúne a defesa técnica em forma de perguntas e respostas, e a Seção~\ref{sec:limitacoes} registra
+as limitações conhecidas. Os apêndices trazem o procedimento de execução, o mapa do código e a lista de evidências.

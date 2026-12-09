@@ -1,0 +1,10 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=124,stepnumber=1]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{is\PYZus{}cep\PYZus{}datagram}\PY{p}{(}\PY{n}{data}\PY{p}{:} \PY{n+nb}{bytes}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{n+nb}{bool}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Separação barata na porta compartilhada com o M3 (tabela do grupo: tudo para o M3 na 5003).}
+
+\PY{l+s+sd}{    Todo tipo CEP 0.5 termina em `\PYZus{}CEP` (ALARME\PYZus{}CEP, ATUALIZACAO\PYZus{}CEP, FIM\PYZus{}ALARME\PYZus{}CEP, INICIO\PYZus{}SESSAO\PYZus{}CEP,}
+\PY{l+s+sd}{    SESSAO\PYZus{}CEP); nenhuma outra mensagem aceita pelo M3 tem esse sufixo. Não interpreta o JSON, para que as}
+\PY{l+s+sd}{    rajadas CEP não custem parsing no laço do coordenador (ADR\PYZhy{}09). Um falso positivo é recusado pelo}
+\PY{l+s+sd}{    adaptador CEP e aparece no diagnóstico.\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{k}{return} \PY{l+s+sa}{b}\PY{l+s+s1}{\PYZsq{}}\PY{l+s+s1}{\PYZus{}CEP}\PY{l+s+s1}{\PYZdq{}}\PY{l+s+s1}{\PYZsq{}} \PY{o+ow}{in} \PY{n}{data}
+\end{Verbatim}

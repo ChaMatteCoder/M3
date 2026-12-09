@@ -1,0 +1,189 @@
+% RT-M3-001 — Relatório técnico do Módulo 3 (Supervisório)
+% Compilação (na pasta relatorio/):  python3 tools/trechos.py && python3 tools/dados.py && latexmk -lualatex main.tex
+\documentclass[11pt,a4paper,oneside]{article}
+
+% ------------------------------------------------------------------ página e fontes
+\usepackage[a4paper,top=2.5cm,bottom=2.4cm,left=2.3cm,right=2.3cm,headheight=15pt,headsep=0.7cm]{geometry}
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{TeX Gyre Pagella}
+\setmathfont{TeX Gyre Pagella Math}
+\setsansfont{Noto Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.86]
+\usepackage[brazilian]{babel}
+\usepackage{microtype}
+\linespread{1.06}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+% ------------------------------------------------------------------ cores (paleta do memorial)
+\usepackage{xcolor}
+\definecolor{navy}{HTML}{17384C}
+\definecolor{teal}{HTML}{007D8A}
+\definecolor{ice}{HTML}{EEF5F7}
+\definecolor{muted}{HTML}{52646F}
+\definecolor{bad}{HTML}{B42318}
+\definecolor{warn}{HTML}{C4570C}
+\definecolor{ok}{HTML}{1E7B34}
+\definecolor{codebg}{HTML}{F7FAFB}
+\definecolor{rule}{HTML}{C9D6DC}
+
+% ------------------------------------------------------------------ pacotes gerais
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,longtable,array,multirow,colortbl}
+\usepackage{enumitem}
+\setlist{itemsep=0.15em,topsep=0.3em,parsep=0.1em,leftmargin=1.4em}
+\usepackage{caption}
+\captionsetup{font={small},labelfont={bf,sf,color=navy},format=hang,justification=raggedright,singlelinecheck=true,skip=6pt}
+\DeclareCaptionType[fileext=lot2,placement=htbp]{codigo}[Código][Lista de trechos de código]
+\captionsetup[codigo]{skip=4pt,hypcap=false}
+\usepackage{subcaption}
+\usepackage{float}
+\renewcommand{\topfraction}{0.92}\renewcommand{\bottomfraction}{0.85}\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.8}\setcounter{topnumber}{3}\setcounter{bottomnumber}{2}\setcounter{totalnumber}{5}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{etoolbox}
+\usepackage{xurl}
+\usepackage[hyperfootnotes=false]{hyperref}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=teal,citecolor=teal,pdftitle={RT-M3-001 — Supervisório do Módulo 3},
+  pdfauthor={Matheus da Silva Fernandes},pdfsubject={Sistemas em Tempo Real — FEELT/UFU}}
+
+% ------------------------------------------------------------------ gráficos e diagramas
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,automata,shapes.geometric,shapes.misc,fit,backgrounds,
+  decorations.pathreplacing,matrix,quotes}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18,
+  /pgf/number format/.cd,use comma,1000 sep={.},
+  /pgfplots/.cd,
+  every axis/.append style={font=\sffamily\scriptsize,axis line style={muted},tick style={muted}},
+  every axis label/.append style={font=\sffamily\scriptsize},
+  every axis legend/.append style={font=\sffamily\scriptsize,draw=rule,fill=white,fill opacity=0.9,text opacity=1}}
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  bloco/.style={draw=navy,fill=ice,rounded corners=2pt,align=center,font=\sffamily\scriptsize,minimum height=7mm,inner sep=3pt},
+  blocoM3/.style={bloco,fill=teal!15,draw=teal,line width=0.9pt},
+  externo/.style={bloco,dashed,fill=white},
+  fila/.style={draw=navy,fill=white,minimum height=5mm,font=\sffamily\tiny,inner sep=2pt},
+  rotulo/.style={font=\sffamily\tiny,text=muted,align=center},
+  seta/.style={->,draw=navy,line width=0.6pt},
+  estado/.style={draw=navy,fill=ice,rounded corners=4pt,minimum width=19mm,minimum height=8mm,align=center,
+    font=\sffamily\scriptsize\bfseries,text=navy,line width=0.7pt},
+  estadoOk/.style={estado,fill=ok!12,draw=ok},
+  estadoWarn/.style={estado,fill=warn!12,draw=warn},
+  estadoBad/.style={estado,fill=bad!10,draw=bad},
+  trans/.style={->,draw=navy,line width=0.6pt,font=\sffamily\tiny,text=navy},
+  linha/.style={font=\ttfamily\tiny,text=teal,fill=white,inner sep=1pt},
+}
+
+% ------------------------------------------------------------------ caixas
+\usepackage[most]{tcolorbox}
+\tcbset{
+  codestyle/.style={enhanced,breakable,colback=codebg,colframe=navy!80,boxrule=0.5pt,arc=1.2mm,
+    left=1mm,right=1.5mm,top=0.6mm,bottom=0.6mm,fonttitle=\sffamily\scriptsize\bfseries,coltitle=white,
+    colbacktitle=navy,toptitle=0.6mm,bottomtitle=0.6mm,before skip=6pt,after skip=2pt},
+}
+\newtcolorbox{destaque}[1][]{enhanced,breakable,colback=ok!6,colframe=ok!70!black,boxrule=0.6pt,arc=1.2mm,
+  left=2.5mm,right=2.5mm,top=1.5mm,bottom=1.5mm,fonttitle=\sffamily\small\bfseries,title={#1},
+  colbacktitle=ok!70!black,coltitle=white,before skip=8pt,after skip=8pt}
+\newtcolorbox{atencao}[1][]{enhanced,breakable,colback=warn!6,colframe=warn!80!black,boxrule=0.6pt,arc=1.2mm,
+  left=2.5mm,right=2.5mm,top=1.5mm,bottom=1.5mm,fonttitle=\sffamily\small\bfseries,title={#1},
+  colbacktitle=warn!80!black,coltitle=white,before skip=8pt,after skip=8pt}
+\newtcolorbox{decisao}[1][]{enhanced,breakable,colback=ice,colframe=navy,boxrule=0.6pt,arc=1.2mm,
+  left=2.5mm,right=2.5mm,top=1.5mm,bottom=1.5mm,fonttitle=\sffamily\small\bfseries,title={#1},
+  colbacktitle=navy,coltitle=white,before skip=8pt,after skip=8pt}
+\newtcolorbox{pergunta}[1]{enhanced,breakable,colback=white,colframe=teal,boxrule=0.6pt,arc=1.2mm,
+  left=2.5mm,right=2.5mm,top=1.2mm,bottom=1.2mm,fonttitle=\sffamily\small\bfseries,title={#1},
+  colbacktitle=teal!12,coltitle=navy,before skip=6pt,after skip=6pt}
+\newcommand{\kpi}[3][teal]{%
+  \begin{tcolorbox}[enhanced,colback=white,colframe=#1,boxrule=0.6pt,arc=1.2mm,left=1.5mm,right=1.5mm,top=1.2mm,bottom=1.2mm,
+    borderline west={3pt}{0pt}{#1}]
+    {\sffamily\bfseries\Large\color{navy}#2}\par\vspace{1pt}
+    {\sffamily\scriptsize\color{muted}#3}
+  \end{tcolorbox}}
+
+% ------------------------------------------------------------------ código (trechos gerados do repositório)
+\usepackage{fvextra}
+\input{trechos/estilo}
+\input{trechos/indice}
+\VerbatimPygments{\PY}{\PY}
+\usepackage{csquotes}
+\fvset{fontsize=\fontsize{8.1}{9.6}\selectfont,breaklines=true,breakafter={,(.[},breakaftersymbolpre={},
+  numbersep=6pt,xleftmargin=0pt,breaksymbolleft={\tiny\color{muted}\ensuremath{\hookrightarrow}},breakindent=1.2em}
+\renewcommand{\theFancyVerbLine}{\textcolor{muted}{\fontsize{6}{7}\selectfont\sffamily\arabic{FancyVerbLine}}}
+\newcommand{\trechogap}{\par\vspace{-1pt}{\centering\color{muted}\fontsize{7}{8}\selectfont\sffamily
+  $\vdots$\ linhas omitidas\par}\vspace{-1pt}}
+\makeatletter
+\newcommand{\trecho}[2]{%
+  \begin{tcolorbox}[codestyle,left=5.5mm,after={\par\nopagebreak\vspace{2pt}\nopagebreak},title={\texttt{\csname trecho@#1\endcsname}\hfill
+      linhas \csname linhas@#1\endcsname}]
+    \input{trechos/#1}
+  \end{tcolorbox}
+  \captionof{codigo}{#2}\label{cod:#1}\vspace{4pt}}
+\newcommand{\arq}[1]{\texttt{\detokenize{#1}}}
+\makeatother
+\newcommand{\cod}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{1.5em}
+
+% ------------------------------------------------------------------ títulos, cabeçalho e rodapé
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\titleformat{\section}{\sffamily\LARGE\bfseries\color{navy}}
+  {\colorbox{teal}{\color{white}\makebox[1.1em]{\thesection}}}{0.5em}{}[\vspace{-2pt}{\color{teal}\titlerule[1pt]}]
+\titleformat{\subsection}{\sffamily\large\bfseries\color{navy}}{\color{teal}\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\sffamily\normalsize\bfseries\color{navy}}{\color{teal}\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{0pt}{1.2em}
+\titlespacing*{\subsection}{0pt}{1.3em}{0.4em}
+\titlespacing*{\subsubsection}{0pt}{1em}{0.3em}
+\pretocmd{\section}{\clearpage}{}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\scriptsize\color{muted}RT-M3-001 rev. 1.1 \,·\, Supervisório do Módulo 3}
+\fancyhead[R]{\sffamily\scriptsize\color{muted}\nouppercase{\leftmark}}
+\fancyfoot[L]{\sffamily\scriptsize\color{muted}Sistemas em Tempo Real — FEELT/UFU \,·\, dezembro de 2026}
+\fancyfoot[R]{\sffamily\scriptsize\color{navy}\thepage\ /\ \pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{{\color{rule}\hrule width\headwidth height\headrulewidth}}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\ \ #1}{}}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
+  \fancyfoot[R]{\sffamily\scriptsize\color{navy}\thepage\ /\ \pageref*{LastPage}}}
+
+% ------------------------------------------------------------------ tabelas
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\cabec}{\rowcolor{navy}}
+\newcommand{\thc}[1]{\textcolor{white}{\sffamily\bfseries\scriptsize #1}}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\tabfont}{\small}
+
+% ------------------------------------------------------------------ dados (gerados das evidências)
+\input{dados/valores}
+\newcommand{\repo}{\url{https://github.com/ChaMatteCoder/M3}}
+\newcommand{\commit}{\texttt{30d135e}}
+
+\begin{document}
+\input{secoes/00_capa}
+\input{secoes/01_resumo}
+\input{secoes/02_introducao}
+\input{secoes/03_planejamento}
+\input{secoes/04_requisitos}
+\input{secoes/05_arquitetura}
+\input{secoes/06_interfaces}
+\input{secoes/07_maquinas}
+\input{secoes/08_ihm}
+\input{secoes/09_verificacao}
+\input{secoes/10_ensaios}
+\input{secoes/11_m6}
+\input{secoes/12_defesa}
+\input{secoes/13_limitacoes}
+\input{secoes/14_conclusao}
+\appendix
+\input{secoes/a_execucao}
+\input{secoes/b_codigo}
+\input{secoes/c_evidencias}
+\input{secoes/referencias}
+\end{document}

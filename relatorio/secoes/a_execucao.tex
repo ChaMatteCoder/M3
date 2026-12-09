@@ -1,0 +1,105 @@
+% ------------------------------------------------------------------ Apêndice A Execução
+\section{Como executar}\label{ap:execucao}
+
+O repositório (\repo, versão 0.1.0, commit \commit) roda no Windows e no Linux sem alteração de código. O backend e
+os simuladores são Python puro, e a interface já vem compilada em \arq{frontend/dist}, então o Node.js só é necessário para
+recompilá-la. O guia completo para Ubuntu está em \arq{docs/UBUNTU.md}.
+
+\subsection{Requisitos}
+\begin{itemize}
+  \item Python 3.10 ou mais novo (ensaiado com 3.12.14), com \cod{venv}. No Ubuntu:
+        \cod{sudo apt install -y git python3 python3-venv python3-pip}.
+  \item Dependências fixadas em \arq{requirements.lock.txt} (FastAPI 0.163.1, Uvicorn 0.54.0, websockets 16.1.1). Para os
+        testes, \arq{requirements-dev.txt} (pytest, httpx, jsonschema).
+  \item Navegador recente. A interface abre em \url{http://127.0.0.1:8000/}.
+\end{itemize}
+
+\subsection{Instalar e rodar a demonstração}
+\begin{tcolorbox}[codestyle,title={Linux (Ubuntu)}]
+\begin{Verbatim}
+git clone https://github.com/ChaMatteCoder/M3.git && cd M3
+bash scripts/instalar.sh                        # .venv + dependências fixadas
+bash scripts/demo.sh                            # backend + M1, M2, M4, M5 e M6 simulados
+bash scripts/parar.sh                           # encerra tudo
+\end{Verbatim}
+\end{tcolorbox}
+
+\begin{tcolorbox}[codestyle,title={Windows (PowerShell)}]
+\begin{Verbatim}
+scripts\instalar.ps1
+scripts\demo.ps1            # opções: -SemCep -M6TR06 -SemNavegador
+scripts\parar.ps1
+\end{Verbatim}
+\end{tcolorbox}
+\smallskip
+
+Cada papel externo roda em processo próprio, e os registros ficam em \arq{evidencias/demo/*.log}. Opções úteis do
+\cod{demo.sh}:
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Opções de \texttt{scripts/demo.sh}}\label{tab:demo-opcoes}
+\begin{tabularx}{\textwidth}{@{}L{5.6cm} Y@{}}
+\toprule
+\textbf{Opção} & \textbf{Efeito} \\
+\midrule
+\cod{--rede} & rede do grupo (\arq{config/network.rede.json}): M1, M2, M4 e M5 reais; só o M6 simulado, com escuta tolerante \\
+\cod{--rede --broadcast 192.168.0.255} & idem, em outra sub-rede; gera \arq{config/network.rede.gerada.json} (fora do git). Usado no switch em 07/12 e 08/12 \\
+\cod{--sem-cep}, \cod{--sem-m1}, \cod{--sem-m2}, \cod{--sem-m4} & deixa de subir o simulador correspondente, para usar o módulo real \\
+\cod{--m6-tr06} & chave Q1 num atuador TR-06 simulado (127.0.0.2:5006) \\
+\cod{--mus 3 --hz 20} & quantidade e taxa das MUs simuladas \\
+\cod{--sem-navegador} & não abre o navegador \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Outras formas de partida:
+\begin{itemize}
+  \item só o backend, sem simuladores: \cod{.venv/bin/python -m backend} (no Windows,
+        \cod{.venv\textbackslash Scripts\textbackslash python.exe -m backend});
+  \item com um atuador TR-06 real, sem editar arquivos: \cod{python -m backend --m6-tr06 g1-q-001=CH-01}, ou pelo
+        cartão \emph{Origem do M6} na interface.
+\end{itemize}
+
+\subsection{Verificação}
+\begin{tcolorbox}[codestyle,title={Campanha de testes e ensaios de carga}]
+\begin{Verbatim}
+bash scripts/testes.sh                          # 190 testes + relatório em evidencias/
+.venv/bin/python scripts/ensaio_carga.py --alarmes 50 --casas 1000            # 60 s
+.venv/bin/python scripts/ensaio_carga.py --alarmes 2 --casas 20000 --perda 0.001
+.venv/bin/python scripts/ensaio_carga.py --duracao 1800 --alarmes 0           # VQ-02, 30 min
+\end{Verbatim}
+\end{tcolorbox}
+\smallskip
+
+Opções do ensaio de carga: \cod{--duracao}, \cod{--mus}, \cod{--hz}, \cod{--alarmes}, \cod{--casas}, \cod{--aquecimento},
+\cod{--taxa}, \cod{--perda} e \cod{--max-partes-s}. Cada execução grava \arq{evidencias/ensaio_carga-<data>.json}.
+
+\subsection{Injeção de falhas no M6 simulado}
+\begin{tcolorbox}[codestyle,title={M6 simulado: falha na partida ou em execução}]
+\begin{Verbatim}
+python -m simulators.m6_chaves --falha sem_ack      # rejeitar | sem_estado | tardio | divergente | mudo
+python -m simulators.m6_chaves --atraso-estado 0.3 --atraso-ack 0.02
+# em execução, pela porta de controle 53016 (JSON por UDP):
+{"controle":"falha","modo":"rejeitar","chave":"g1-q-001"}
+{"controle":"posicao","chave":"g1-q-002","posicao":"open"}
+\end{Verbatim}
+\end{tcolorbox}
+
+\subsection{Na rede do grupo}
+\begin{enumerate}
+  \item Conferir o IP da placa do cabo (\cod{ip -4 addr}) e o broadcast da sub-rede.
+  \item Desligar a Wi-Fi do PC do M3, para que só o switch alcance as portas (Seção~\ref{sec:ensaios}).
+  \item Subir o M3:\\ \cod{bash scripts/parar.sh \&\& bash scripts/demo.sh --rede --broadcast 192.168.0.255}
+  \item Na aba \emph{Diagnóstico}, conferir que os contadores de cada porta sobem e que não há rejeição inesperada.
+  \item Ao final, exportar a evidência pelo botão \emph{Baixar evidência} (\cod{GET /api/evidence}).
+\end{enumerate}
+
+\subsection{Gerar este relatório}
+\begin{tcolorbox}[codestyle,title={relatorio/}]
+\begin{Verbatim}
+python3 tools/dados.py        # macros e tabelas a partir de evidencias/*.json
+python3 tools/trechos.py      # trechos de código com a numeração real das linhas
+lualatex main.tex && lualatex main.tex
+\end{Verbatim}
+\end{tcolorbox}

@@ -1,0 +1,58 @@
+% ------------------------------------------------------------------ 12 Limitações
+\section{Limitações e trabalhos futuros}\label{sec:limitacoes}
+
+Um relatório de engenharia precisa dizer também o que não foi feito ou não funcionou. A Tabela~\ref{tab:limitacoes} lista as
+limitações conhecidas, do lado do M3 e da integração, com a ação proposta para cada uma.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Limitações conhecidas e ações propostas}\label{tab:limitacoes}
+\begin{tabularx}{\textwidth}{@{}l L{5.2cm} Y@{}}
+\toprule
+\textbf{ID} & \textbf{Limitação} & \textbf{Ação proposta} \\
+\midrule
+L1 & Ensaio de 30~min do VQ-02 não executado em bancada; a sessão de \VApUptimeMin{}~min da apresentação é evidência parcial,
+sem carga controlada. & Executar \cod{scripts/ensaio\_carga.py --duracao 1800 --alarmes 0} e anexar o JSON. \\
+L2 & O relógio de parede do M3 é projetado do relógio monotônico e não avança com o computador suspenso. & Reancorar a
+projeção quando ela divergir do relógio do sistema, ou usar \cod{CLOCK\_BOOTTIME}. \\
+L3 & Retorno de posição só simulado; nenhum M6 físico ensaiado (NC-07). & Ensaio com o TR-06 na rede do grupo
+(Seção~\ref{sec:m6}). \\
+L4 & O M4 não consome o \cod{supervisor\_state} (NC-03). & Do lado do M4: ler o envelope SCTR-JSON e mapear
+\cod{data.mu\_id} para \cod{idMU}. \\
+L5 & A ordem de abertura do M2 vai à porta errada (NC-02). & Do lado do M2: destino 5006. O M3 já recusa e mostra o
+problema. \\
+L6 & Causa da NC-06 (latência alta no ensaio de 07/12) não confirmada. & Registrar no ACK se a aba estava visível
+(\cod{document.visibilityState}) e separar essas amostras. \\
+L7 & No máximo dois clientes WebSocket, só em loopback. & É decisão de projeto (P2 e segurança). Uma segunda estação
+exigiria autenticação antes de abrir a interface na rede. \\
+L8 & A MU \cod{m1-idmu-4} do M1 não tem casa no catálogo. & Incluir a Casa~4 no catálogo, sem mudar código. \\
+L9 & O coordenador (\arq{coordinator.py}) tem cerca de 1.200 linhas: entradas, comandos, projeção ao M4 e à tela no mesmo
+arquivo. & Separar essas partes em módulos, mantendo um único dono do estado (ADR-02). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{O relógio depois da suspensão (L2)}
+Todos os prazos do M3 usam o relógio monotônico (princípio P7). Os horários exibidos e gravados são projetados a partir
+dele, com uma âncora tomada na partida:
+
+\trecho{relogio}{Horário de parede projetado do relógio monotônico}
+
+A escolha tem uma vantagem real: um ajuste do relógio do sistema (NTP, troca manual) não faz o diário andar para trás nem
+reordena eventos. Mas no Linux o \cod{time.monotonic()}~\cite{pymonotonic} não conta o tempo de suspensão. Depois da apresentação, o notebook
+foi suspenso com o M3 aberto. Na volta, os horários do M3 ficaram atrasados em relação ao relógio real, e as capturas feitas
+depois mostram 14:5x na barra inferior. Os horários da sessão da apresentação estão corretos, porque a suspensão aconteceu
+depois do último evento. Isso é confirmado pelo M2: o carimbo dele difere da recepção no M3 por 3~h e 28~ms, ou seja, 3~h
+exatas mais algumas dezenas de milissegundos de atraso e de diferença entre os relógios.
+
+A correção proposta é verificar, a cada ciclo de 50~ms, a diferença entre a projeção e \cod{time.time()}. Acima de 1~s, a
+âncora é refeita e o diário registra \enquote{relógio reancorado}, sem mexer nos prazos, que continuam monotônicos.
+
+\subsection{Próximos passos}
+\begin{enumerate}
+  \item Fechar as ações das NC-02 e NC-03 com o M2 e o M4. Com isso a malha M2~$\rightarrow$~M6 fecha, e a saída do M3
+        passa a ser usada pelo M4.
+  \item Ensaiar o M6 físico (TR-06) com ponto de acesso no switch (L3).
+  \item Executar o ensaio de 30~minutos (L1) e a reancoragem do relógio (L2).
+  \item Adotar a tabela única de portas (NC-01) e desligar a escuta tolerante na configuração de rede.
+\end{enumerate}

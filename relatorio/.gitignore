@@ -1,0 +1,11 @@
+# arquivos de compilação do LaTeX
+*.aux
+*.log
+*.lof
+*.lot
+*.lot2
+*.out
+*.toc
+*.minted
+_minted*/
+main.pdf

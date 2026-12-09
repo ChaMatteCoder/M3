@@ -1,0 +1,11 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=46,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf+fm}{\PYZus{}\PYZus{}call\PYZus{}\PYZus{}}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{data}\PY{p}{:} \PY{n+nb}{bytes}\PY{p}{,} \PY{n}{addr}\PY{p}{:} \PY{n+nb}{tuple}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+        \PY{k}{if} \PY{n}{addr}\PY{p}{[}\PY{l+m+mi}{1}\PY{p}{]} \PY{o}{==} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{own\PYZus{}port} \PY{o+ow}{and} \PY{p}{(}\PY{n}{addr}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]} \PY{o+ow}{in} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{own\PYZus{}ips} \PY{o+ow}{or} \PY{n}{addr}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]}\PY{o}{.}\PY{n}{startswith}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{127.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}\PY{p}{)}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{info}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{eco\PYZus{}proprio}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}          \PY{c+c1}{\PYZsh{} broadcast do próprio M3 (estado ao M4, 100/11 ao M2)}
+            \PY{k}{return}
+        \PY{k}{if} \PY{n}{addr}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]} \PY{o+ow}{not} \PY{o+ow}{in} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{sources} \PY{o+ow}{and} \PY{n+nb}{len}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{sources}\PY{p}{)} \PY{o}{\PYZlt{}} \PY{l+m+mi}{64}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{sources}\PY{o}{.}\PY{n}{add}\PY{p}{(}\PY{n}{addr}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]}\PY{p}{)}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{coord}\PY{o}{.}\PY{n}{log}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{aviso}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{rede}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Escuta tolerante: }\PY{l+s+si}{\PYZob{}}\PY{n}{addr}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ enviando para a porta }\PY{l+s+si}{\PYZob{}}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{port}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{, de outro }\PY{l+s+s2}{\PYZdq{}}
+                           \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{módulo; o M3 trata como se tivesse chegado na }\PY{l+s+si}{\PYZob{}}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{own\PYZus{}port}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{inner}\PY{p}{(}\PY{n}{data}\PY{p}{,} \PY{n}{addr}\PY{p}{)}
+\end{Verbatim}

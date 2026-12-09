@@ -1,0 +1,8 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=47,stepnumber=1]
+\PY{+w}{  }\PY{c+c1}{// ACK de aplicação: depois do commit do React e do próximo quadro de pintura.}
+\PY{+w}{  }\PY{n+nx}{useEffect}\PY{p}{(}\PY{p}{(}\PY{p}{)}\PY{+w}{ }\PY{p}{=\PYZgt{}}\PY{+w}{ }\PY{p}{\PYZob{}}
+\PY{+w}{    }\PY{k}{if}\PY{+w}{ }\PY{p}{(}\PY{n+nx}{S}\PY{p}{.}\PY{n+nx}{pendingAck}\PY{+w}{ }\PY{o}{==}\PY{+w}{ }\PY{k+kc}{null}\PY{p}{)}\PY{+w}{ }\PY{k}{return}
+\PY{+w}{    }\PY{k+kd}{const}\PY{+w}{ }\PY{n+nx}{id}\PY{+w}{ }\PY{o}{=}\PY{+w}{ }\PY{n+nx}{requestAnimationFrame}\PY{p}{(}\PY{p}{(}\PY{p}{)}\PY{+w}{ }\PY{p}{=\PYZgt{}}\PY{+w}{ }\PY{n+nx}{setTimeout}\PY{p}{(}\PY{n+nx}{ackApplied}\PY{p}{,}\PY{+w}{ }\PY{l+m+mf}{0}\PY{p}{)}\PY{p}{)}
+\PY{+w}{    }\PY{k}{return}\PY{+w}{ }\PY{p}{(}\PY{p}{)}\PY{+w}{ }\PY{p}{=\PYZgt{}}\PY{+w}{ }\PY{n+nx}{cancelAnimationFrame}\PY{p}{(}\PY{n+nx}{id}\PY{p}{)}
+\PY{+w}{  }\PY{p}{\PYZcb{}}\PY{p}{,}\PY{+w}{ }\PY{p}{[}\PY{n+nx}{S}\PY{p}{.}\PY{n+nx}{version}\PY{p}{]}\PY{p}{)}
+\end{Verbatim}

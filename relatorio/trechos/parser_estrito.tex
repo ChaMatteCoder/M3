@@ -1,0 +1,24 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=54,stepnumber=1]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{loads\PYZus{}strict}\PY{p}{(}\PY{n}{data}\PY{p}{:} \PY{n+nb}{bytes}\PY{p}{,} \PY{n}{max\PYZus{}bytes}\PY{p}{:} \PY{n+nb}{int} \PY{o}{=} \PY{l+m+mi}{4096}\PY{p}{,} \PY{n}{max\PYZus{}depth}\PY{p}{:} \PY{n+nb}{int} \PY{o}{=} \PY{l+m+mi}{16}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{n+nb}{dict}\PY{p}{[}\PY{n+nb}{str}\PY{p}{,} \PY{n}{Any}\PY{p}{]}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Converte um datagrama em objeto JSON ou levanta `Reject`.\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{k}{if} \PY{n+nb}{len}\PY{p}{(}\PY{n}{data}\PY{p}{)} \PY{o}{\PYZgt{}} \PY{n}{max\PYZus{}bytes}\PY{p}{:}
+        \PY{k}{raise} \PY{n}{Reject}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{tamanho\PYZus{}excedido}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+si}{\PYZob{}}\PY{n+nb}{len}\PY{p}{(}\PY{n}{data}\PY{p}{)}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ \PYZgt{} }\PY{l+s+si}{\PYZob{}}\PY{n}{max\PYZus{}bytes}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ bytes}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+    \PY{k}{try}\PY{p}{:}
+        \PY{n}{text} \PY{o}{=} \PY{n}{data}\PY{o}{.}\PY{n}{decode}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{utf\PYZhy{}8}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{errors}\PY{o}{=}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{strict}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+    \PY{k}{except} \PY{n+ne}{UnicodeDecodeError} \PY{k}{as} \PY{n}{exc}\PY{p}{:}
+        \PY{k}{raise} \PY{n}{Reject}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{utf8\PYZus{}invalido}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n+nb}{str}\PY{p}{(}\PY{n}{exc}\PY{o}{.}\PY{n}{reason}\PY{p}{)}\PY{p}{)} \PY{k+kn}{from}\PY{+w}{ }\PY{k+kc}{None}
+    \PY{k}{try}\PY{p}{:}
+        \PY{n}{value} \PY{o}{=} \PY{n}{json}\PY{o}{.}\PY{n}{loads}\PY{p}{(}\PY{n}{text}\PY{p}{,} \PY{n}{object\PYZus{}pairs\PYZus{}hook}\PY{o}{=}\PY{n}{\PYZus{}pairs}\PY{p}{,} \PY{n}{parse\PYZus{}constant}\PY{o}{=}\PY{n}{\PYZus{}constant}\PY{p}{)}
+    \PY{k}{except} \PY{n}{Reject}\PY{p}{:}
+        \PY{k}{raise}
+    \PY{k}{except} \PY{n+ne}{RecursionError}\PY{p}{:}
+        \PY{k}{raise} \PY{n}{Reject}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{profundidade\PYZus{}excedida}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{aninhamento acima do suportado}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)} \PY{k+kn}{from}\PY{+w}{ }\PY{k+kc}{None}
+    \PY{k}{except} \PY{n+ne}{ValueError} \PY{k}{as} \PY{n}{exc}\PY{p}{:}
+        \PY{k}{raise} \PY{n}{Reject}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{json\PYZus{}invalido}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n+nb}{str}\PY{p}{(}\PY{n}{exc}\PY{p}{)}\PY{p}{[}\PY{p}{:}\PY{l+m+mi}{120}\PY{p}{]}\PY{p}{)} \PY{k+kn}{from}\PY{+w}{ }\PY{k+kc}{None}
+    \PY{k}{if} \PY{o+ow}{not} \PY{n+nb}{isinstance}\PY{p}{(}\PY{n}{value}\PY{p}{,} \PY{n+nb}{dict}\PY{p}{)}\PY{p}{:}
+        \PY{k}{raise} \PY{n}{Reject}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{nao\PYZus{}objeto}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n+nb}{type}\PY{p}{(}\PY{n}{value}\PY{p}{)}\PY{o}{.}\PY{n+nv+vm}{\PYZus{}\PYZus{}name\PYZus{}\PYZus{}}\PY{p}{)}
+    \PY{n}{problem} \PY{o}{=} \PY{n}{\PYZus{}scan}\PY{p}{(}\PY{n}{value}\PY{p}{,} \PY{n}{max\PYZus{}depth}\PY{p}{)}
+    \PY{k}{if} \PY{n}{problem} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None}\PY{p}{:}
+        \PY{k}{raise} \PY{n}{Reject}\PY{p}{(}\PY{n}{problem}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{limite de profundidade }\PY{l+s+si}{\PYZob{}}\PY{n}{max\PYZus{}depth}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{\PYZdq{}} \PY{k}{if} \PY{n}{problem} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{profundidade\PYZus{}excedida}\PY{l+s+s2}{\PYZdq{}} \PY{k}{else} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+    \PY{k}{return} \PY{n}{value}
+\end{Verbatim}

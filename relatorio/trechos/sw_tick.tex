@@ -1,0 +1,32 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=328,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{tick}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{mono}\PY{p}{:} \PY{n+nb}{float}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+\PY{+w}{        }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Prazos locais de comando e atualidade do estado das chaves.\PYZdq{}\PYZdq{}\PYZdq{}}
+        \PY{k}{for} \PY{n}{command\PYZus{}id} \PY{o+ow}{in} \PY{n+nb}{list}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}active}\PY{p}{)}\PY{p}{:}
+            \PY{n}{cmd} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{commands}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{command\PYZus{}id}\PY{p}{)}
+            \PY{k}{if} \PY{n}{cmd} \PY{o+ow}{is} \PY{k+kc}{None}\PY{p}{:}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}active}\PY{o}{.}\PY{n}{discard}\PY{p}{(}\PY{n}{command\PYZus{}id}\PY{p}{)}
+                \PY{k}{continue}
+            \PY{k}{if} \PY{n}{cmd}\PY{o}{.}\PY{n}{sent\PYZus{}mono} \PY{o+ow}{is} \PY{k+kc}{None}\PY{p}{:}
+                \PY{k}{continue}
+            \PY{n}{elapsed} \PY{o}{=} \PY{n}{mono} \PY{o}{\PYZhy{}} \PY{n}{cmd}\PY{o}{.}\PY{n}{sent\PYZus{}mono}
+            \PY{k}{if} \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{sent}\PY{l+s+s2}{\PYZdq{}} \PY{o+ow}{and} \PY{n}{elapsed} \PY{o}{\PYZgt{}}\PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{ack\PYZus{}wait}\PY{p}{:}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{unconfirmed}\PY{l+s+s2}{\PYZdq{}}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{reason} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{sem aceite em }\PY{l+s+si}{\PYZpc{}.0f}\PY{l+s+s2}{ ms}\PY{l+s+s2}{\PYZdq{}} \PY{o}{\PYZpc{}} \PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{ack\PYZus{}wait} \PY{o}{*} \PY{l+m+mi}{1000}\PY{p}{)}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{dirty\PYZus{}commands}\PY{o}{.}\PY{n}{add}\PY{p}{(}\PY{n}{cmd}\PY{o}{.}\PY{n}{command\PYZus{}id}\PY{p}{)}
+            \PY{k}{elif} \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{accepted}\PY{l+s+s2}{\PYZdq{}} \PY{o+ow}{and} \PY{n}{elapsed} \PY{o}{\PYZgt{}}\PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{state\PYZus{}wait}\PY{p}{:}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{unconfirmed}\PY{l+s+s2}{\PYZdq{}}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{reason} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{aceito, mas sem estado correlacionado em }\PY{l+s+si}{\PYZpc{}.0f}\PY{l+s+s2}{ ms}\PY{l+s+s2}{\PYZdq{}} \PY{o}{\PYZpc{}} \PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{state\PYZus{}wait} \PY{o}{*} \PY{l+m+mi}{1000}\PY{p}{)}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{dirty\PYZus{}commands}\PY{o}{.}\PY{n}{add}\PY{p}{(}\PY{n}{cmd}\PY{o}{.}\PY{n}{command\PYZus{}id}\PY{p}{)}
+            \PY{k}{if} \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{unconfirmed}\PY{l+s+s2}{\PYZdq{}} \PY{o+ow}{and} \PY{o+ow}{not} \PY{n}{cmd}\PY{o}{.}\PY{n}{slot\PYZus{}released} \PY{o+ow}{and} \PY{n}{elapsed} \PY{o}{\PYZgt{}}\PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{state\PYZus{}wait}\PY{p}{:}
+                \PY{n}{sw} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{switches}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{cmd}\PY{o}{.}\PY{n}{switch\PYZus{}id}\PY{p}{)}
+                \PY{k}{if} \PY{n}{sw} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None} \PY{o+ow}{and} \PY{n}{sw}\PY{o}{.}\PY{n}{rx\PYZus{}mono} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None} \PY{o+ow}{and} \PY{n}{sw}\PY{o}{.}\PY{n}{rx\PYZus{}mono} \PY{o}{\PYZgt{}}\PY{o}{=} \PY{n}{cmd}\PY{o}{.}\PY{n}{sent\PYZus{}mono} \PYZbs{}
+                        \PY{o+ow}{and} \PY{n}{sw}\PY{o}{.}\PY{n}{position} \PY{o}{==} \PY{n}{EXPECTED\PYZus{}POSITION}\PY{p}{[}\PY{n}{cmd}\PY{o}{.}\PY{n}{action}\PY{p}{]}\PY{p}{:}
+                    \PY{n}{cmd}\PY{o}{.}\PY{n}{notes}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Posição compatível observada sem correlação: causalidade com o comando não comprovada.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{notes}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Prazo local encerrado: o datagrama não é cancelado e a atuação pode ocorrer depois.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}release}\PY{p}{(}\PY{n}{cmd}\PY{p}{)}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{dirty\PYZus{}commands}\PY{o}{.}\PY{n}{add}\PY{p}{(}\PY{n}{cmd}\PY{o}{.}\PY{n}{command\PYZus{}id}\PY{p}{)}
+        \PY{k}{for} \PY{n}{sw} \PY{o+ow}{in} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{switches}\PY{o}{.}\PY{n}{values}\PY{p}{(}\PY{p}{)}\PY{p}{:}
+            \PY{k}{if} \PY{n}{sw}\PY{o}{.}\PY{n}{quality} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{atual}\PY{l+s+s2}{\PYZdq{}} \PY{o+ow}{and} \PY{n}{sw}\PY{o}{.}\PY{n}{rx\PYZus{}mono} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None} \PY{o+ow}{and} \PY{n}{mono} \PY{o}{\PYZhy{}} \PY{n}{sw}\PY{o}{.}\PY{n}{rx\PYZus{}mono} \PY{o}{\PYZgt{}} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{stale\PYZus{}s}\PY{p}{:}
+                \PY{n}{sw}\PY{o}{.}\PY{n}{quality} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{desatualizado}\PY{l+s+s2}{\PYZdq{}}   \PY{c+c1}{\PYZsh{} silêncio não altera a posição informada}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{dirty\PYZus{}switches}\PY{o}{.}\PY{n}{add}\PY{p}{(}\PY{n}{sw}\PY{o}{.}\PY{n}{switch\PYZus{}id}\PY{p}{)}
+\end{Verbatim}

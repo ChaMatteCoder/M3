@@ -1,0 +1,9 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=1018,stepnumber=1]
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{rev} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+        \PY{n}{delta}\PY{o}{.}\PY{n}{update}\PY{p}{(}\PY{n+nb}{type}\PY{o}{=}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{delta}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{rev\PYZus{}from}\PY{o}{=}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{rev} \PY{o}{\PYZhy{}} \PY{l+m+mi}{1}\PY{p}{,} \PY{n}{rev}\PY{o}{=}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{rev}\PY{p}{,} \PY{n}{now}\PY{o}{=}\PY{n+nb}{round}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{wall\PYZus{}ms}\PY{p}{(}\PY{n}{mono}\PY{p}{)}\PY{p}{)}\PY{p}{)}
+        \PY{k}{if} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}rev\PYZus{}rx} \PY{o+ow}{or} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}rev\PYZus{}new\PYZus{}mus}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{lat\PYZus{}pending}\PY{p}{[}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{rev}\PY{p}{]} \PY{o}{=} \PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}rev\PYZus{}rx}\PY{p}{,} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}rev\PYZus{}new\PYZus{}mus}\PY{p}{)}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}rev\PYZus{}rx}\PY{p}{,} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}rev\PYZus{}new\PYZus{}mus} \PY{o}{=} \PY{p}{[}\PY{p}{]}\PY{p}{,} \PY{p}{[}\PY{p}{]}
+            \PY{k}{while} \PY{n+nb}{len}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{lat\PYZus{}pending}\PY{p}{)} \PY{o}{\PYZgt{}} \PY{l+m+mi}{64}\PY{p}{:}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{lat\PYZus{}pending}\PY{o}{.}\PY{n}{popitem}\PY{p}{(}\PY{n}{last}\PY{o}{=}\PY{k+kc}{False}\PY{p}{)}
+\end{Verbatim}

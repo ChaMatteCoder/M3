@@ -1,0 +1,330 @@
+% ------------------------------------------------------------------ 9 Ensaios de integração
+\section{Ensaios de integração}\label{sec:ensaios}
+
+O M3 foi ligado aos módulos reais do grupo três vezes. Em cada ensaio, a evidência foi exportada da aba
+\emph{Diagnóstico} (botão \emph{Baixar evidência}), com contadores, diário, rejeições, comandos e parâmetros. A
+Tabela~\ref{tab:ensaios} resume os três.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Ensaios de integração com os módulos reais}\label{tab:ensaios}
+\begin{tabularx}{\textwidth}{@{}l L{2.6cm} L{2.4cm} Y@{}}
+\toprule
+\textbf{Data} & \textbf{Rede} & \textbf{Duração (M3)} & \textbf{O que mostrou} \\
+\midrule
+06/12 & ZeroTier (remota), 10.132.160.0/24 & sem registro exportado & Os colegas publicavam na própria porta; nada chegava à 5000 nem à 5003. Originou a escuta tolerante. \\
+07/12 & switch do grupo, 192.168.0.0/24 & \VEnUptimeMin{}~min + sessão M4 de \VEnBUptime{}~s & Recepção de todos os módulos; cinco trips; 100/11 reconhecido pelo M2 real; três problemas fora do M3. \\
+08/12 & switch do grupo (apresentação) & \VApUptimeMin{}~min, sem degradação & \VApRxTotal{} datagramas, 0 descartes, p95 de \VApLatPNoventaCinco{}~ms com n~= \VApLatN{}; três trips reais. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{06/12: primeiro contato pela ZeroTier}
+Foi o ensaio em que o grupo fixou a tabela de portas (Tabela~\ref{tab:portas}). Ele também revelou duas leituras da regra
+\enquote{500N}. O M3 e o M5 entendiam a porta como a do receptor; o M1, o M2 e o M4 publicavam na própria porta. O resultado
+foi que nada chegou à 5000 nem à 5003. O DT-SCTR-01 registra essa divergência como NC-01. A resposta do M3 foi a escuta
+tolerante (Seção~\ref{sec:tolerante}), ativada só na configuração de rede (\arq{config/network.rede.json}), com descarte do
+eco e deduplicação entre portas.
+
+Não há arquivo de evidência desse ensaio. O registro está em \arq{docs/REDE_DO_GRUPO.md} e na mensagem do commit \cod{a70ccad} de 07/12.
+
+\subsection{07/12: switch do grupo}
+O ensaio durou de 20:35 a 21:15, com o M3 em \cod{bash scripts/demo.sh --rede --broadcast 192.168.0.255}. O endereço
+de cada módulo e a porta usada aparecem na Tabela~\ref{tab:ensaio07}. A escuta tolerante identificou todos eles no diário.
+
+\begin{table}[!htbp]
+\centering\small
+\caption[Recepção por endpoint no ensaio de 07/12]{Recepção por endpoint no ensaio de 07/12/2026
+(\arq{evidencias/ensaio-switch-20261207.json})}\label{tab:ensaio07}
+\begin{tabularx}{\textwidth}{@{}l l r r r Y@{}}
+\toprule
+\textbf{Endpoint} & \textbf{Origem} & \textbf{Recebidos} & \textbf{Rejeitados} & \textbf{Duplicados} & \textbf{Observação} \\
+\midrule
+\cod{cep} (5003) & M5, 192.168.0.5 & \VEnRxCep & \VEnRejCep & 0 & partes acima de 1.200~B (\cod{tamanho\_excedido}) \\
+\cod{tolerante:5001} & M1, 192.168.0.11 & \VEnRxMUm & 0 & 0 & MUs 2, 3 e 4 \\
+\cod{principal} (5003) & M6 simulado & 7.140 & 0 & 0 & estados das chaves \\
+\cod{tolerante:5004} & M4, 192.168.0.4 & 2.962 & \VEnRejMQuatro & 1.959 & 478 sem \cod{timestamp\_ms}; 113 \cod{sem\_perfil} \\
+\cod{tolerante:5002} & M2, 192.168.0.2 & 45 & \VEnRejMDois & 0 & 200/1 e 200/2 (\cod{uri\_desconhecida}) \\
+\cod{m1} (5000) & diversos & 2.052 & 2.015 & 37 & sem campo RMS (\cod{sem\_canal\_rms}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{O que funcionou.}
+\begin{itemize}
+  \item As três MUs do M1 foram descobertas e incorporadas sozinhas. A \cod{g1-mu-001}, que vinha do PC do Anderson
+        (192.168.0.4), também foi.
+  \item O M2 real mandou \VEnTrips{} trips: dois de ANSI 50 e três de ANSI 51. Cada um apareceu na tela com abertura e
+        fim, e o M3 manteve a posição da chave separada do trip.
+  \item O M3 enviou \VEnTxMQuatro{} \cod{supervisor\_state} ao M4 sem nenhuma falha.
+  \item \textbf{A malha de parametrização fechou com o M2 real.} Foram \VEnParEnviados{} ajustes 100/11, e o M2 reconheceu
+        \VEnParReconhecidos{}, em \VEnParLatMin{} e \VEnParLatMax{}~ms. Às 20:48:38, o operador ajustou \cod{pickup\_F51 =
+        20~A} na \cod{g1-mu-003}, e o M2 confirmou em 4,3~ms. Às 20:48:41, três segundos depois, o M2 deu TRIP~51 na mesma
+        MU, que conduzia cerca de 20~A. O tempo é compatível com uma unidade temporizada.
+  \item Os dois primeiros ajustes ficaram como \enquote{não confirmado}, sem reenvio. Na tela apareceu a nota
+        \enquote{A expiração não cancela o datagrama transmitido} (Seção~\ref{sec:maquinas}).
+\end{itemize}
+
+\paragraph{A máquina de estados do serviço em operação real.} As partes CEP grandes demais foram recusadas, e as mensagens
+correspondentes ficaram incompletas. O M3 montou \VEnCepParciais{} versões parciais (por exemplo, \enquote{alarme 4, 412/413
+partes}). Foram 14 transições OPERACIONAL~$\rightarrow$~DEGRADADO por \cod{cep\_partes\_perdidas}. Cada uma voltou a
+OPERACIONAL depois de 10~s sem nova ocorrência, com \enquote{Recuperação verificada} no diário. É exatamente o
+comportamento da Figura~\ref{fig:fsm-servico}: a degradação é declarada, tem causa, e a recuperação exige um intervalo sem
+falha, em vez de oscilar a cada mensagem.
+
+\paragraph{Problemas encontrados, todos fora do M3.} O diagnóstico do M3 apontou três problemas, cada um com código e
+origem:
+
+\begin{enumerate}
+  \item \textbf{O M2 mandava 200/1 e 200/2 para a 5002}, e não para a 5006 do M6 (NC-02 do DT-SCTR-01). O M6 simulado não
+        recebeu nenhuma ordem de abertura. Por isso o M2 sinalizou \cod{FALHA\_MECANICA\_50BF} nos trips.
+  \item \textbf{O relatório do M4 vinha sem \cod{timestamp\_ms}} e era recusado com \cod{campo\_ausente}. Às 21:20, o
+        campo passou a ser opcional no perfil do M3, porque o M3 usa a hora de recepção. A mesma alteração criou os
+        gráficos da aba \emph{Eventos M4} (commit \cod{55bdebf}).
+  \item \textbf{O M5 enviava partes CEP maiores que 1.200~B}, o limite combinado. Foram 218 recusas e as versões parciais
+        descritas acima.
+\end{enumerate}
+
+Um quarto achado foi de rede: um computador ligado pela Wi-Fi da faculdade (10.10.94.176) também alcançava as portas
+5000 e 5004. O M3 recusou e registrou o que chegou dele. Para a apresentação, a Wi-Fi ficou desligada no PC do M3.
+
+\paragraph{Sessão com o M4 depois da correção.} A segunda sessão (\arq{evidencias/ensaio-switch-20261207-m4.json}, \VEnBUptime{}~s)
+mostrou o M4 corrigido: \VEnBRelatorios{} relatórios recebidos, \VEnBAdmitidos{} admitidos, 0 rejeições, e \VEnBTx{}
+\cod{supervisor\_state} enviados. Nessa sessão, a latência registrada para o cliente \cod{c1} foi p50 \VEnBLatPCinquenta{}~ms,
+p95 \VEnBLatPNoventaCinco{}~ms e máximo \VEnBLatMax{}~ms. O cliente confirmou só 580 de 1.620 revisões. O DT-SCTR-01
+registra isso como NC-06 e pede para repetir o ensaio na rede física. A hipótese mais provável é a aba do navegador em
+segundo plano. Nesse caso o navegador limita o \cod{requestAnimationFrame}, e o ACK, que só sai depois do desenho
+(Código~\ref{cod:ack_raf}), atrasa. A métrica fez o que devia: mediu o que o operador veria, e não o que o servidor
+enviou. A apresentação repetiu o ensaio, como a NC-06 pede (Seção~\ref{sec:apresentacao}).
+
+\subsection{08/12: a apresentação}\label{sec:apresentacao}
+A apresentação usou os módulos reais dos colegas no switch: M1 (Heitor), M2 (Thiago), M4 (Anderson) e M5 (Gabriel). Só o
+M6 ficou simulado, no PC do M3 (Seção~\ref{sec:m6}). A sessão \cod{\VApSessao} ficou \VApUptimeMin{} minutos em serviço,
+\emph{sem nenhuma transição para DEGRADADO}. Ao final, a evidência foi exportada para
+\arq{evidencias/apresentacao-20261208.json} e \arq{apresentacao-20261208-snapshot.json}.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=0.2cm,font=\sffamily\tiny]
+  \fill[teal!10] (7.9,-0.12) rectangle (66.98,0.12);
+  \draw[muted,line width=0.8pt] (0,0) -- (70,0);
+  \foreach \m/\h in {0/13:20,10/13:30,20/13:40,30/13:50,40/14:00,50/14:10,60/14:20,70/14:30}{
+    \draw[muted] (\m,-0.12) -- (\m,0.12);
+    \node[text=muted,below=1pt] at (\m,-0.12) {\h};}
+  % acima
+  \foreach \m/\y/\a/\t in {4.95/1.75/west/{\textbf{13:24:56} M3 sobe: OPERACIONAL},
+                           7.90/0.95/west/{\textbf{13:27:54} M1: 3 MUs na tela em 84--86 ms},
+                           40.70/0.95/west/{\textbf{14:00:42} TRIP 50 + 50BF na Casa 3},
+                           65.05/1.75/east/{\textbf{14:25:03} TRIP 50 + 50BF},
+                           65.67/2.55/east/{\textbf{14:25:40} TRIP 50 + 50BF; Q3 segue FECHADA}}{
+    \draw[navy] (\m,0) -- (\m,\y);
+    \fill[navy] (\m,0) circle (1.6pt);
+    \node[anchor=south \a,inner sep=1pt,text=navy] at (\m,\y) {\t};}
+  % abaixo
+  \foreach \m/\y/\a/\t in {7.08/-1.05/west/{\textbf{13:27:04} 1º relatório do M4},
+                           9.33/-1.75/west/{\textbf{13:29:20} 1ª mensagem do M2},
+                           41.68/-1.05/west/{\textbf{14:01:41} M4: 1º evento novo (IED 2)},
+                           66.98/-1.75/east/{\textbf{14:26:59} último relatório do M4}}{
+    \draw[teal] (\m,0) -- (\m,\y);
+    \fill[teal] (\m,0) circle (1.6pt);
+    \node[anchor=north \a,inner sep=1pt,text=teal!70!black] at (\m,\y) {\t};}
+  \node[rotulo,anchor=west] at (70.6,0) {M3 segue\\até 86 min};
+\end{tikzpicture}
+\caption[Linha do tempo da apresentação]{Linha do tempo da apresentação, pelo diário do M3. A faixa marca o período com os
+módulos reais publicando. Acima, M3 e M2; abaixo, M4 e M2.}
+\label{fig:linha-apres}
+\end{figure}
+
+\subsubsection{Recepção e desempenho}
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.92\textwidth, height=4.6cm, xbar, bar width=9pt, xmode=log, log basis x=10,
+  xmin=10, xmax=1e6, y dir=reverse, ytick=data,
+  yticklabels from table={dados/recepcao.csv}{endpoint}, table/col sep=comma,
+  xlabel={datagramas recebidos (escala logarítmica)},
+  nodes near coords={\pgfmathprintnumber[fixed,precision=0]{\pgfplotspointmeta}},
+  point meta=rawx, every node near coord/.append style={font=\sffamily\tiny,text=navy,anchor=west},
+  xmajorgrids, grid style={rule!60}, axis y line*=left, axis x line*=bottom, enlarge y limits=0.15,
+  y tick label style={font=\sffamily\scriptsize}]
+\addplot[fill=teal!70,draw=teal] table[x=rx,y expr=\coordindex] {dados/recepcao.csv};
+\end{axis}
+\end{tikzpicture}
+\caption[Recepção por origem na apresentação]{Recepção por origem na apresentação. M1, M2 e M4 chegaram pela escuta
+tolerante (5001, 5002, 5004); o M5 e o M6 simulado, pela 5003. As 6 rejeições são todas do M2 (200/1 e 200/2).}
+\label{fig:recepcao}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Indicadores da sessão da apresentação}\label{tab:apres}
+\begin{tabularx}{\textwidth}{@{}L{6.2cm} r Y@{}}
+\toprule
+\textbf{Indicador} & \textbf{Valor} & \textbf{Referência} \\
+\midrule
+Datagramas recebidos (todas as portas) & \VApRxTotal & balanço por porta fecha \\
+Rejeitados & \VApRejTotal & 200/1 e 200/2 do M2 (NC-02) \\
+Descartes de fila & \VApDescartes & ocupação máxima da fila de telemetria: \VApFilaTelMax \\
+Ecos do próprio M3 descartados (5004) & \VApEco & antes da contagem \\
+Latência recepção $\rightarrow$ navegador, p50 / p95 / p99 & \VApLatPCinquenta{} / \VApLatPNoventaCinco{} / \VApLatPNoventaNove{} ms & meta p95 $\leq$ 500~ms (M3-RQ-02) \\
+Latência máxima & \VApLatMax{} ms & n = \VApLatN{} medições \\
+Incorporação das MUs na tela & \VApIncorpMin--\VApIncorpMax{} ms & desde a primeira medição válida \\
+\cod{supervisor\_state} enviados ao M4 & \VApTxMQuatro & 0 falhas, 0 perdidos na fila \\
+Relatórios do M4 recebidos & \VApMQuatroRecebidos & todos admitidos \\
+Datagramas CEP recebidos / versões montadas & \VApRxCep{} / \VApCepVersoes & 0 parciais, 0 expiradas \\
+Memória ao final & \VApMemoria{} MiB & históricos limitados \\
+Estado do serviço & OPERACIONAL & nenhuma degradação em \VApUptimeMin{}~min \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{destaque}[A meta de latência, medida na rede física e com navegador real]
+Na apresentação, cada uma das \VApLatN{} medições do M1 foi acompanhada até ser desenhada no navegador do operador. O p95
+foi de \textbf{\VApLatPNoventaCinco{}~ms}, abaixo da metade da meta de 500~ms. O valor bate com o modelo da
+Seção~\ref{sec:latencia}: espera uniforme de 0 a 200~ms pelo lote, mais cerca de 30~ms de desenho. Com isso, a ação
+corretiva da NC-06 (repetir o ensaio na rede física) está executada.
+\end{destaque}
+
+\subsubsection{Eventos do M4 ao longo da sessão}
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\textwidth, height=5.4cm, const plot, unbounded coords=jump,
+  xmin=0, xmax=70, ymin=0, ymax=14,
+  xtick={0,10,20,30,40,50,60,70}, xticklabels={13:20,13:30,13:40,13:50,14:00,14:10,14:20,14:30},
+  ylabel={eventos acumulados}, legend style={at={(0.02,0.97)},anchor=north west},
+  ymajorgrids, grid style={rule!60}, axis x line*=bottom, axis y line*=left]
+\addplot[navy,line width=1.2pt] table[x=min,y=total,col sep=comma] {dados/m4_serie.csv};
+\addplot[warn!90!black,line width=0.9pt] table[x=min,y=c2,col sep=comma] {dados/m4_serie.csv};
+\addplot[bad,line width=0.9pt,dashed] table[x=min,y=c3,col sep=comma] {dados/m4_serie.csv};
+\legend{total,condição 2 (Ia > 15 A),condição 3 (Ia > 20 A)}
+\foreach \x/\t in {40.70/{trip 1},65.05/{trips 2 e 3}}{
+  \edef\tmp{\noexpand\draw[muted,densely dotted] (axis cs:\x,0) -- (axis cs:\x,13.2);}\tmp}
+\node[font=\sffamily\tiny,text=muted,anchor=south east] at (axis cs:40.5,12.0) {trip 1 (14:00:42)};
+\node[font=\sffamily\tiny,text=muted,anchor=south east] at (axis cs:64.8,12.6) {trips 2 e 3};
+\end{axis}
+\end{tikzpicture}
+\caption[Acumulado de eventos do M4]{Eventos acumulados pelo M4 (Anderson), na hora de recepção do relatório no M3
+(\arq{dados/m4_serie.csv}). A condição 1 (Ia > 10~A) já chegou com 3 eventos e saiu do relatório às 13:44; os 3 continuam
+no total. Ao fim: 12 eventos, 6 no IED~2, 5 no IED~3 e 1 no IED~4.}
+\label{fig:m4-serie}
+\end{figure}
+
+O M4 publica um relatório a cada 0,5~s com o acumulado por condição e por IED. O M3 só registra \emph{mudanças} (o
+Código~\ref{cod:m4_changes} compara relatórios consecutivos), por isso as \VApMQuatroHistorico{} mudanças da sessão cabem
+num histórico pequeno. Os degraus coincidem com os trips do M2: as condições 2 e 3 sobem às 14:25:03 e às 14:25:40, nos
+mesmos segundos dos dois últimos trips, cada módulo com a sua lógica e os mesmos dados do M1.
+
+\subsubsection{O último trip, milissegundo a milissegundo}\label{sec:trip}
+A Figura~\ref{fig:seq-trip} reconstrói o trip das 14:25:40 com os carimbos de recepção do M3. Cada mensagem é uma linha
+do diário, das rejeições ou do registro do M2 na evidência.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\tiny]
+  \def\xa{0} \def\xb{2.95} \def\xc{6.15} \def\xd{9.35} \def\xe{12.2}
+  \foreach \x/\t in {\xa/{M2 (Thiago)\\192.168.0.2},\xe/{M4 (Anderson)\\192.168.0.4}}{
+    \node[bloco,minimum width=2.3cm] at (\x,0.55) {\t};}
+  \node[bloco,minimum width=2.3cm,draw=teal,fill=teal!12] at (\xb,0.55) {M3: escuta\\tolerante :5002};
+  \node[bloco,minimum width=2.3cm,draw=teal,fill=teal!12] at (\xc,0.55) {M3: estado\\e tela};
+  \node[externo,minimum width=2.3cm] at (\xd,0.55) {M6 simulado\\:5006 (PC do M3)};
+  \foreach \x in {\xa,\xb,\xc,\xd,\xe}{\draw[rule,line width=1pt] (\x,0) -- (\x,-7.2);}
+  % tempos
+  \foreach \y/\t in {-0.7/.542,-1.5/.542,-3.4/.642,-4.2/.643,-6.6/.824}{
+    \node[font=\ttfamily\tiny,text=muted,anchor=east] at (-0.2,\y) {14:25:40\t};}
+  \draw[decorate,decoration={brace,amplitude=3pt,mirror},muted] (-1.95,-1.5) -- node[left=2pt,align=right,text=muted]{100 ms\\(50BF)} (-1.95,-3.4);
+  % 200/1
+  \draw[->,bad,line width=0.7pt] (\xa,-0.7) -- node[above,pos=0.45,text=bad]{200/1 DJ-03, comando 1} (\xb-0.08,-0.7);
+  \node[text=bad,font=\sffamily\bfseries\small] at (\xb,-0.7) {$\times$};
+  \node[anchor=west,text=bad,fill=white,inner sep=1pt] at (\xb+0.15,-0.7) {recusado: \texttt{uri\_desconhecida} (destino correto: :5006)};
+  % 200/3
+  \draw[->,navy,line width=0.7pt] (\xa,-1.5) -- node[above,pos=0.3]{200/3 INICIO\_CURTO\_50, fase A, 53,58 A} (\xc,-1.5);
+  \node[estadoBad,anchor=west,minimum width=0pt,minimum height=5mm,font=\sffamily\tiny\bfseries] at (\xc+0.15,-1.5) {TRIP ligado (Casa 3)};
+  % M6 recebe nada
+  \node[rotulo,text=muted,align=center,fill=white] at (\xd,-2.45) {nenhuma ordem\\de abertura recebida};
+  % 200/4 e 200/2
+  \draw[->,navy,line width=0.7pt] (\xa,-3.4) -- node[above,pos=0.3]{200/4 FALHA\_MECANICA\_50BF} (\xc,-3.4);
+  \node[estadoWarn,anchor=west,minimum width=0pt,minimum height=5mm,font=\sffamily\tiny\bfseries] at (\xc+0.15,-3.4) {alarme 50BF aberto};
+  \draw[->,bad,line width=0.7pt] (\xa,-4.2) -- node[above,pos=0.45,text=bad]{200/2 DJ-MONTANTE} (\xb-0.08,-4.2);
+  \node[text=bad,font=\sffamily\bfseries\small] at (\xb,-4.2) {$\times$};
+  \node[anchor=west,text=bad,fill=white,inner sep=1pt] at (\xb+0.15,-4.2) {recusado: \texttt{uri\_desconhecida}};
+  % estado periódico do M6
+  \draw[->,teal,dashed,line width=0.7pt] (\xd,-5.3) -- node[above,text=teal!70!black]{\texttt{switch\_state}: Q3 FECHADA} node[below,text=teal!70!black]{a cada 1 s} (\xc,-5.3);
+  \node[anchor=east,text=navy,font=\sffamily\tiny\bfseries] at (\xc-0.1,-5.75) {tela: Q3 FECHADA};
+  % M4
+  \draw[->,navy,line width=0.7pt] (\xe,-6.6) -- node[above,pos=0.5,fill=white,inner sep=1pt]{relatório: condições 2 e 3 ativas no IED 3} (\xc,-6.6);
+\end{tikzpicture}
+\caption[Sequência do trip das 14:25:40]{Sequência do último trip da apresentação, com os horários de recepção no M3. A
+ordem de abertura (200/1) foi para a porta do M3 e não para o M6 (NC-02). O M2 detectou em 100~ms que o disjuntor não
+abriu (50BF). A tela mostrou TRIP, alarme e Q3 FECHADA ao mesmo tempo, sem contradição.}
+\label{fig:seq-trip}
+\end{figure}
+
+O que a sequência mostra sobre o M3:
+
+\begin{itemize}
+  \item \textbf{O trip não foi confundido com abertura.} O M3 ligou o TRIP da Casa~3 em 1~ms e manteve Q3 FECHADA, porque
+        a posição só vem do M6. O alarme 50BF do próprio M2, 100~ms depois, confirmou que o disjuntor não abriu. Se o M3
+        deduzisse a posição pelo trip, a tela teria mostrado uma chave aberta que não abriu (Figura~\ref{fig:ui-supervisao}).
+  \item \textbf{A mensagem fora de lugar foi recusada e explicada.} A 200/1 chegou à porta errada e foi recusada com
+        código, origem e tamanho (138~B), sem afetar o resto. O operador viu a causa no Diagnóstico durante a
+        apresentação.
+  \item \textbf{Os módulos concordam.} O M2 (trip 50 a 53,58~A) e o M4 (condições Ia~>~15 e Ia~>~20 ativas no IED~3)
+        chegaram, cada um com a sua lógica, à mesma conclusão sobre a corrente do M1, com 282~ms de diferença na chegada.
+\end{itemize}
+
+O mesmo padrão aparece nos dois trips anteriores (14:00:42 e 14:25:03). Nesses dois houve \cod{FIM\_EVENTO} 15 e 8~s
+depois, respectivamente, com o texto do M2 \enquote{Retaguarda DJ-MONTANTE abriu: corrente nula na MU~3}. No último, não houve fim antes de
+o M1 parar de publicar.
+
+\subsubsection{Qualidade dos dados recebidos}
+\paragraph{Perdas antes do M3.} O relatório do M4 tem número de sequência. Entre o primeiro e o último relatório, a
+sequência avançou \VApMQuatroSeq{}, e chegaram \VApMQuatroRecebidos{} (\VApMQuatroPerc\,\%), com \VApMQuatroLacunas{}
+números faltando. As MUs do M1 também têm \cod{seq} (Tabela~\ref{tab:mus-apres}). Esses números não chegaram ao M3, mas a
+perda não aconteceu dentro dele:
+
+\begin{itemize}
+  \item os contadores UDP do kernel do PC do M3 (\cod{/proc/net/snmp}, desde a partida às 13:20) mostraram
+        \cod{InErrors = 0} e \cod{RcvbufErrors = 0}, ou seja, nenhum datagrama descartado por buffer cheio;
+  \item as portas tolerantes, por onde chegaram o M1 e o M4, têm 208~KiB de buffer, e a 5003 e o CEP têm 8~MiB; com
+        \cod{RcvbufErrors = 0}, nenhum chegou a encher. A fila de telemetria do M3 teve ocupação máxima de \VApFilaTelMax{} item;
+  \item não houve descarte em nenhuma fila do M3.
+\end{itemize}
+
+As lacunas, portanto, ocorreram no emissor ou no caminho até o PC do M3. O M3 não as esconde. Elas aparecem no Diagnóstico
+como contadores, e a idade de cada medição continua visível na tela.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{MUs do M1 na apresentação (origem 192.168.0.11, porta 5001)}\label{tab:mus-apres}
+\begin{tabularx}{\textwidth}{@{}l r r r Y@{}}
+\toprule
+\textbf{MU} & \textbf{Medições aceitas} & \textbf{Números de \cod{seq} ausentes} & \textbf{Recomeços de \cod{seq}} & \textbf{Vínculo e último valor} \\
+\midrule
+\cod{g1-mu-002} & 21.952 & 1.158 (5,0\,\%) & 1 & Casa 2; 10,03~A \\
+\cod{g1-mu-003} & \VApMUtresAceitas & 330 (0,3\,\%) & 1 & Casa 3; 20,05~A, \cod{pickup\_ativo} \\
+\cod{m1-idmu-4} & 17.082 & 325 (1,9\,\%) & 1 & sem vínculo no catálogo; 9,99~A \\
+\bottomrule
+\end{tabularx}
+\par\smallskip{\footnotesize\color{muted} O recomeço de contagem (\cod{seq} menor que o último menos 100) é compatível com um
+reinício do programa do M1 (\arq{backend/adapters/profiles.py:67--82}).}
+\end{table}
+
+\paragraph{Carimbos de tempo.} O \cod{timeStamping} do M2 chegou três horas à frente do UTC: o trip das 14:25:40 (17:25:40Z)
+veio com \cod{2026-12-08T20:25:40.570Z}. O DT-SCTR-01 registra a heterogeneidade dos carimbos como NC-09. No M3, isso não
+afetou nada: todo dado é ordenado pela hora de recepção no relógio do M3 (\cod{ref\_tempo = recepcao\_m3}), e o carimbo do
+emissor fica guardado só como informação (\cod{tempo\_m2}). É o princípio P7 aplicado entre módulos: o M3 ordena e mede
+tudo no próprio relógio e não mistura o relógio de outro emissor.
+
+\begin{destaque}[O que a apresentação comprovou]
+\begin{itemize}
+  \item Integração com os quatro módulos reais, numa rede física, durante \VApUptimeMin{} minutos, sem degradação nem
+        descarte.
+  \item A meta de latência atendida com navegador real e n~= \VApLatN{} (p95 = \VApLatPNoventaCinco{}~ms).
+  \item O princípio P5 (\enquote{trip não é posição}) confirmado por um caso real, com o 50BF do M2 como prova independente.
+  \item A escuta tolerante absorvendo a divergência de portas, e a rejeição explicada como ferramenta de depuração do
+        grupo.
+\end{itemize}
+\end{destaque}

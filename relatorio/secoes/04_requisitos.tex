@@ -1,0 +1,80 @@
+% ------------------------------------------------------------------ 3 Requisitos
+\section{Requisitos e rastreabilidade}\label{sec:requisitos}
+
+\subsection{Do enunciado ao teste}
+Cada requisito do memorial tem um caso de verificação com o mesmo número (RF~$\rightarrow$~VD, RI~$\rightarrow$~VI,
+RQ~$\rightarrow$~VQ). A Tabela~\ref{tab:rastreabilidade} fecha o ciclo: requisito, onde está no código, quantos testes
+automatizados o verificam na campanha de 08/12 e qual evidência de ensaio o confirma com os módulos reais.
+
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}L{1.75cm} L{4.0cm} L{4.6cm} c L{3.6cm}@{}}
+\caption{Matriz de rastreabilidade: requisito, código, testes e evidência}\label{tab:rastreabilidade}\\
+\toprule
+\textbf{Requisito} & \textbf{O que exige} & \textbf{Onde está no código} & \textbf{Testes} & \textbf{Evidência com o grupo} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Requisito} & \textbf{O que exige} & \textbf{Onde está no código} & \textbf{Testes} & \textbf{Evidência com o grupo} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{5}{@{}l}{\cellcolor{ice}\sffamily\scriptsize\bfseries\color{navy} Funcionais (escopo do enunciado)}\\*
+RF-01/02 & Inventário de MUs e um gráfico por MU & \arq{measurements.py:152} (\cod{Inventory}); \arq{Medicoes.jsx:20} (\cod{MuChart}) & 2 & 3 MUs do M1 real, \VApRxMUm{} medições \\
+RF-03/04 & Nova MU aparece sozinha & \arq{measurements.py:166} (\cod{apply} devolve \cod{criada}); incorporação medida em \arq{coordinator.py:1119} & 3 & MU nova na tela em \VApIncorpMin{} a \VApIncorpMax{}~ms \\
+RF-05/06 & Unifilar com últimos valores & \arq{catalog.py:22}; \arq{Supervisao.jsx:121} (\cod{Unifilar}) & 1 & Figura~\ref{fig:ui-supervisao} \\
+RF-07 & Estado aberto/fechado do M6 & \arq{switching.py:136} (\cod{apply\_state}) & 3 & \VApRxPrincipal{} estados do M6 simulado \\
+RF-08 & Abrir/fechar pelo M3 & \arq{coordinator.py:758} (\cod{request\_command}); \arq{switching.py:234} & 4 & Demonstração simulada (Seção~\ref{sec:m6}) \\
+RF-09/10 & Mapa dos eventos do M5 & \arq{cep.py:60}; \arq{Mapa.jsx} & 1 & \VApCepAlarmesAtivos{} alarmes, \VApCepCasas{} casas no mapa \\
+\multicolumn{5}{@{}l}{\cellcolor{ice}\sffamily\scriptsize\bfseries\color{navy} Integração}\\*
+RI-01 & Catálogo MU--ativo--chave--posição & \arq{catalog.py:22}; \arq{config/catalog.demo.json} & 2 & \cod{m1-idmu-4} sinalizada como \enquote{vínculo pendente} \\
+RI-02 & Perfis para JSON externo & \arq{profiles.py} (M1:28, M2:189, M4:265); \arq{m6_tr06.py:32} & 6 & 0 rejeições de M1, M4 e M5 \\
+RI-03 & Proteção separada da posição & \arq{supervision.py:71} (\cod{apply\_m2}) & 2 & \VApTrips{} trips com Q3 FECHADA (correto) \\
+RI-04 & Estado consolidado ao M4 & \arq{coordinator.py:709} (\cod{\_project\_m4}) & 1 & \VApTxMQuatro{} enviados, 0 falhas \\
+RI-05 & Comando, aceite e estado independentes & \arq{switching.py:170--357} & 26 & Ack 21~ms, estado 306~ms (simulado) \\
+RI-06 & Simuladores de cada papel & \arq{simulators/} (M1, M2, M4, M5, M6, TR-06) & 8 & Demonstração local completa \\
+RI-07 & Montagem e ciclo de vida CEP & \arq{cep_ingress.py:28}; \arq{cep.py} & 14 & \VApCepVersoes{} versões, 0 parciais, 0 expiradas \\
+RI-08 & Parametrização 100/11 & \arq{supervision.py:206} (\cod{ParameterBoard}) & 3 & 07/12: 4 enviados, 2 reconhecidos em 4,3 e 6,3~ms \\
+\multicolumn{5}{@{}l}{\cellcolor{ice}\sffamily\scriptsize\bfseries\color{navy} Qualidade}\\*
+RQ-01 & Entrada inválida rejeitada sem parar & \arq{strict_json.py:54} (\cod{loads\_strict}) & 51 & Rejeições com motivo; serviço OPERACIONAL o tempo todo \\
+RQ-02 & p95 recepção $\rightarrow$ tela $\le$ 500~ms & \arq{connection.js:19}; \arq{coordinator.py:1119} & 2 & p95 de \VApLatPNoventaCinco{}~ms, n~=~\VApLatN{} \\
+RQ-03 & Recursos finitos & \arq{coordinator.py:321} (\cod{\_admit}); limites em \arq{config/network.*.json} & 12 & 0 descartes; \VApMemoria{}~MiB \\
+RQ-04 & Estados distintos e legíveis & \arq{frontend/src/styles.css}; \arq{icons.jsx} & 1 & Telas da Seção~\ref{sec:ihm} \\
+RQ-05 & Semântica de medição (RMS, A, tempo) & \arq{profiles.py:134} (perfil em mA); \arq{measurements.py:23} & 1 & Proveniência por MU no diagnóstico \\
+RQ-06 & Evidência reproduzível & \arq{scripts/}; \arq{README.md}; \cod{GET /api/evidence} & insp. & Este relatório (Apêndice~\ref{ap:execucao}) \\
+\end{longtable}
+}
+
+Os caminhos omitem o prefixo \arq{backend/} ou \arq{frontend/src/} quando não há ambiguidade. Os 47 testes da categoria
+\enquote{outros} cobrem o que entrou depois do memorial: o perfil M2 v0.2 e a arbitragem do trip, o relatório do M4
+(duplicado, fora de ordem, lacuna e reinício), a tabela de portas do grupo, o formato TR-06 e o perfil CEP 0.5, inclusive
+um alarme de 20.000 casas montado de ponta a ponta.
+
+\subsection{Requisitos temporais}
+Os requisitos de tempo do M3 nascem da função de supervisão, e não da proteção. O M3 não está na malha de trip
+(Seção~\ref{sec:intro}), então nenhum requisito seu é de tempo real crítico. Os prazos são de \emph{tempo real brando}:
+perder um prazo degrada a utilidade da informação, mas não causa dano físico. A Tabela~\ref{tab:prazos} lista os prazos,
+de onde cada um vem e onde está no código.
+
+\begin{table}[H]
+\centering\small
+\caption{Prazos e limites temporais do M3}\label{tab:prazos}
+\begin{tabularx}{\textwidth}{@{}L{4.2cm} r Y@{}}
+\toprule
+\textbf{Parâmetro} & \textbf{Valor} & \textbf{Origem e uso} \\
+\midrule
+Recepção $\rightarrow$ tela (p95) & 500~ms & M3-RQ-02. Meta de percepção do operador; medida por ACK do navegador (Seção~\ref{sec:latencia}). \\
+Lote de atualização da tela & 200~ms & \cod{ui\_update\_ms}. Agrupa as mudanças em uma revisão; limita o tráfego WebSocket a 5 deltas/s. \\
+Ciclo dos temporizadores & 50~ms & \arq{runtime.py:130}. Resolução dos prazos de comando, qualidade e resumo ao M4. \\
+Idade máxima da telemetria & 250~ms & \cod{telemetry\_max\_age\_ms}. Medição mais velha que isso na fila é descartada e contada. \\
+Prazo de aceite do M6 & 1~s & \cod{ack\_wait\_ms}. Sem aceite, o comando vai para \cod{unconfirmed}. \\
+Prazo de estado do M6 & 2~s & \cod{state\_wait\_ms}. Sem estado correlacionado, o comando vai para \cod{unconfirmed}. \\
+MU ou chave desatualizada & 2~s & \cod{state\_stale\_ms}. Sem mensagem válida, a qualidade cai; a posição não muda. \\
+Recuperação do serviço & 10~s & \arq{coordinator.py:41}. Uma causa de degradação sem reincidência nesse intervalo é encerrada. \\
+Resumo ao M4 & 1~s & \cod{m4\_summary\_period\_ms}. Além do envio imediato a cada mudança. \\
+Montagem CEP por inatividade & 1~s & \cod{assembly\_timeout\_seconds}. Mensagem incompleta vira versão parcial ou expira. \\
+Sincronização CEP & 25~s & Sem manifesto \cod{SESSAO\_CEP}, a sincronização é sinalizada como degradada; alarmes preservados. \\
+\bottomrule
+\end{tabularx}
+\end{table}

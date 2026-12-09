@@ -1,0 +1,69 @@
+% ------------------------------------------------------------------ Apêndice B Mapa do código
+\section{Mapa do código}\label{ap:codigo}
+
+O código segue as camadas da Seção~\ref{sec:arquitetura}. O domínio não conhece rede nem formato de mensagem, e os
+adaptadores não alteram estado. A Tabela~\ref{tab:mapa} lista os arquivos com o tamanho em linhas no commit \commit.
+
+{\small
+\begin{longtable}{@{}L{4.4cm} r L{10.0cm}@{}}
+\caption{Arquivos do M3 e responsabilidade de cada um}\label{tab:mapa}\\
+\toprule
+\textbf{Arquivo} & \textbf{Linhas} & \textbf{Responsabilidade} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Arquivo} & \textbf{Linhas} & \textbf{Responsabilidade} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{3}{@{}l}{\textbf{\sffamily backend/ \textmd{(entrada e execução)}}} \\*
+\arq{__main__.py} & 46 & Linha de comando (\cod{--config}, \cod{--abrir}, \cod{--m6-tr06}). \\
+\arq{settings.py} & 83 & Leitura e validação da configuração. \\
+\arq{runtime.py} & 376 & Sockets, tarefas asyncio, processo CEP, despacho por prioridade (Tabela~\ref{tab:tarefas}). \\
+\multicolumn{3}{@{}l}{\textbf{\sffamily backend/application/}} \\*
+\arq{coordinator.py} & 1.183 & Coordenador, único dono do estado: admissão, filas, serviço, comandos, saída ao M4, revisões e latência. \\
+\multicolumn{3}{@{}l}{\textbf{\sffamily backend/domain/}} \\*
+\arq{catalog.py} & 109 & Catálogo MU–ativo–chave; MU nova fica com vínculo pendente. \\
+\arq{measurements.py} & 231 & Inventário de MUs, séries RMS com projeção limitada, qualidade temporal. \\
+\arq{switching.py} & 360 & Posição das chaves e máquina do comando (Figura~\ref{fig:fsm-comando}). \\
+\arq{supervision.py} & 358 & Proteção do M2, alarmes 200/4, parametrização 100/11. \\
+\arq{m4_report.py} & 135 & Último relatório do M4 por origem e mudanças entre relatórios. \\
+\arq{cep.py} & 303 & Ciclo de vida dos alarmes CEP por produtor, sessão e ocorrência. \\
+\multicolumn{3}{@{}l}{\textbf{\sffamily backend/adapters/}} \\*
+\arq{strict_json.py} & 80 & Parser JSON estrito (Código~\ref{cod:parser_estrito}). \\
+\arq{udp.py} & 153 & Receptor UDP asyncio e deduplicação entre portas. \\
+\arq{profiles.py} & 323 & Perfis do M1 (Heitor), do M2 (URI) e do M4. \\
+\arq{canonical.py} & 250 & Envelope SCTR-JSON 1.0 (M6 simulado e saída ao M4). \\
+\arq{m6_tr06.py} & 127 & Perfil TR-06 (\cod{CMD\_CHAVE} e \cod{EST\_CHAVE}). \\
+\arq{cep_wire.py} & 444 & Validação e montagem das partes CEP. \\
+\arq{cep_ingress.py} & 220 & Processo CEP dedicado (ADR-09). \\
+\arq{api.py} & 203 & HTTP e WebSocket (FastAPI), só em loopback. \\
+\multicolumn{3}{@{}l}{\textbf{\sffamily frontend/src/ \textmd{(React)}}} \\*
+\arq{App.jsx} & 124 & Raiz; ACK após a pintura (Código~\ref{cod:ack_raf}). \\
+\arq{connection.js} & 85 & Canal WebSocket e sua máquina de estados (Figura~\ref{fig:fsm-ui}). \\
+\arq{store.js} & 237 & Aplicação de snapshot e deltas por revisão. \\
+\arq{format.jsx}, \arq{icons.jsx}, \arq{apresentacao.js}, \arq{main.jsx} & 204 & Formatos, ícones SVG, modo apresentação e montagem da página. \\
+\multicolumn{3}{@{}l}{\textbf{\sffamily frontend/src/components/}} \\*
+\arq{Supervisao.jsx} & 396 & Unifilar gerado do catálogo e cartão de comando. \\
+\arq{OrigemM6.jsx} & 188 & Troca de cada chave entre o M6 de partida e um M6 externo TR-06. \\
+\arq{Medicoes.jsx} & 228 & Gráficos RMS por MU (ECharts). \\
+\arq{Protecao.jsx} & 183 & Avisos e alarmes do M2, formulário 100/11. \\
+\arq{EventosM4.jsx} & 369 & Indicadores e gráficos dos eventos do M4. \\
+\arq{Mapa.jsx} & 394 & Mapa dos alarmes CEP (Leaflet em Canvas). \\
+\arq{Diagnostico.jsx} & 147 & Balanço por porta, filas, latência e exportação de evidência. \\
+\arq{Header.jsx} & 83 & Cabeçalho com o estado do serviço. \\
+\multicolumn{3}{@{}l}{\textbf{\sffamily simulators/ \textmd{(processos separados)}}} \\*
+\arq{m1_mu.py} & 168 & MUs nos formatos SCTR-JSON, do Heitor e em mA. \\
+\arq{m2_protecao.py} & 243 & Proteção 50/51 com curva IEC, 200/1--200/4, 100/11 e TRIP 101/1 para o TR-06. \\
+\arq{m4_consumidor.py} & 101 & Consumidor e validador do que chega ao M4, com relatório de eventos. \\
+\arq{m5_cep.py}, \arq{cep_codec.py} & 327 & Gerador CEP com corte em partes e perda injetável. \\
+\arq{m6_chaves.py} & 276 & M6 SCTR-JSON com falhas injetáveis (Código~\ref{cod:m6_sim}). \\
+\arq{m6_tr06.py} & 164 & Atuador TR-06 com bloqueio por trip. \\
+\multicolumn{3}{@{}l}{\textbf{\sffamily Verificação, configuração e documentação}} \\*
+\arq{tests/} & 2.965 & 16 arquivos, \VTsPassaram{} casos de teste (pytest), por caso de verificação. \\
+\arq{scripts/} & 687 & Instalação, demonstração, testes, ensaio de carga e relatório de testes (Linux e Windows). \\
+\arq{config/} & — & Configurações local e de rede, catálogo e perfis declarativos (M2, M5). \\
+\arq{memorial/} & — & Memorial MEM-M3-001 em LaTeX, contratos, JSON Schema e exemplos. \\
+\end{longtable}
+}

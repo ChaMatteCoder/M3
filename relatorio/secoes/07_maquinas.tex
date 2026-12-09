@@ -1,0 +1,200 @@
+% ------------------------------------------------------------------ 6 Máquinas de estado
+\section{Máquinas de estado}\label{sec:maquinas}
+
+As máquinas de estado do M3 foram especificadas no memorial (diagramas~02 a~07 em \arq{memorial/diagramas/}) antes da
+implementação. Depois, no documento técnico do sistema (DT-SCTR-01~\cite{dtsctr}), o Anderson redesenhou a máquina do serviço
+(Figura~6.2 do DT-SCTR-01) e a do comando de chave (Figura~6.3) a partir do comportamento implementado, além das máquinas dos
+outros módulos. Os desenhos dele são claros e foram adotados aqui como referência. Cada máquina foi redesenhada com uma
+camada a mais: \textbf{cada transição traz o arquivo e a linha que a implementa}, em \textcolor{teal}{\texttt{verde-azulado}}.
+Assim, quem lê pode conferir no código cada seta do diagrama.
+
+Convenção (a mesma do DT-SCTR-01): \emph{evento [guarda] / ação}; estado de operação normal em verde, de alerta em laranja
+e de falha em vermelho.
+
+\newcommand{\tlr}[1]{{\ttfamily\fontsize{5.9}{6.6}\selectfont\color{teal}#1}}
+\newcommand{\tl}[2]{#1\\[-1pt]\tlr{#2}}
+
+\subsection{Serviço}
+O estado do serviço decide se o M3 aceita comandos, ajustes e se publica ao M4. Só em OPERACIONAL e DEGRADADO
+(\cod{accepting}, \arq{coordinator.py:286}).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\tiny]
+  \node[estado] (ini) at (0,0) {INICIALIZANDO};
+  \node[estadoOk,minimum width=24mm] (op) at (5.3,0) {OPERACIONAL};
+  \node[estadoWarn] (deg) at (10.6,0) {DEGRADADO};
+  \node[estadoBad,align=center] (fal) at (0,-3.3) {FALHA DE\\CONFIGURAÇÃO};
+  \node[estado] (enc) at (7.95,-3.3) {ENCERRANDO};
+  \node[estado] (par) at (12.9,-3.3) {PARADO};
+  \draw[trans] (0,1.35) -- node[right,align=left,pos=0.35]{\tl{partida}{coordinator.py:113}} (ini);
+  \draw[trans] (ini) -- node[above,align=center]{\tl{start() [config.\ válida]}{coordinator.py:270--275}} (op);
+  \draw[trans] (ini) -- node[right,align=left]{\tl{catálogo inválido}{coordinator.py:251--252}} (fal);
+  \draw[trans,bend left=25] (op) to node[above,align=center]{\tl{degrade(causa) / registra a causa}{coordinator.py:289--299}} (deg);
+  \draw[trans,bend left=25] (deg) to node[below,align=center]{\tl{causas inativas há 10 s}{tick, coordinator.py:691--696}} (op);
+  \draw[trans] (op) -- node[left,align=right,pos=0.6]{\tl{stop() / registra comandos\\sem conclusão}{coordinator.py:277--283}} (enc);
+  \draw[trans] (deg) -- node[right,align=left,pos=0.6]{\tl{stop()}{coordinator.py:277}} (enc);
+  \draw[trans] (enc) -- node[below,align=center]{\tl{recursos liberados}{runtime.py:296}} (par);
+\end{tikzpicture}
+\caption[Máquina de estados do serviço]{Máquina de estados do serviço, com a linha que implementa cada transição. Baseada na
+Figura~6.2 do DT-SCTR-01 (Anderson). Comandos, ajustes e saída ao M4 só ocorrem em OPERACIONAL e DEGRADADO.}
+\label{fig:fsm-servico}
+\end{figure}
+
+\trecho{servico}{Transições do serviço: partida, parada, degradação e recuperação verificada}
+
+Duas escolhas merecem nota. Primeiro, DEGRADADO não é falha: o M3 continua operando e aceitando comandos, mas avisa que
+alguma coisa foi perdida (fila cheia, porta indisponível, saída ao M4 incompleta). Cada causa fica registrada com instante,
+detalhe e número de ocorrências. Segundo, a volta a OPERACIONAL exige 10~s \emph{sem reincidência} da causa
+(\cod{DEGRADATION\_HOLD\_S}, linha~41). Sem essa histerese, uma fila que enche a cada 2~s faria o estado oscilar e esconderia
+o problema. É o mesmo raciocínio da histerese de 2\,\% que o Anderson usou nas condições do M4.
+
+\subsection{Comando de chave}
+O comando é a máquina mais delicada do M3, porque envolve outro equipamento e uma rede sem garantia de entrega. A regra que a
+organiza é: \textbf{comando enviado não é posição}. O ciclo só termina com sucesso (\cod{state\_observed}) quando chega um
+estado do M6 correlacionado ao comando e compatível com a ação.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\tiny]
+  \node[circle,fill=navy,inner sep=2pt,label={[font=\sffamily\tiny,text=navy]above:pedido}] (in) at (-1.2,0) {};
+  \node[estado] (req) at (1.3,0) {requested};
+  \node[estado] (sent) at (5.2,0) {sent};
+  \node[estado] (acc) at (9.1,0) {accepted};
+  \node[estadoOk,minimum width=22mm] (obs) at (13.0,0) {state\_observed};
+  \node[estadoBad,align=center,minimum width=22mm] (blk) at (1.3,-3.3) {recusado\\sem envio};
+  \node[estadoBad] (rej) at (5.2,-3.3) {rejected};
+  \node[estadoWarn] (unc) at (9.1,-3.3) {unconfirmed};
+  \draw[trans] (in) -- (req);
+  \node[align=center,anchor=north] at ($(in)!0.5!(req.west)+(0,-0.12)$) {\tl{validações\\OK}{:249--266}};
+  \draw[trans] (in) |- (blk);
+  \node[align=left,anchor=west] at (-1.1,-1.75) {\tl{trip\_protecao\_ativo,\\comando\_pendente...}{coordinator.py:769}\\[-1pt]\tlr{switching.py:236--248}};
+  \draw[trans] (req) -- node[above,align=center]{\tl{transmitido}{switching.py:267}} (sent);
+  \draw[trans] (req.south east) to[out=-75,in=180] node[pos=0.42,sloped,below,align=center]{\tl{falha local}{switching.py:273}} (rej.west);
+  \draw[trans] (sent) -- node[above,align=center]{\tl{aceite do M6}{switching.py:320}} (acc);
+  \draw[trans] (acc) -- node[above,align=center]{\tl{compatível}{switching.py:208}} (obs);
+  \draw[trans,bend left=24] (sent) to node[above,align=center]{\tl{estado correlacionado (TR-06: eco do idRequisicao)}{switching.py:176--181, 208}} (obs);
+  \draw[trans] (sent) -- node[left,align=right,pos=0.3]{\tl{recusa ou\\bloqueadaTrip}{switching.py:306--316}\\[-1pt]\tlr{switching.py:182--191}} (rej);
+  \draw[trans] (sent) -- node[below=5pt,sloped,align=center,pos=0.45]{\tl{1 s sem aceite}{switching.py:338--341}} (unc);
+  \draw[trans] (acc) -- node[left,align=right,pos=0.25]{\tl{2 s sem estado\\ou divergente}{switching.py:342--345}\\[-1pt]\tlr{switching.py:221--224}} (unc);
+  \draw[trans] (unc) -- node[anchor=north west,align=left,pos=0.42]{\tl{estado compatível\\tardio (late)}{switching.py:203--208}} (obs);
+\end{tikzpicture}
+\caption[Máquina de estados do comando de chave]{Ciclo de vida de um comando de chave: um comando pendente por chave e
+nenhuma retransmissão automática. Baseado na Figura~6.3 do DT-SCTR-01 (Anderson), com a linha de cada transição.}
+\label{fig:fsm-comando}
+\end{figure}
+
+A primeira parte do ciclo acontece na aplicação, antes de qualquer transmissão. É aqui que fica a arbitragem com a proteção:
+
+\trecho{request_command}{Solicitação de comando: arbitragem com o trip, registro, transmissão única}
+
+As linhas~765--771 implementam a regra combinada com o M2 em 05/12: \textbf{com a proteção em trip na MU associada à chave,
+FECHAR é recusado sem envio}; ABRIR é sempre permitido. A regra fica no M3 porque o M6 não recebe o fim do evento de
+proteção (\cod{FIM\_EVENTO} vai ao M3, e não ao M6). Sem ela, um operador poderia religar uma carga em curto.
+
+\trecho{sw_request}{Validações do pedido e passagem a sent}
+\trecho{sw_reconcile}{Conciliação do estado recebido com o comando: sucesso, sucesso tardio ou divergência}
+\trecho{sw_tick}{Prazos locais: 1 s para o aceite, 2 s para o estado, sem retransmissão}
+
+O comportamento nos casos difíceis foi pensado um a um, e cada caso tem teste (26 testes em VI-05):
+\begin{itemize}
+  \item \textbf{Prazo vencido não cancela nada.} Um datagrama enviado não pode ser \enquote{desenviado}. Quando o prazo
+        local vence, o comando vai a \cod{unconfirmed} e a nota diz isso explicitamente (linha~351): a atuação pode
+        acontecer depois.
+  \item \textbf{Sucesso tardio é registrado como tardio.} Um estado compatível que chega depois do prazo leva o comando a
+        \cod{state\_observed} com a marca \cod{late} (linhas~203--205).
+  \item \textbf{Posição compatível sem correlação não é sucesso.} Se a chave aparece na posição pedida, mas o estado não
+        cita o comando, a nota registra que a causalidade não foi comprovada (linhas~347--350).
+  \item \textbf{Feedback simulado é dito como tal.} Se o retorno não vem de um sensor de contato
+        (\cod{feedback != "contact\_sensor"}), a nota avisa que não é medição mecânica independente (linhas~214--215). O M6
+        simulado sempre declara \cod{feedback: simulated}.
+  \item \textbf{Retornos contraditórios ficam visíveis.} Uma rejeição depois de um estado compatível, ou o contrário, não
+        apaga o primeiro resultado; vira nota de \enquote{retornos contraditórios do M6} (linhas~197--200 e~307--309).
+\end{itemize}
+
+\subsection{Qualidade de MU e de chave}
+Qualidade e posição são coisas diferentes no M3. A qualidade diz se a informação é atual; a posição diz o que o M6 informou
+por último.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\tiny]
+  \node[estado] (d) at (0,0) {desconhecido};
+  \node[estadoOk] (a) at (5,0) {atual};
+  \node[estadoWarn] (s) at (10,0) {desatualizado};
+  \draw[trans] (-1.9,0) -- (d);
+  \draw[trans] (d) -- node[above,align=center]{\tl{1ª mensagem válida}{measurements.py:216 · switching.py:164}} (a);
+  \draw[trans,bend left=20] (a) to node[above,align=center]{\tl{2 s sem mensagem válida}{measurements.py:224 · switching.py:355}} (s);
+  \draw[trans,bend left=20] (s) to node[below,align=center]{\tl{nova mensagem válida}{measurements.py:216 · switching.py:164}} (a);
+  \node[draw=rule,fill=ice,rounded corners=2pt,align=left,font=\sffamily\tiny,text=navy,anchor=north] at (5,-1.25)
+    {A posição da chave muda \textbf{só} com estado do M6 (\texttt{switching.py:154}).\\
+     Comando, trip do M2 e silêncio \textbf{não} mudam a posição: o silêncio muda a qualidade (linha 356).};
+\end{tikzpicture}
+\caption[Máquina de qualidade de MU e de chave]{Qualidade de MU e de chave. Baseada na Seção~6.4.4 do DT-SCTR-01.}
+\label{fig:fsm-qualidade}
+\end{figure}
+
+\trecho{qualidade_mu}{Qualidade da MU: desatualizada depois de 2 s sem recepção válida}
+
+Um estado de chave atrasado (sequência menor ou igual à última da mesma sessão) também não regride a posição: ele só é
+conciliado com o histórico do comando (\arq{switching.py:144--147}).
+
+\subsection{As máquinas dos outros módulos, vistas pelo M3}\label{sec:maquinas-outros}
+O DT-SCTR-01 traz as máquinas de estado do M2 (Figura~5.2), do M4 (Figuras~7.2 e~7.3), do M5 (Figura~8.2) e do atuador TR-06
+(Figura~9.1). O M3 não executa essas máquinas, mas \emph{observa} cada uma pelas mensagens que ela emite. A
+Tabela~\ref{tab:fsm-outros} mostra, para cada transição que gera mensagem ao M3, o que o M3 faz e onde isso está no código. É
+a prova de que o supervisório reflete o comportamento real de cada colega, e não uma suposição.
+
+{\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{longtable}{@{}L{2.7cm} L{3.3cm} L{4.1cm} L{4.3cm}@{}}
+\caption{Transições das máquinas dos outros módulos (DT-SCTR-01) e o código do M3 que as consome}\label{tab:fsm-outros}\\
+\toprule
+\textbf{Transição} & \textbf{Mensagem ao M3} & \textbf{Reação do M3} & \textbf{Código} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Transição} & \textbf{Mensagem ao M3} & \textbf{Reação do M3} & \textbf{Código} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{4}{@{}l}{\cellcolor{ice}\sffamily\scriptsize\bfseries\color{navy} M2 — proteção por MU (Figura~5.2 do DT-SCTR-01, Thiago)}\\*
+E2 $\rightarrow$ E3 (trip) & 200/3 \cod{INICIO\_CURTO\_50/51} & Proteção da MU em trip; FECHAR passa a ser recusado & \arq{m2_uri_v0_2.json:16--17}; \arq{supervision.py:97--115}; \arq{coordinator.py:765--771} \\
+E4 $\rightarrow$ E1, E6 $\rightarrow$ E1 & 200/3 \cod{FIM\_EVENTO} & Proteção volta a normal; alarme 50BF encerrado & \arq{m2_uri_v0_2.json:18}; \arq{supervision.py:116--121} \\
+E4 $\rightarrow$ E6 (50BF) & 200/4 \cod{FALHA\_MECANICA\_\allowbreak 50BF} & Alarme aberto na MU, com descrição do M2 & \arq{supervision.py:81--94} \\
+E1, E2 $\rightarrow$ E5 & 200/4 \cod{TIMEOUT\_REDE\_WDT} & Alarme de rede aberto na MU & \arq{supervision.py:81--94} \\
+E5 $\rightarrow$ E1; remoção & 200/3 \cod{MU\_RESTABELECIDA} ou \cod{MU\_REMOVIDA} & Alarme de rede encerrado & \arq{m2_uri_v0_2.json:19--20}; \arq{supervision.py:116--121} \\
+ajuste aceito & resposta 100/11 (\cod{reconhecimento = true}) & Ajuste confirmado; vira o valor em vigor para a regra 50 $>$ 51 & \arq{supervision.py:309} \\
+\multicolumn{4}{@{}l}{\cellcolor{ice}\sffamily\scriptsize\bfseries\color{navy} M4 — condição por IED e ciclo de vida (Figuras~7.2 e~7.3, Anderson)}\\*
+EDIÇÃO $\rightarrow$ EM EXECUÇÃO & condição nova no relatório & \enquote{passou a constar no relatório} & \arq{m4_report.py:90--93} \\
+INATIVA $\rightarrow$ ATIVA (evento) & \cod{total} e \cod{por\_ied} sobem; IED em \cod{ieds\_ativos} & \enquote{+n evento(s) no IED}; \enquote{ativa no IED}; ponto novo no gráfico & \arq{m4_report.py:95--106} \\
+ATIVA $\rightarrow$ INATIVA & IED sai de \cod{ieds\_ativos} & \enquote{deixou de estar ativa no IED} & \arq{m4_report.py:107--111} \\
+Remover $\rightarrow$ FIM & condição some do relatório & \enquote{saiu do relatório}; o total acumulado é mantido & \arq{m4_report.py:112--114} \\
+reinício do M4 & \cod{seq} volta a 0 & Reinício contado; linha do gráfico cortada & \arq{m4_report.py:63--71} \\
+\multicolumn{4}{@{}l}{\cellcolor{ice}\sffamily\scriptsize\bfseries\color{navy} M5 — alarme do programa 5a (Figura~8.2, Gabriel)}\\*
+A2 $\rightarrow$ A3 (ativo) & \cod{ALARME\_CEP} em partes & Montagem no processo CEP; alarme ativo no mapa & \arq{cep_ingress.py:134}; \arq{cep.py:154} \\
+A3 $\rightarrow$ A4 $\rightarrow$ A3 & \cod{ATUALIZACAO\_CEP} & Versão nova substitui o conjunto de casas & \arq{cep.py:154} \\
+A3 $\rightarrow$ A5; parada do 5a & \cod{FIM\_ALARME\_CEP} (regra 2 ou 0) & Alarme removido, com a causa & \arq{cep.py:237--248} \\
+manifesto sem o alarme & \cod{SESSAO\_CEP} & Removido por fim de sincronização & \arq{cep.py:250--264} \\
+nova sessão do M5 & sessão diferente & Alarmes da sessão anterior removidos & \arq{cep.py:122--135} \\
+\multicolumn{4}{@{}l}{\cellcolor{ice}\sffamily\scriptsize\bfseries\color{navy} M6 — chave do atuador TR-06 (Figura~9.1)}\\*
+ABERTA $\leftrightarrow$ FECHADA & \cod{EST\_CHAVE} com eco do \cod{idRequisicao} & Eco vale como aceite e como estado observado & \arq{switching.py:176--181, 201--216} \\
+$\rightarrow$ BLOQUEADA\_TRIP & \cod{bloqueadaTrip = true} & Bloqueio registrado; FECHAR respondido com ABERTA vira \cod{rejected} & \arq{switching.py:158--161, 182--191} \\
+reinício da placa & \cod{timestampMs} recua mais de 3 s & Reinício detectado; sequência reiniciada & \arq{m6_tr06.py:29, 116} \\
+\end{longtable}
+}
+
+Três trechos mostram o lado M3 dessas transições. O primeiro aplica os eventos do M2; o segundo classifica cada relatório do M4
+pela sequência; o terceiro reconstrói, comparando dois relatórios seguidos, as transições da máquina de condição do
+Anderson.
+
+\trecho{m2_apply}{Eventos do M2: trip e normal com proteção contra evento fora de ordem; encerramento de alarmes}
+\trecho{m4_apply}{Relatório do M4: aplicado, duplicado, fora de ordem ou reinício, e contagem de lacunas}
+\trecho{m4_changes}{Reconstrução das transições INATIVA/ATIVA e do ciclo de vida das condições do M4}
+
+O M3 não reavalia as condições do M4: o relatório traz contadores acumulados e o conjunto de IEDs ativos, e a diferença entre
+dois relatórios seguidos revela cada transição. Como o relatório é publicado a cada 500~ms, uma ativação e desativação dentro
+do mesmo intervalo aparece só como \enquote{+1 evento}, sem o par ativa/desativa. Isso é uma propriedade do protocolo, e não
+uma perda do M3. Na apresentação, o histórico do M3 registrou \VApMQuatroHistorico{} mudanças das condições do M4, e o total
+de \VApMQuatroTotal{} eventos bateu com o contador do próprio M4 (Seção~\ref{sec:apresentacao}).

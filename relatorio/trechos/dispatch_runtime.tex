@@ -1,0 +1,18 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=237,stepnumber=1]
+        \PY{k}{def}\PY{+w}{ }\PY{n+nf}{reader}\PY{p}{(}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+            \PY{k}{while} \PY{k+kc}{True}\PY{p}{:}
+                \PY{k}{try}\PY{p}{:}
+                    \PY{n}{batch} \PY{o}{=} \PY{n}{parent}\PY{o}{.}\PY{n}{recv}\PY{p}{(}\PY{p}{)}
+                \PY{k}{except} \PY{p}{(}\PY{n+ne}{EOFError}\PY{p}{,} \PY{n+ne}{OSError}\PY{p}{)}\PY{p}{:}
+                    \PY{k}{try}\PY{p}{:}
+                        \PY{n}{loop}\PY{o}{.}\PY{n}{call\PYZus{}soon\PYZus{}threadsafe}\PY{p}{(}\PY{n}{coord}\PY{o}{.}\PY{n}{cep\PYZus{}worker\PYZus{}down}\PY{p}{)}
+                    \PY{k}{except} \PY{n+ne}{RuntimeError}\PY{p}{:}
+                        \PY{k}{pass}
+                    \PY{k}{return}
+                \PY{k}{try}\PY{p}{:}
+                    \PY{n}{loop}\PY{o}{.}\PY{n}{call\PYZus{}soon\PYZus{}threadsafe}\PY{p}{(}\PY{n}{coord}\PY{o}{.}\PY{n}{on\PYZus{}cep\PYZus{}batch}\PY{p}{,} \PY{n}{batch}\PY{p}{)}
+                \PY{k}{except} \PY{n+ne}{RuntimeError}\PY{p}{:}
+                    \PY{k}{return}
+
+        \PY{n}{threading}\PY{o}{.}\PY{n}{Thread}\PY{p}{(}\PY{n}{target}\PY{o}{=}\PY{n}{reader}\PY{p}{,} \PY{n}{name}\PY{o}{=}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{m3\PYZhy{}leitor\PYZhy{}cep}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{daemon}\PY{o}{=}\PY{k+kc}{True}\PY{p}{)}\PY{o}{.}\PY{n}{start}\PY{p}{(}\PY{p}{)}
+\end{Verbatim}

@@ -1,0 +1,37 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=709,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{\PYZus{}project\PYZus{}m4}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{mono}\PY{p}{:} \PY{n+nb}{float}\PY{p}{,} \PY{n}{wall}\PY{p}{:} \PY{n+nb}{float}\PY{p}{,} \PY{n}{summary}\PY{p}{:} \PY{n+nb}{bool} \PY{o}{=} \PY{k+kc}{False}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+\PY{+w}{        }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Publica `supervisor\PYZus{}state` por ativo quando mudam posição, qualidade,}
+\PY{l+s+sd}{        proteção ou andamento de comando, e um resumo periódico. RMS sozinho não dispara.\PYZdq{}\PYZdq{}\PYZdq{}}
+        \PY{n}{routes} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{s}\PY{o}{.}\PY{n}{fanout}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{M3\PYZus{}supervisor\PYZus{}state}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+        \PY{k}{if} \PY{o+ow}{not} \PY{n}{routes} \PY{o+ow}{or} \PY{o+ow}{not} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{accepting}\PY{p}{:}
+            \PY{k}{return}
+        \PY{n}{sb} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{switchboard}
+        \PY{k}{for} \PY{n}{asset\PYZus{}id} \PY{o+ow}{in} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{catalog}\PY{o}{.}\PY{n}{assets}\PY{p}{:}
+            \PY{n}{mu\PYZus{}id} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{catalog}\PY{o}{.}\PY{n}{asset\PYZus{}mu}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{asset\PYZus{}id}\PY{p}{)}
+            \PY{n}{switch\PYZus{}id} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{catalog}\PY{o}{.}\PY{n}{asset\PYZus{}switch}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{asset\PYZus{}id}\PY{p}{)}
+            \PY{n}{sw} \PY{o}{=} \PY{n}{sb}\PY{o}{.}\PY{n}{switches}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{switch\PYZus{}id}\PY{p}{)} \PY{k}{if} \PY{n}{switch\PYZus{}id} \PY{k}{else} \PY{k+kc}{None}
+            \PY{n}{cmd} \PY{o}{=} \PY{n}{sb}\PY{o}{.}\PY{n}{commands}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{sw}\PY{o}{.}\PY{n}{last\PYZus{}command\PYZus{}id}\PY{p}{)} \PY{k}{if} \PY{n}{sw} \PY{o+ow}{and} \PY{n}{sw}\PY{o}{.}\PY{n}{last\PYZus{}command\PYZus{}id} \PY{k}{else} \PY{k+kc}{None}
+            \PY{n}{value} \PY{o}{=} \PY{p}{(}\PY{n}{sw}\PY{o}{.}\PY{n}{position} \PY{k}{if} \PY{n}{sw} \PY{k}{else} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{unknown}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{QUALITY\PYZus{}M4}\PY{p}{[}\PY{n}{sw}\PY{o}{.}\PY{n}{quality}\PY{p}{]} \PY{k}{if} \PY{n}{sw} \PY{k}{else} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{unknown}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,}
+                     \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{protection}\PY{o}{.}\PY{n}{state\PYZus{}of\PYZus{}mu}\PY{p}{(}\PY{n}{mu\PYZus{}id}\PY{p}{)}\PY{p}{,} \PY{n}{cmd}\PY{o}{.}\PY{n}{command\PYZus{}id} \PY{k}{if} \PY{n}{cmd} \PY{k}{else} \PY{k+kc}{None}\PY{p}{,}
+                     \PY{n}{COMMAND\PYZus{}M4}\PY{p}{[}\PY{n}{cmd}\PY{o}{.}\PY{n}{status}\PY{p}{]} \PY{k}{if} \PY{n}{cmd} \PY{k}{else} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{none}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+            \PY{n}{changed} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}m4\PYZus{}last}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{asset\PYZus{}id}\PY{p}{)} \PY{o}{!=} \PY{n}{value}
+            \PY{k}{if} \PY{n}{changed}\PY{p}{:}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}m4\PYZus{}last}\PY{p}{[}\PY{n}{asset\PYZus{}id}\PY{p}{]} \PY{o}{=} \PY{n}{value}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}m4\PYZus{}updated}\PY{p}{[}\PY{n}{asset\PYZus{}id}\PY{p}{]} \PY{o}{=} \PY{n}{canonical}\PY{o}{.}\PY{n}{utc\PYZus{}now\PYZus{}text}\PY{p}{(}\PY{p}{)}
+            \PY{k}{if} \PY{o+ow}{not} \PY{p}{(}\PY{n}{changed} \PY{o+ow}{or} \PY{n}{summary}\PY{p}{)}\PY{p}{:}
+                \PY{k}{continue}
+            \PY{k}{if} \PY{n+nb}{len}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{m4\PYZus{}queue}\PY{p}{)} \PY{o}{\PYZgt{}}\PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{m4\PYZus{}cap}\PY{p}{:}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{m4\PYZus{}lost} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{degrade}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{saida\PYZus{}m4}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{fila de saída M4 cheia: projeção incompleta}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{mono}\PY{p}{)}
+                \PY{k}{continue}
+            \PY{n}{data} \PY{o}{=} \PY{p}{\PYZob{}}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{asset\PYZus{}id}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{asset\PYZus{}id}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{mu\PYZus{}id}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{mu\PYZus{}id}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{switch\PYZus{}id}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{switch\PYZus{}id}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{position}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{value}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]}\PY{p}{,}
+                    \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{state\PYZus{}quality}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{value}\PY{p}{[}\PY{l+m+mi}{1}\PY{p}{]}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{protection\PYZus{}state}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{value}\PY{p}{[}\PY{l+m+mi}{2}\PY{p}{]}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{last\PYZus{}command\PYZus{}id}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{value}\PY{p}{[}\PY{l+m+mi}{3}\PY{p}{]}\PY{p}{,}
+                    \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{last\PYZus{}command\PYZus{}status}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{value}\PY{p}{[}\PY{l+m+mi}{4}\PY{p}{]}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{topology\PYZus{}revision}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{catalog}\PY{o}{.}\PY{n}{revision}\PY{p}{,}
+                    \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{updated\PYZus{}at}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}m4\PYZus{}updated}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{asset\PYZus{}id}\PY{p}{)}\PY{p}{\PYZcb{}}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{m4\PYZus{}queue}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{n}{data}\PY{p}{)}
+        \PY{k}{while} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{m4\PYZus{}queue}\PY{p}{:}
+            \PY{n}{payload} \PY{o}{=} \PY{n}{wire}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{envelopes}\PY{o}{.}\PY{n}{build}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{supervisor\PYZus{}state}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{m4\PYZus{}queue}\PY{o}{.}\PY{n}{popleft}\PY{p}{(}\PY{p}{)}\PY{p}{)}\PY{p}{)}
+            \PY{k}{for} \PY{n}{route} \PY{o+ow}{in} \PY{n}{routes}\PY{p}{:}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}send}\PY{p}{(}\PY{n}{route}\PY{p}{,} \PY{n}{payload}\PY{p}{)}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{m4\PYZus{}sent} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+\end{Verbatim}

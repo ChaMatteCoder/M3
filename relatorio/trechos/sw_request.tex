@@ -1,0 +1,27 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=234,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{request}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{switch\PYZus{}id}\PY{p}{:} \PY{n+nb}{str}\PY{p}{,} \PY{n}{action}\PY{p}{:} \PY{n+nb}{str}\PY{p}{,} \PY{n}{wall\PYZus{}ms}\PY{p}{:} \PY{n+nb}{float}\PY{p}{,} \PY{n}{accepting}\PY{p}{:} \PY{n+nb}{bool} \PY{o}{=} \PY{k+kc}{True}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{n}{CommandRecord}\PY{p}{:}
+\PY{+w}{        }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Valida e registra uma solicitação ANTES de qualquer transmissão.\PYZdq{}\PYZdq{}\PYZdq{}}
+        \PY{k}{if} \PY{n}{action} \PY{o+ow}{not} \PY{o+ow}{in} \PY{n}{EXPECTED\PYZus{}POSITION}\PY{p}{:}
+            \PY{k}{raise} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}block}\PY{p}{(}\PY{n}{switch\PYZus{}id}\PY{p}{,} \PY{n+nb}{str}\PY{p}{(}\PY{n}{action}\PY{p}{)}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{acao\PYZus{}desconhecida}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Ação desconhecida: use abrir ou fechar.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{wall\PYZus{}ms}\PY{p}{)}
+        \PY{n}{sw} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{switches}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{switch\PYZus{}id}\PY{p}{)}
+        \PY{k}{if} \PY{n}{sw} \PY{o+ow}{is} \PY{k+kc}{None}\PY{p}{:}
+            \PY{k}{raise} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}block}\PY{p}{(}\PY{n}{switch\PYZus{}id}\PY{p}{,} \PY{n}{action}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{chave\PYZus{}sem\PYZus{}vinculo}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Chave sem vínculo no catálogo.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{wall\PYZus{}ms}\PY{p}{)}
+        \PY{k}{if} \PY{o+ow}{not} \PY{n}{accepting}\PY{p}{:}
+            \PY{k}{raise} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}block}\PY{p}{(}\PY{n}{switch\PYZus{}id}\PY{p}{,} \PY{n}{action}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{servico\PYZus{}indisponivel}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Serviço não está aceitando solicitações.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{wall\PYZus{}ms}\PY{p}{)}
+        \PY{k}{if} \PY{n}{sw}\PY{o}{.}\PY{n}{route} \PY{o+ow}{is} \PY{k+kc}{None} \PY{o+ow}{or} \PY{n}{sw}\PY{o}{.}\PY{n}{route} \PY{o+ow}{not} \PY{o+ow}{in} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{routes}\PY{p}{:}
+            \PY{k}{raise} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}block}\PY{p}{(}\PY{n}{switch\PYZus{}id}\PY{p}{,} \PY{n}{action}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{destino\PYZus{}nao\PYZus{}configurado}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,}
+                              \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Destino da chave não configurado: revisar rota no catálogo.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{wall\PYZus{}ms}\PY{p}{)}
+        \PY{k}{if} \PY{n}{sw}\PY{o}{.}\PY{n}{pending\PYZus{}command\PYZus{}id} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None}\PY{p}{:}
+            \PY{k}{raise} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}block}\PY{p}{(}\PY{n}{switch\PYZus{}id}\PY{p}{,} \PY{n}{action}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{comando\PYZus{}pendente}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,}
+                              \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Já existe solicitação em andamento para }\PY{l+s+si}{\PYZob{}}\PY{n}{switch\PYZus{}id}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ (}\PY{l+s+si}{\PYZob{}}\PY{n}{sw}\PY{o}{.}\PY{n}{pending\PYZus{}command\PYZus{}id}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{).}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{wall\PYZus{}ms}\PY{p}{)}
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}counter} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+        \PY{n}{command\PYZus{}id} \PY{o}{=} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+si}{\PYZob{}}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{node\PYZus{}id}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{\PYZhy{}}\PY{l+s+si}{\PYZob{}}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{session\PYZus{}id}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{\PYZhy{}cmd}\PY{l+s+si}{\PYZob{}}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}counter}\PY{l+s+si}{:}\PY{l+s+s2}{03d}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{\PYZdq{}}
+\end{Verbatim}
+\trechogap
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=267,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{mark\PYZus{}sent}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{cmd}\PY{p}{:} \PY{n}{CommandRecord}\PY{p}{,} \PY{n}{mono}\PY{p}{:} \PY{n+nb}{float}\PY{p}{,} \PY{n}{wall\PYZus{}ms}\PY{p}{:} \PY{n+nb}{float}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+        \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{sent}\PY{l+s+s2}{\PYZdq{}}
+        \PY{n}{cmd}\PY{o}{.}\PY{n}{sent\PYZus{}mono} \PY{o}{=} \PY{n}{mono}
+        \PY{n}{cmd}\PY{o}{.}\PY{n}{sent\PYZus{}ms} \PY{o}{=} \PY{n}{wall\PYZus{}ms}
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{dirty\PYZus{}commands}\PY{o}{.}\PY{n}{add}\PY{p}{(}\PY{n}{cmd}\PY{o}{.}\PY{n}{command\PYZus{}id}\PY{p}{)}
+\end{Verbatim}

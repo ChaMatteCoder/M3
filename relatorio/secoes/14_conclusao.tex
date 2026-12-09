@@ -1,0 +1,29 @@
+% ------------------------------------------------------------------ 13 Conclusão
+\section{Conclusão}\label{sec:conclusao}
+
+O M3 cumpriu o papel de supervisório do sistema do grupo: recebeu, ao mesmo tempo, os quatro módulos reais (M1, M2, M4 e
+M5) numa rede física e mostrou tudo ao operador com a latência medida dentro da meta. As três saídas previstas foram
+exercitadas: o estado ao M4 na apresentação, o ajuste 100/11 com o M2 real no ensaio de 07/12 e o comando de chave com o
+M6 simulado. Os números da apresentação resumem o resultado:
+
+\begin{itemize}
+  \item \VApRxTotal{} datagramas em \VApUptimeMin{} minutos, 0 descartes, nenhuma degradação do serviço;
+  \item p95 de \VApLatPNoventaCinco{}~ms entre recepção e desenho na tela, com n~= \VApLatN{} e navegador real (meta:
+        500~ms);
+  \item três trips reais tratados sem confundir proteção com posição, com o 50BF do M2 como confirmação independente;
+  \item \VTsPassaram{} testes automatizados aprovados e cinco ensaios de carga, até 6.450 partes CEP por segundo, todos com p95
+        de no máximo 201~ms.
+\end{itemize}
+
+O resultado veio de decisões tomadas antes do código e registradas no memorial: um único dono do estado, filas limitadas
+por prioridade, nada silencioso, posição só pelo M6, sem retransmissão automática, prazos no relógio monotônico e evidência
+exportável. As máquinas de estado, com a referência do DT-SCTR-01 elaborado pelo Anderson, foram conferidas contra o
+código, transição por transição, e cada uma tem teste.
+
+O ponto mais forte do M3, porém, foi o diagnóstico. Na integração, o módulo funcionou também como instrumento de medição
+do grupo: mostrou com código e IP de origem por que a ordem de abertura do M2 não chegava ao M6, por que o relatório do M4
+era recusado e por que o CEP chegava incompleto. Na apresentação, o M4 e o CEP não tiveram nenhuma rejeição. A ordem de
+abertura do M2 continuou indo à porta errada, e o M3 continuou mostrando isso com código de rejeição.
+
+O M6 físico é o principal passo seguinte. Do lado do M3, ele já está pronto nos dois formatos de chave e pode ser escolhido
+pela interface. Falta a rede para o atuador e a forma de trip combinada entre o M2 e o M6 (Seção~\ref{sec:m6}).

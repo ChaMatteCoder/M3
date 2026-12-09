@@ -1,0 +1,33 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=555,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{process}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{max\PYZus{}items}\PY{p}{:} \PY{n+nb}{int} \PY{o}{=} \PY{l+m+mi}{256}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{n+nb}{int}\PY{p}{:}
+\PY{+w}{        }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Aplica entradas admitidas ao domínio, por prioridade de classe.\PYZdq{}\PYZdq{}\PYZdq{}}
+        \PY{n}{done} \PY{o}{=} \PY{l+m+mi}{0}
+        \PY{n}{mono} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{clock}\PY{p}{(}\PY{p}{)}
+        \PY{n}{wall} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{wall\PYZus{}ms}\PY{p}{(}\PY{n}{mono}\PY{p}{)}
+        \PY{k}{while} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}ctl} \PY{o+ow}{and} \PY{n}{done} \PY{o}{\PYZlt{}} \PY{n}{max\PYZus{}items}\PY{p}{:}
+            \PY{n}{kind}\PY{p}{,} \PY{n}{t\PYZus{}rx}\PY{p}{,} \PY{n}{payload} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}ctl}\PY{o}{.}\PY{n}{popleft}\PY{p}{(}\PY{p}{)}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{queues}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{controle}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{processado}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+\end{Verbatim}
+\trechogap
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=579,stepnumber=1]
+        \PY{k}{while} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}evt} \PY{o+ow}{and} \PY{n}{done} \PY{o}{\PYZlt{}} \PY{n}{max\PYZus{}items}\PY{p}{:}
+            \PY{n}{kind}\PY{p}{,} \PY{n}{t\PYZus{}rx}\PY{p}{,} \PY{n}{payload} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}evt}\PY{o}{.}\PY{n}{popleft}\PY{p}{(}\PY{p}{)}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{queues}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{eventos}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{processado}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+\end{Verbatim}
+\trechogap
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=604,stepnumber=1]
+        \PY{k}{while} \PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}cep\PYZus{}ctl} \PY{o+ow}{or} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}cep}\PY{p}{)} \PY{o+ow}{and} \PY{n}{done} \PY{o}{\PYZlt{}} \PY{n}{max\PYZus{}items}\PY{p}{:}
+            \PY{n}{take\PYZus{}ctl} \PY{o}{=} \PY{n+nb}{bool}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}cep\PYZus{}ctl}\PY{p}{)} \PY{o+ow}{and} \PY{p}{(}\PY{o+ow}{not} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}cep} \PY{o+ow}{or} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}cep\PYZus{}ctl}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]}\PY{p}{[}\PY{l+m+mi}{1}\PY{p}{]} \PY{o}{\PYZlt{}}\PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}cep}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]}\PY{p}{[}\PY{l+m+mi}{1}\PY{p}{]}\PY{p}{)}
+            \PY{n}{queue}\PY{p}{,} \PY{n}{name} \PY{o}{=} \PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}cep\PYZus{}ctl}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{cep\PYZus{}controle}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)} \PY{k}{if} \PY{n}{take\PYZus{}ctl} \PY{k}{else} \PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}cep}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{cep\PYZus{}snapshots}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+\end{Verbatim}
+\trechogap
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=611,stepnumber=1]
+        \PY{n}{tel} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{queues}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{telemetria}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}
+        \PY{k}{while} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}tel} \PY{o+ow}{and} \PY{n}{done} \PY{o}{\PYZlt{}} \PY{n}{max\PYZus{}items}\PY{p}{:}
+            \PY{n}{\PYZus{}kind}\PY{p}{,} \PY{n}{t\PYZus{}rx}\PY{p}{,} \PY{n}{m} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{q\PYZus{}tel}\PY{o}{.}\PY{n}{popleft}\PY{p}{(}\PY{p}{)}
+            \PY{n}{done} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+            \PY{k}{if} \PY{n}{mono} \PY{o}{\PYZhy{}} \PY{n}{t\PYZus{}rx} \PY{o}{\PYZgt{}} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{tel\PYZus{}max\PYZus{}age}\PY{p}{:}
+                \PY{n}{tel}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{descartado\PYZus{}idade}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}       \PY{c+c1}{\PYZsh{} telemetria velha: descartada com contador explícito}
+                \PY{k}{continue}
+            \PY{n}{tel}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{processado}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+\end{Verbatim}

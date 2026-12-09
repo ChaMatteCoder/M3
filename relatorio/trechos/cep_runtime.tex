@@ -1,0 +1,13 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=134,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{\PYZus{}main\PYZus{}with\PYZus{}cep}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{data}\PY{p}{:} \PY{n+nb}{bytes}\PY{p}{,} \PY{n}{addr}\PY{p}{:} \PY{n+nb}{tuple}\PY{p}{,} \PY{n}{endpoint}\PY{p}{:} \PY{n+nb}{str} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{principal}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+\PY{+w}{        }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Porta principal compartilhada com o CEP: só a separação por bytes acontece neste laço.\PYZdq{}\PYZdq{}\PYZdq{}}
+        \PY{k}{if} \PY{o+ow}{not} \PY{n}{is\PYZus{}cep\PYZus{}datagram}\PY{p}{(}\PY{n}{data}\PY{p}{)}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{coord}\PY{o}{.}\PY{n}{on\PYZus{}main}\PY{p}{(}\PY{n}{data}\PY{p}{,} \PY{n}{addr}\PY{p}{,} \PY{n}{endpoint}\PY{o}{=}\PY{n}{endpoint}\PY{p}{)}
+            \PY{k}{return}
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}cep\PYZus{}buf}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{p}{(}\PY{n}{data}\PY{p}{,} \PY{n}{addr}\PY{p}{,} \PY{n}{time}\PY{o}{.}\PY{n}{monotonic}\PY{p}{(}\PY{p}{)}\PY{p}{)}\PY{p}{)}
+        \PY{k}{if} \PY{n+nb}{len}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}cep\PYZus{}buf}\PY{p}{)} \PY{o}{\PYZgt{}}\PY{o}{=} \PY{l+m+mi}{64}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}flush\PYZus{}cep}\PY{p}{(}\PY{p}{)}
+        \PY{k}{elif} \PY{o+ow}{not} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}cep\PYZus{}flush\PYZus{}armed} \PY{o+ow}{and} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}loop} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}cep\PYZus{}flush\PYZus{}armed} \PY{o}{=} \PY{k+kc}{True}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}loop}\PY{o}{.}\PY{n}{call\PYZus{}later}\PY{p}{(}\PY{l+m+mf}{0.002}\PY{p}{,} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}flush\PYZus{}cep}\PY{p}{)}
+\end{Verbatim}

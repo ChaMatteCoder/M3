@@ -1,0 +1,138 @@
+% ------------------------------------------------------------------ 11 Defesa técnica
+\section{Defesa técnica}\label{sec:defesa}
+
+Esta seção reúne as perguntas mais prováveis sobre o M3, com a resposta curta e o lugar do relatório e do código que a
+sustenta. As respostas usam só números medidos.
+
+\subsection{Tempo real}
+
+\begin{pergunta}{O M3 é um sistema de tempo real? De que tipo?}
+É um sistema de tempo real \textbf{brando}, na classificação de Laplante e Ovaska~\cite{laplante}. O prazo do M3 é o do operador: ver a medição na tela em até 500~ms no p95
+(M3-RQ-02). Perder esse prazo degrada a supervisão, mas não a segurança, porque o M3 não está na malha de proteção: o trip
+vai do M2 direto ao M6. A malha rígida é a do M2.
+
+O que torna o M3 um sistema de tempo real, e não só uma página web, é que o prazo é \emph{medido} e \emph{garantido por
+projeto}. Ele é medido medição a medição, até o desenho no navegador (Seção~\ref{sec:latencia}). E é limitado por
+construção: filas com teto e prioridade, telemetria velha descartada, tarefas periódicas em tempo absoluto. Na rede física,
+o p95 foi de \VApLatPNoventaCinco{}~ms com n~= \VApLatN{}.
+\end{pergunta}
+
+\begin{pergunta}{Por que Python e asyncio, e não C?}
+Porque o gargalo do M3 não é processamento por mensagem, e sim organização. Tratar uma medição custa microssegundos; o
+que pode atrasar a tela é uma rajada de CEP disputando a mesma thread, ou uma fila sem teto. As respostas a isso são de
+arquitetura: o CEP roda em processo separado (ADR-09, Seção~\ref{sec:cep}), as filas têm teto e prioridade
+(Seção~\ref{sec:filas}) e as tarefas periódicas não acumulam deriva (Código~\ref{cod:tarefas}).
+
+Os números confirmam a escolha. Com 6.450 partes CEP por segundo, o dobro do combinado, o p95 foi de 201~ms
+(Tabela~\ref{tab:carga}). O mesmo código roda no Windows e no Ubuntu sem alteração, e a interface usa o mesmo modelo de
+dados do backend. Em C, a mesma organização seria possível, com muito mais código para chegar ao mesmo ponto.
+\end{pergunta}
+
+\begin{pergunta}{Se a meta é 500~ms, por que a latência fica em torno de 130~ms e não perto de 1~ms?}
+Por escolha de projeto. A tela recebe deltas a cada 200~ms (\cod{ui\_update\_ms}), porque o olho do operador não precisa
+de mais que 5 atualizações por segundo e o navegador não deve redesenhar a cada datagrama. A espera pelo lote é uniforme
+entre 0 e 200~ms, o que explica p50 $\approx$ 100~ms + render e p95 $\approx$ 190~ms + render
+(Figura~\ref{fig:modelo-latencia}). O valor é configurável: reduzir \cod{ui\_update\_ms} reduz a latência, ao custo de mais
+deltas por segundo.
+\end{pergunta}
+
+\begin{pergunta}{O lote de 200~ms não esconde um pico de corrente curto?}
+Não. A série de cada MU guarda, a cada janela de 50~ms, até três pontos: mínimo, máximo e último
+(\cod{rms\_urgent\_projection} na configuração; \arq{backend/domain/measurements.py:9--11}). Um pico de 60~ms aparece no
+gráfico mesmo que o delta seja enviado 150~ms depois. A agregação é declarada e contada, e não é perda. E o pico que
+importa para a proteção não depende da tela: o M2 recebe as medições direto do M1.
+\end{pergunta}
+
+\begin{pergunta}{Como se sabe que a latência medida é a real, e não só a do servidor?}
+O ACK do navegador sai depois do commit do React e do próximo quadro de pintura (Código~\ref{cod:ack_raf}). O backend
+subtrai o instante de recepção do instante do ACK no \emph{mesmo} relógio monotônico (Código~\ref{cod:client_ack}). Não há
+relógio do navegador nem sincronização entre máquinas na conta. Um exemplo mostra que a métrica não esconde nada: no ensaio
+de 07/12, com a aba provavelmente em segundo plano, ela registrou p95 de \VEnBLatPNoventaCinco{}~ms (NC-06). Uma métrica
+\enquote{otimista}, medida até o envio, teria mostrado algo perto de 200~ms e escondido o problema.
+\end{pergunta}
+
+\begin{pergunta}{Como um comando de chave não fica preso atrás de milhares de medições?}
+Cada classe de mensagem tem sua fila, e o despacho atende controle, depois eventos, depois CEP, depois telemetria
+(princípio P4; Código~\ref{cod:process}). Além disso, a medição que esperou mais de 250~ms é descartada e contada, porque
+desenhá-la atrasada seria pior que não desenhá-la. Na apresentação, a fila de telemetria teve no máximo
+\VApFilaTelMax{} item, com 0 descartes.
+\end{pergunta}
+
+\subsection{Segurança da operação}
+
+\begin{pergunta}{Por que, no trip das 14:25:40, a tela mostrou a Q3 fechada? Não devia abrir?}
+Porque ela \emph{não abriu}. A posição da chave vem só do M6 (princípio P5). O M2 mandou a ordem de abertura para a porta
+errada (NC-02), o M6 não a recebeu, e o próprio M2 sinalizou \cod{FALHA\_MECANICA\_50BF} 100~ms depois: \enquote{Disjuntor
+DJ-03 não abriu em 100 ms}. Um supervisório que deduzisse a posição pelo trip teria mostrado uma chave aberta que estava
+fechada, o pior erro possível numa tela de operação. A Seção~\ref{sec:trip} mostra a sequência em milissegundos.
+\end{pergunta}
+
+\begin{pergunta}{Por que o M3 não reenvia um comando sem resposta?}
+Porque, em UDP~\cite{rfc8085}, a falta de resposta não diz se o comando se perdeu ou se só a resposta se perdeu. Reenviar pode atuar duas
+vezes. O M3 envia uma vez (\cod{automatic\_command\_retries = 0}), declara \enquote{não confirmado} no prazo e deixa a
+decisão ao operador, que vê o estado da chave (princípio P6, Figura~\ref{fig:fsm-comando}). O M6 simulado reforça isso com
+um cache de 60~s: a repetição de um mesmo \cod{command\_id} devolve a resposta sem atuar de novo.
+\end{pergunta}
+
+\begin{pergunta}{O operador pode fechar uma chave com a proteção em trip?}
+Não. Com trip ativo na MU associada, FECHAR é recusado \emph{antes} do envio, com o motivo \cod{trip\_protecao\_ativo}
+(\arq{coordinator.py:765--771}, Código~\ref{cod:request_command}). ABRIR é sempre permitido. A regra fica no M3 porque o M6
+não recebe o fim do evento de proteção. A regra foi combinada com o M2 em 05/12 e tem teste
+(\cod{test\_fechar\_recusado\_enquanto\_o\_trip\_estiver\_ligado}).
+\end{pergunta}
+
+\begin{pergunta}{E se o M3 cair durante a operação?}
+A proteção continua: o caminho M1~$\rightarrow$~M2~$\rightarrow$~M6 não passa pelo M3. Ao voltar, o M3 abre uma sessão nova
+(\cod{session\_id}), e os receptores distinguem o reinício de uma mensagem repetida. A interface recebe um snapshot completo
+ao reconectar, e reconectar não repete nenhum comando, porque comandos só vão por HTTP, com resposta explícita
+(Seção~\ref{sec:ihm}).
+\end{pergunta}
+
+\begin{pergunta}{Como o M3 evita condição de corrida?}
+Só o coordenador altera o estado, no laço asyncio do processo principal (princípio P1, ADR-02). Os sockets UDP são
+atendidos pelo próprio laço, que só enfileira. O processo CEP manda lotes prontos por um \cod{Pipe}, e a única thread
+auxiliar (\cod{m3-leitor-cep}) entrega cada lote ao laço com \cod{call\_soon\_threadsafe}, sem tocar no estado
+(Código~\ref{cod:dispatch_runtime}, Figura~\ref{fig:execucao}). Sem estado compartilhado mutável, não há trava para
+esquecer.
+\end{pergunta}
+
+\subsection{Integração}
+
+\begin{pergunta}{A escuta tolerante não é uma gambiarra?}
+Não. Ela é configurável (\cod{escuta\_tolerante} em \arq{config/network.rede.json}), existe só na configuração de rede e
+mantém a auditoria completa. Cada porta tem balanço próprio, o eco do próprio M3 é descartado e contado (\VApEco{} na
+apresentação), e a mesma mensagem que chega por duas portas é tratada uma vez e contada como duplicada
+(Seção~\ref{sec:tolerante}). Ela resolveu, do lado do receptor, uma divergência entre cinco programas (NC-01) a dois dias
+da apresentação, sem pedir mudança no código de ninguém. Quando o grupo adotar uma tabela única, basta desligá-la.
+\end{pergunta}
+
+\begin{pergunta}{Cada módulo tem um relógio. Como o M3 ordena eventos?}
+Pelo próprio relógio, na recepção (princípio P7). O carimbo do emissor fica guardado como informação. Na apresentação, o
+M2 chegou três horas à frente do UTC (Seção~\ref{sec:apresentacao}), e isso não afetou nada no M3.
+\end{pergunta}
+
+\begin{pergunta}{O M6 simulado não invalida a demonstração?}
+Ele limita o que foi demonstrado, e o relatório diz exatamente o quê (Tabela~\ref{tab:m6-prova}). O simulador é outro
+processo, falando o contrato UDP real, e declara \cod{feedback: simulated} em toda mensagem; a tela mostra
+\enquote{Retorno simulado (não é sensor de contato)}. O lado do M3 está pronto para um atuador real nos dois formatos
+(SCTR-JSON e TR-06), trocado pela interface sem reiniciar. O que falta para o M6 físico é de rede e de protocolo entre M2
+e atuador (Seção~\ref{sec:m6}).
+\end{pergunta}
+
+\subsection{O diferencial}
+
+\begin{pergunta}{O que o M3 tem que os outros módulos não têm?}
+\begin{itemize}
+  \item \textbf{Prova medida na rede física.} Latência medida até o desenho na tela, com navegador real e n~= \VApLatN{},
+        e não estimada.
+  \item \textbf{Tudo verificável.} \VTsPassaram{} testes automatizados, ensaios de carga com arquivo de evidência e uma
+        exportação completa de cada sessão. Cada número deste relatório tem arquivo de origem (Apêndice~\ref{ap:evidencias}).
+  \item \textbf{Ferramenta do grupo.} O Diagnóstico do M3 encontrou os problemas de integração dos outros módulos (porta
+        do M2, campo do M4, tamanho do CEP), com código de rejeição e IP de origem.
+  \item \textbf{Honestidade da tela.} Trip não vira posição, silêncio não vira normalidade e simulado é dito simulado. O
+        trip real da apresentação testou essa regra, e a tela estava certa.
+  \item \textbf{Máquinas de estado no código.} Cada transição das Figuras~\ref{fig:fsm-servico} e~\ref{fig:fsm-comando}
+        aponta para a linha que a implementa, e as máquinas dos colegas (DT-SCTR-01, Anderson) foram usadas como
+        referência e conferidas contra o código (Seção~\ref{sec:maquinas}).
+\end{itemize}
+\end{pergunta}

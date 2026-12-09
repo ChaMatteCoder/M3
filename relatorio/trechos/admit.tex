@@ -1,0 +1,20 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=321,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{\PYZus{}admit}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n+nb+bp}{cls}\PY{p}{:} \PY{n+nb}{str}\PY{p}{,} \PY{n}{item}\PY{p}{:} \PY{n+nb}{tuple}\PY{p}{,} \PY{n}{ep}\PY{p}{:} \PY{n+nb}{dict}\PY{p}{[}\PY{n+nb}{str}\PY{p}{,} \PY{n+nb}{int}\PY{p}{]}\PY{p}{,} \PY{n}{mono}\PY{p}{:} \PY{n+nb}{float}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+        \PY{n}{q} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{queues}\PY{p}{[}\PY{n+nb+bp}{cls}\PY{p}{]}
+        \PY{n}{queue}\PY{p}{:} \PY{n}{deque} \PY{o}{=} \PY{n}{q}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{q}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}
+        \PY{k}{if} \PY{n+nb}{len}\PY{p}{(}\PY{n}{queue}\PY{p}{)} \PY{o}{\PYZgt{}}\PY{o}{=} \PY{n}{q}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{cap}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{:}
+            \PY{k}{if} \PY{n+nb+bp}{cls} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{telemetria}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:}
+                \PY{n}{queue}\PY{o}{.}\PY{n}{popleft}\PY{p}{(}\PY{p}{)}                    \PY{c+c1}{\PYZsh{} descartar a mais antiga, contando a perda}
+                \PY{n}{q}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{descartado\PYZus{}fila}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{degrade}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{fila\PYZus{}telemetria}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{fila de telemetria cheia: amostra mais antiga descartada}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{mono}\PY{p}{)}
+            \PY{k}{else}\PY{p}{:}
+                \PY{n}{ep}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{descartado\PYZus{}antes}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}        \PY{c+c1}{\PYZsh{} não admitida: histórico/retorno incompleto sinalizado}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{degrade}\PY{p}{(}\PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{fila\PYZus{}}\PY{l+s+si}{\PYZob{}}\PY{n+nb+bp}{cls}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{fila de }\PY{l+s+si}{\PYZob{}}\PY{n+nb+bp}{cls}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ cheia: entrada não admitida}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{mono}\PY{p}{)}
+                \PY{k}{return}
+        \PY{n}{queue}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{n}{item}\PY{p}{)}
+        \PY{n}{ep}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{admitido}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+        \PY{n}{q}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{admitido}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{+}\PY{o}{=} \PY{l+m+mi}{1}
+        \PY{k}{if} \PY{n+nb}{len}\PY{p}{(}\PY{n}{queue}\PY{p}{)} \PY{o}{\PYZgt{}} \PY{n}{q}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{max}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{:}
+            \PY{n}{q}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{max}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{=} \PY{n+nb}{len}\PY{p}{(}\PY{n}{queue}\PY{p}{)}
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{wake}\PY{p}{(}\PY{p}{)}
+\end{Verbatim}

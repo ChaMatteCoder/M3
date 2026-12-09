@@ -1,0 +1,9 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=19,stepnumber=1]
+\PY{c+c1}{// ACK de aplicação: enviado somente depois que as vistas aplicaram a revisão (instrumentação VQ\PYZhy{}02).}
+\PY{k}{export}\PY{+w}{ }\PY{k+kd}{function}\PY{+w}{ }\PY{n+nx}{ackApplied}\PY{p}{(}\PY{p}{)}\PY{+w}{ }\PY{p}{\PYZob{}}
+\PY{+w}{  }\PY{k+kd}{const}\PY{+w}{ }\PY{n+nx}{rev}\PY{+w}{ }\PY{o}{=}\PY{+w}{ }\PY{n+nx}{S}\PY{p}{.}\PY{n+nx}{pendingAck}
+\PY{+w}{  }\PY{k}{if}\PY{+w}{ }\PY{p}{(}\PY{n+nx}{rev}\PY{+w}{ }\PY{o}{==}\PY{+w}{ }\PY{k+kc}{null}\PY{p}{)}\PY{+w}{ }\PY{k}{return}
+\PY{+w}{  }\PY{n+nx}{S}\PY{p}{.}\PY{n+nx}{pendingAck}\PY{+w}{ }\PY{o}{=}\PY{+w}{ }\PY{k+kc}{null}
+\PY{+w}{  }\PY{n+nx}{send}\PY{p}{(}\PY{p}{\PYZob{}}\PY{+w}{ }\PY{n+nx}{type}\PY{o}{:}\PY{+w}{ }\PY{l+s+s1}{\PYZsq{}ack\PYZsq{}}\PY{p}{,}\PY{+w}{ }\PY{n+nx}{rev}\PY{+w}{ }\PY{p}{\PYZcb{}}\PY{p}{)}
+\PY{p}{\PYZcb{}}
+\end{Verbatim}

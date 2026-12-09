@@ -1,0 +1,11 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=220,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{refresh\PYZus{}quality}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{mono}\PY{p}{:} \PY{n+nb}{float}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{n+nb}{list}\PY{p}{[}\PY{n+nb}{str}\PY{p}{]}\PY{p}{:}
+\PY{+w}{        }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Marca como desatualizada a MU sem recepção válida há mais de 2 s (limite local).\PYZdq{}\PYZdq{}\PYZdq{}}
+        \PY{n}{changed} \PY{o}{=} \PY{p}{[}\PY{p}{]}
+        \PY{k}{for} \PY{n}{mu} \PY{o+ow}{in} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{mus}\PY{o}{.}\PY{n}{values}\PY{p}{(}\PY{p}{)}\PY{p}{:}
+            \PY{k}{if} \PY{n}{mu}\PY{o}{.}\PY{n}{quality} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{atual}\PY{l+s+s2}{\PYZdq{}} \PY{o+ow}{and} \PY{n}{mono} \PY{o}{\PYZhy{}} \PY{n}{mu}\PY{o}{.}\PY{n}{last\PYZus{}rx\PYZus{}mono} \PY{o}{\PYZgt{}} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{stale\PYZus{}s}\PY{p}{:}
+                \PY{n}{mu}\PY{o}{.}\PY{n}{quality} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{desatualizada}\PY{l+s+s2}{\PYZdq{}}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{dirty}\PY{o}{.}\PY{n}{add}\PY{p}{(}\PY{n}{mu}\PY{o}{.}\PY{n}{mu\PYZus{}id}\PY{p}{)}
+                \PY{n}{changed}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{n}{mu}\PY{o}{.}\PY{n}{mu\PYZus{}id}\PY{p}{)}
+        \PY{k}{return} \PY{n}{changed}
+\end{Verbatim}

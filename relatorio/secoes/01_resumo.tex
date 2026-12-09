@@ -1,0 +1,81 @@
+% ------------------------------------------------------------------ resumo, indicadores, controle e sumário
+\pagenumbering{roman}
+\section*{Resumo}
+\markboth{Resumo}{}
+\addcontentsline{toc}{section}{Resumo}
+
+Este relatório documenta o Módulo 3 (M3), o supervisório do sistema distribuído de proteção, supervisão e análise de eventos
+da disciplina Sistemas em Tempo Real. O M3 é o único módulo que conversa com todos os outros: recebe as medições RMS do M1,
+os eventos e alarmes de proteção do M2, o relatório de eventos do M4, os alarmes georreferenciados do CEP (M5) e o estado
+das chaves do M6. Ele apresenta tudo ao operador numa interface web e devolve três saídas: comandos de chave ao M6, ajustes de
+proteção (100/11) ao M2 e o estado consolidado (\cod{supervisor\_state}) ao M4.
+
+O projeto seguiu um caminho de engenharia: primeiro o memorial MEM-M3-001 (requisitos, nove decisões de arquitetura
+registradas e matriz de verificação), depois o código. O backend em Python/asyncio tem um coordenador que é o único dono do
+estado, filas limitadas por prioridade, parser JSON estrito, perfis declarativos para o formato de cada colega e o
+adaptador CEP em processo dedicado. A interface em React mede a própria latência por confirmação do navegador.
+
+Na apresentação de 08/12/2026, com os módulos reais do grupo num switch Ethernet isolado, o M3 recebeu \VApRxTotal{}
+datagramas em \VApUptimeMin{} minutos de serviço, sem nenhum descarte por fila. As contas de cada porta e de cada fila
+fecharam. Medida no navegador, a latência entre recepção e tela teve p95 de \VApLatPNoventaCinco{}~ms em \VApLatN{} amostras, abaixo
+da meta de 500~ms. As únicas \VApRejTotal{} rejeições foram mensagens do M2 com destino trocado, a não conformidade NC-02
+do documento do grupo, que o diagnóstico do M3 apontou. A campanha automatizada tem \VTsPassaram{} testes, todos
+aprovados. O M6 foi o único papel simulado, e a Seção~\ref{sec:m6} explica por que ele não foi acionado na apresentação.
+
+\vspace{0.4em}
+{\sffamily\bfseries\color{navy} Indicadores medidos (apresentação de 08/12/2026 e campanha de testes)}\par\vspace{3pt}
+\begin{tcbraster}[raster columns=4,raster equal height,raster column skip=2.5mm,raster row skip=2.5mm]
+  \kpi{\VApRxTotal}{datagramas recebidos em \VApUptimeMin{} min}
+  \kpi[ok]{0}{descartes por fila; contas fechadas}
+  \kpi[ok]{\VApLatPNoventaCinco{} ms}{p95 recepção $\rightarrow$ tela; meta 500 ms}
+  \kpi{4 de 4}{módulos reais integrados ao mesmo tempo}
+  \kpi{< 86 ms}{para uma MU nova aparecer na tela}
+  \kpi{\VApTxMQuatro}{estados ao M4, \VApTxMQuatroFalhas{} falhas de envio}
+  \kpi[ok]{\VTsPassaram/\VTsPassaram}{testes automatizados aprovados}
+  \kpi{6.450/s}{partes CEP em carga, p95 de 201 ms}
+\end{tcbraster}
+
+\vspace{0.3em}
+\textbf{Palavras-chave:} sistemas de tempo real; supervisório; SCADA; UDP; asyncio; filas com prioridade; latência
+fim a fim; máquinas de estado; CEP; subestação digital.
+
+\section*{Controle de revisões}
+\markboth{Controle de revisões}{}
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{Rev.} & \textbf{Data} & \textbf{Descrição} \\
+\midrule
+1.0 & 08/12/2026 & Emissão após a apresentação. Dados da sessão \texttt{\VApSessao}, do ensaio no switch de 07/12 e da campanha
+de testes de 08/12 (\VTsPassaram{} testes). \\
+1.1 & 09/12/2026 & Repositório público (Apêndice~\ref{ap:execucao}); limitação L9 revista; ajustes de diagramação. \\
+\bottomrule
+\end{tabularx}
+
+\vspace{1em}
+{\sffamily\bfseries\color{navy} Como os números deste documento foram obtidos}\par
+Nenhum número de ensaio foi digitado à mão. O script \arq{relatorio/tools/dados.py} lê os arquivos de evidência exportados
+pelo próprio M3 (\arq{evidencias/*.json}) e gera as macros e as tabelas usadas no texto e nos gráficos. O script
+\arq{relatorio/tools/trechos.py} copia os trechos de código direto do repositório, com a numeração real das linhas. Assim,
+cada trecho mostrado aqui é o código do commit \commit, e cada número pode ser conferido no arquivo de origem
+(Apêndice~\ref{ap:evidencias}, com o hash SHA-256 de cada arquivo).
+
+\vspace{1em}
+{\sffamily\bfseries\color{navy} Convenções}\par
+\begin{itemize}
+  \item Portas UDP aparecem como \cod{:5003}; mensagens são identificadas pelo URI (\cod{99/1}, \cod{200/3}), pelo campo
+        \cod{tipo} (\cod{EST\_CHAVE}) ou pelo \cod{type} do envelope SCTR-JSON (\cod{supervisor\_state}).
+  \item Referências ao código seguem a forma \arq{arquivo.py:linha}. Os trechos aparecem em caixas com o caminho do
+        arquivo e o intervalo de linhas no título.
+  \item Máquinas de estado: \emph{evento [guarda] / ação}; estados de operação normal em verde, de alerta em laranja e de
+        falha em vermelho, a mesma convenção do DT-SCTR-01.
+  \item Horários são de Brasília (UTC$-$3). Números decimais usam vírgula.
+\end{itemize}
+
+\clearpage
+\tableofcontents
+\clearpage
+\listoffigures
+\listoftables
+\listofcodigos
+\clearpage
+\pagenumbering{arabic}

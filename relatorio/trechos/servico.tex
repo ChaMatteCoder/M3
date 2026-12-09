@@ -1,0 +1,45 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=270,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{start}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+\PY{+w}{        }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}PARADO \PYZhy{}\PYZgt{} INICIALIZANDO \PYZhy{}\PYZgt{} OPERACIONAL somente com configuração local válida.\PYZdq{}\PYZdq{}\PYZdq{}}
+        \PY{k}{if} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{state} \PY{o+ow}{in} \PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{PARADO}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ENCERRANDO}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}set\PYZus{}state}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{INICIALIZANDO}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+        \PY{k}{if} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{state} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{INICIALIZANDO}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}set\PYZus{}state}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{OPERACIONAL}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{stop}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+\PY{+w}{        }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}ENCERRANDO: impede novas solicitações e registra comandos sem conclusão.}
+\PY{l+s+sd}{        Não representa cancelamento de atuação já transmitida.\PYZdq{}\PYZdq{}\PYZdq{}}
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}set\PYZus{}state}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ENCERRANDO}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+        \PY{k}{for} \PY{n}{cmd} \PY{o+ow}{in} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{switchboard}\PY{o}{.}\PY{n}{commands}\PY{o}{.}\PY{n}{values}\PY{p}{(}\PY{p}{)}\PY{p}{:}
+            \PY{k}{if} \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o+ow}{in} \PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{requested}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{sent}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{accepted}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}\PY{p}{:}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{log}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{aviso}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{comando}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Encerramento com comando sem conclusão: }\PY{l+s+si}{\PYZob{}}\PY{n}{cmd}\PY{o}{.}\PY{n}{command\PYZus{}id}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ (}\PY{l+s+si}{\PYZob{}}\PY{n}{cmd}\PY{o}{.}\PY{n}{status}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{)}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+
+    \PY{n+nd}{@property}
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{accepting}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{n+nb}{bool}\PY{p}{:}
+        \PY{k}{return} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{state} \PY{o+ow}{in} \PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{OPERACIONAL}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{DEGRADADO}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+\end{Verbatim}
+\trechogap
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=289,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{degrade}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{cause}\PY{p}{:} \PY{n+nb}{str}\PY{p}{,} \PY{n}{detail}\PY{p}{:} \PY{n+nb}{str}\PY{p}{,} \PY{n}{mono}\PY{p}{:} \PY{n+nb}{float} \PY{o}{|} \PY{k+kc}{None} \PY{o}{=} \PY{k+kc}{None}\PY{p}{,} \PY{n}{hold}\PY{p}{:} \PY{n+nb}{bool} \PY{o}{=} \PY{k+kc}{False}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+\PY{+w}{        }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Registra causa, instante e detalhe. `hold` mantém a causa até reinício (ex.: porta indisponível).\PYZdq{}\PYZdq{}\PYZdq{}}
+        \PY{n}{mono} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{clock}\PY{p}{(}\PY{p}{)} \PY{k}{if} \PY{n}{mono} \PY{o+ow}{is} \PY{k+kc}{None} \PY{k}{else} \PY{n}{mono}
+        \PY{n}{entry} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{degradations}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{cause}\PY{p}{)}
+        \PY{k}{if} \PY{n}{entry} \PY{o+ow}{is} \PY{k+kc}{None}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{degradations}\PY{p}{[}\PY{n}{cause}\PY{p}{]} \PY{o}{=} \PY{p}{\PYZob{}}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{causa}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{cause}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{detalhe}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{detail}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{desde\PYZus{}ms}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n+nb}{round}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{wall\PYZus{}ms}\PY{p}{(}\PY{n}{mono}\PY{p}{)}\PY{p}{)}\PY{p}{,}
+                                        \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ultima\PYZus{}mono}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n+nb}{float}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{inf}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)} \PY{k}{if} \PY{n}{hold} \PY{k}{else} \PY{n}{mono}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ocorrencias}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{l+m+mi}{1}\PY{p}{,}
+                                        \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{permanente}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{hold}\PY{p}{\PYZcb{}}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{log}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{aviso}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{serviço}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Degradação: }\PY{l+s+si}{\PYZob{}}\PY{n}{cause}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ — }\PY{l+s+si}{\PYZob{}}\PY{n}{detail}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{mono}\PY{p}{)}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{service\PYZus{}dirty} \PY{o}{=} \PY{k+kc}{True}
+            \PY{k}{if} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{state} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{OPERACIONAL}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:}
+\end{Verbatim}
+\trechogap
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=691,stepnumber=1]
+        \PY{k}{for} \PY{n}{cause} \PY{o+ow}{in} \PY{p}{[}\PY{n}{c} \PY{k}{for} \PY{n}{c}\PY{p}{,} \PY{n}{e} \PY{o+ow}{in} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{degradations}\PY{o}{.}\PY{n}{items}\PY{p}{(}\PY{p}{)} \PY{k}{if} \PY{n}{mono} \PY{o}{\PYZhy{}} \PY{n}{e}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ultima\PYZus{}mono}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{\PYZgt{}} \PY{n}{DEGRADATION\PYZus{}HOLD\PYZus{}S}\PY{p}{]}\PY{p}{:}
+            \PY{n}{entry} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{degradations}\PY{o}{.}\PY{n}{pop}\PY{p}{(}\PY{n}{cause}\PY{p}{)}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{log}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{info}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{serviço}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Recuperação verificada: }\PY{l+s+si}{\PYZob{}}\PY{n}{cause}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ (}\PY{l+s+si}{\PYZob{}}\PY{n}{entry}\PY{p}{[}\PY{l+s+s1}{\PYZsq{}}\PY{l+s+s1}{ocorrencias}\PY{l+s+s1}{\PYZsq{}}\PY{p}{]}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ ocorrência(s))}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{n}{mono}\PY{p}{)}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{service\PYZus{}dirty} \PY{o}{=} \PY{k+kc}{True}
+        \PY{k}{if} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{state} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{DEGRADADO}\PY{l+s+s2}{\PYZdq{}} \PY{o+ow}{and} \PY{o+ow}{not} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{degradations}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}set\PYZus{}state}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{OPERACIONAL}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+        \PY{k}{elif} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{state} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{OPERACIONAL}\PY{l+s+s2}{\PYZdq{}} \PY{o+ow}{and} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{degradations}\PY{p}{:}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}set\PYZus{}state}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{DEGRADADO}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+\end{Verbatim}

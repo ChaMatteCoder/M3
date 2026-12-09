@@ -1,0 +1,144 @@
+% ------------------------------------------------------------------ 5 Interfaces
+\section{Interfaces e contratos}\label{sec:interfaces}
+
+\subsection{Portas e mensagens}
+A tabela de portas foi decidida pelo grupo em 06/12/2026 com uma regra simples: \emph{quem envia manda para a porta de quem
+recebe}. A Tabela~\ref{tab:portas} lista o que entra e o que sai do M3, com o perfil que trata cada mensagem.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Mensagens do M3, por porta, com o perfil que trata cada uma}\label{tab:portas}
+\begin{tabularx}{\textwidth}{@{}l l L{4.0cm} Y@{}}
+\toprule
+\textbf{Sentido} & \textbf{Porta} & \textbf{Mensagem (origem)} & \textbf{Perfil no M3} \\
+\midrule
+entrada & :5000 & 99/1, 99/2 (M1, broadcast) & \cod{HeitorM1Profile} (\arq{profiles.py:28}) \\
+entrada & :5003 & 200/3, 200/4, resposta 100/11 (M2) & \cod{M2UriProfile} + \arq{config/profiles/m2_uri_v0_2.json} \\
+entrada & :5003 & relatório \cod{origem: "M4"} (M4) & \cod{M4ReportProfile} (\arq{profiles.py:265}) \\
+entrada & :5003 & \cod{*\_CEP} em partes de até 1.200~B (M5) & processo CEP, perfil \arq{m5_cep_v0_5.json} \\
+entrada & :5003 & \cod{switch\_state}, \cod{command\_ack} (M6 simulado) & envelope SCTR-JSON 1.0 (\arq{canonical.py}) \\
+entrada & :5003 & \cod{EST\_CHAVE} (atuador TR-06) & \cod{Tr06M6Profile} (\arq{m6_tr06.py:32}) \\
+entrada & :5001/2/4/5 & qualquer das anteriores, na porta errada & escuta tolerante (Seção~\ref{sec:tolerante}) \\
+saída & :5006 & \cod{command} ou \cod{CMD\_CHAVE} (M6) & envelope SCTR-JSON ou TR-06, por chave \\
+saída & :5004 & \cod{supervisor\_state} (M4, broadcast) & envelope SCTR-JSON 1.0 \\
+saída & :5002 & 100/11 (M2, broadcast) & perfil M2 v0.2 \\
+local & :8000 & HTTP e WebSocket (navegador) & só \cod{127.0.0.1}; origens permitidas listadas \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+O HTTP escuta só em loopback (\cod{m3\_http\_bind = 127.0.0.1:8000}) e confere a origem de cada conexão WebSocket
+(\cod{http\_allowed\_origins}). Num switch compartilhado com outros cinco computadores, ninguém além do operador do M3 pode
+abrir a interface nem mandar um comando de chave.
+
+\subsection{Parser estrito}
+Todo datagrama passa pelo mesmo parser antes de qualquer perfil. Ele é estrito de propósito: um JSON que outro parser
+aceitaria \enquote{com boa vontade} pode carregar uma ambiguidade que vira estado errado na tela.
+
+\trecho{parser_estrito}{Parser estrito: cada recusa tem um código, contado por porta}
+
+\begin{itemize}
+  \item tamanho acima de 4.096~B: \cod{tamanho\_excedido} (linhas~56--57); o ensaio de 07/12 achou 218 datagramas CEP acima do
+        limite de 1.200~B combinado com o M5;
+  \item UTF-8 inválido: \cod{utf8\_invalido} (linhas~59--61), sem tentativa de \enquote{consertar};
+  \item chave repetida no mesmo objeto (\cod{\{"a":1,"a":2\}}): recusada pelo gancho \cod{\_pairs} (linha~63), porque não há como saber qual
+        valor o emissor quis mandar;
+  \item \cod{NaN} e \cod{Infinity}: recusados pelo \cod{\_constant}; o JSON padrão (RFC~8259~\cite{rfc8259}) não os admite;
+  \item profundidade acima de 16 (linhas~66--67 e 72--74) e raiz que não é objeto (linhas~70--71).
+\end{itemize}
+
+Nenhuma recusa derruba o serviço nem altera estado. Ela vira um contador por código e por porta, mais uma entrada na lista
+de rejeições recentes do diagnóstico, com origem e tamanho. Os 51 testes de VQ-01 exercitam esses casos.
+
+\subsection{Discriminador de perfil}
+Depois do parse, o perfil é escolhido por um discriminador explícito, numa ordem fixa. O mesmo tratador serve à porta 5003 e
+às portas da escuta tolerante.
+
+\trecho{on_main}{Escolha do perfil por discriminador explícito, na porta principal}
+
+A ordem é: campo \cod{protocol} (envelope SCTR-JSON); URI \cod{99/1} ou \cod{99/2} (M1); outro URI (M2); \cod{tipo =
+EST\_CHAVE} (TR-06); relatório do M4; e, se nada servir, \cod{sem\_perfil}. Cada ramo já decide a classe da fila: resposta
+100/11 vai para \emph{controle}, evento do M2 para \emph{eventos}, medição para \emph{telemetria}. O DT-SCTR-01 reproduz essa
+mesma ordem na Seção~6.3.
+
+O perfil do M2 é declarativo: os eventos que mudam estado estão num JSON de configuração, e não em \cod{if}s no código.
+
+\trecho{m2_perfil}{Mapeamento dos eventos do M2 para estados do M3 (perfil declarativo)}
+
+A linha~22 do perfil (\cod{unmapped\_type}) registra uma decisão importante: um \cod{tipoEvento} desconhecido é preservado no
+diagnóstico, mas \emph{não} inventa um estado de trip ou normal.
+
+\subsection{Escuta tolerante}\label{sec:tolerante}
+No ensaio de 06/12 na ZeroTier, o M4 publicou o relatório em broadcast na 5004 (a própria porta) e o M1 mandou medições
+para a 5001 e a 5002. Nada chegou à 5000 nem à 5003. Corrigir isso nos programas dos colegas a dois dias da apresentação era
+arriscado. A solução ficou do lado do M3: ouvir também as portas 5001, 5002, 5004 e 5005 e tratar o que chega nelas como se
+tivesse chegado na 5003.
+
+Ouvir portas de outros módulos cria dois problemas novos, e cada um tem um tratamento:
+
+\begin{enumerate}
+  \item \textbf{Eco do próprio M3.} O M3 publica \cod{supervisor\_state} em broadcast na 5004 e 100/11 na 5002. Ouvindo
+        essas portas, ele receberia de volta o que mandou. O tratador descarta datagramas que vêm do próprio IP e da porta de
+        origem das saídas, antes de contar.
+  \item \textbf{A mesma mensagem por duas portas.} Um broadcast pode chegar à 5003 e à 5004 ao mesmo tempo. A mesma
+        origem com os mesmos bytes, em até 1~s, é tratada uma vez só, e a cópia é contada como duplicada.
+\end{enumerate}
+
+\trecho{tolerante}{Escuta tolerante: descarte do eco e registro do primeiro IP visto em cada porta}
+\trecho{guard}{A cópia que já chegou por outra porta é contada como duplicada}
+\trecho{dedup}{Deduplicação entre portas: chave (IP de origem, bytes), janela de 1 s}
+
+Na apresentação, a escuta tolerante foi o que fez o sistema funcionar: \emph{todas} as mensagens dos colegas chegaram por
+ela. O M1 mandou para a 5001 (\VApRxMUm{} datagramas), o M4 para a 5004 (\VApRxMQuatro{}) e o M2 para a 5002
+(\VApRxMDois{}). Na 5004, o M3 descartou \VApEco{} ecos dos próprios \cod{supervisor\_state}. Cada porta aparece no
+diagnóstico como \cod{tolerante:<porta>}, com balanço próprio. O diário registra o primeiro IP visto em cada uma
+(\enquote{192.168.0.4 enviando para a porta 5004, de outro módulo}), e é assim que o operador sabe quem está mandando para
+onde.
+
+\begin{destaque}[Resultado]
+Uma divergência de endereçamento entre cinco programas foi absorvida por um mecanismo configurável
+(\cod{escuta\_tolerante} em \arq{config/network.rede.json}), sem perder a auditabilidade. Cada datagrama continua contado uma
+vez, na porta em que chegou, e o eco e as cópias aparecem em contadores próprios.
+\end{destaque}
+
+\subsection{Saídas}
+\paragraph{Estado consolidado ao M4.} Para cada ativo do catálogo (casa com MU e chave), o M3 publica um
+\cod{supervisor\_state} quando muda a posição, a qualidade, o estado de proteção ou o andamento do último comando, mais um
+resumo de todos os ativos a cada segundo. Uma variação de corrente RMS sozinha não gera envio: o M4 recebe as medições
+direto do M1, e repeti-las seria só tráfego.
+
+\trecho{m4_projecao}{Projeção ao M4: envio na mudança e no resumo periódico, com fila limitada}
+
+Na apresentação, o M3 publicou \VApTxMQuatro{} \cod{supervisor\_state} em \VApUptimeMin{} minutos, sem nenhuma falha de envio e
+sem perda na fila de saída. Isso é cerca de três por segundo: o resumo de 1~s para os três ativos do catálogo. O DT-SCTR-01
+registra que o M4 não consome essa mensagem (NC-03): o M4 só aceita mensagens com \cod{idMU} na raiz, e o envelope
+SCTR-JSON leva \cod{mu\_id} dentro de \cod{data}. A saída está pronta e verificada do lado do M3 (VI-04), e o ajuste
+pendente é do lado do consumidor.
+
+\paragraph{Comandos ao M6.} Cada chave tem rota e protocolo próprios no catálogo. A mesma solicitação vira um \cod{command}
+SCTR-JSON para o M6 simulado ou um \cod{CMD\_CHAVE} TR-06 para um atuador externo (Código~\ref{cod:request_command}).
+
+\paragraph{Ajustes ao M2.} O formulário de parâmetros envia 100/11 ao M2, um pendente por (MU, parâmetro), com faixa
+validada antes do envio e a regra \cod{pickup\_F50 > pickup\_F51} conferida contra o último valor confirmado pelo M2. No
+ensaio de 07/12, 4 ajustes foram enviados e 2 reconhecidos pelo M2 real, em 4,3 e 6,3~ms.
+
+\subsection{Exemplo de mensagem}
+O envelope SCTR-JSON 1.0 foi definido no memorial, com JSON Schema em
+\arq{memorial/contratos/schemas/messages.schema.json}. Abaixo, o exemplo de \cod{supervisor\_state} do contrato
+(\arq{memorial/contratos/examples/08_supervisor_state.json}):
+
+\begin{tcolorbox}[codestyle,title={\texttt{memorial/contratos/examples/08\_supervisor\_state.json}}]
+\begin{Verbatim}[fontsize=\fontsize{7.8}{9.2}\selectfont]
+{"protocol": "sctr-json", "version": "1.0", "type": "supervisor_state",
+ "message_id": "g1-m3-boot01-000002", "sequence": 2, "sent_at": "2026-10-27T21:00:04Z",
+ "source": {"module": 3, "node_id": "g1-m3", "session_id": "boot01"},
+ "data": {"asset_id": "g1-casa-001", "mu_id": "g1-mu-001", "switch_id": "g1-q-001",
+          "position": "open", "state_quality": "good", "protection_state": "trip",
+          "last_command_id": "g1-m3-boot01-cmd001", "last_command_status": "state_observed",
+          "topology_revision": "demo-1", "updated_at": "2026-10-27T21:00:04Z"}}
+\end{Verbatim}
+\end{tcolorbox}
+
+O par (\cod{node\_id}, \cod{session\_id}, \cod{message\_id}) identifica cada mensagem de forma única e é a chave de
+deduplicação das mensagens SCTR-JSON, numa janela de 60~s. O \cod{session\_id} muda a cada partida, e assim um receptor
+distingue um reinício do emissor de uma mensagem repetida.

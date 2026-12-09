@@ -1,0 +1,150 @@
+% ------------------------------------------------------------------ 2 Planejamento
+\section{Planejamento e metodologia}\label{sec:planejamento}
+
+\subsection{Memorial antes do código}
+O M3 começou por um memorial de engenharia, o MEM-M3-001 (rev.~2.0, 31/10/2026)~\cite{memorial}. O código só veio depois. O memorial
+foi escrito em LaTeX e está versionado no próprio repositório, em \arq{memorial/}. Ele fixou, antes de qualquer linha de
+Python:
+
+\begin{itemize}
+  \item \textbf{os requisitos}: seis itens de escopo (ESC-01 a 06), dez funcionais (M3-RF), oito de integração (M3-RI) e
+        seis de qualidade (M3-RQ), cada um com o método de verificação (teste, inspeção, demonstração ou análise);
+  \item \textbf{as decisões de arquitetura}: oito ADRs, mais uma candidata (ADR-09) condicionada a uma medição;
+  \item \textbf{os contratos}: o envelope SCTR-JSON~1.0, com JSON Schema em \arq{memorial/contratos/schemas/} e exemplos
+        válidos e inválidos para cada mensagem;
+  \item \textbf{o dimensionamento}: taxas de entrada, tamanhos de fila, memória por MU e volume do CEP, calculados em
+        \arq{memorial/calculos/};
+  \item \textbf{as máquinas de estado}: serviço, qualidade de MU, entrada, comando, montagem CEP e alarme (diagramas~02 a~07
+        em \arq{memorial/diagramas/});
+  \item \textbf{a campanha de verificação}: casos VD (escopo), VI (integração) e VQ (qualidade), com a evidência que
+        cada caso deve deixar.
+\end{itemize}
+
+A matriz \arq{memorial/contratos/traceability.csv} liga cada requisito a um componente, um contrato e um caso de teste
+futuro. Quando a implementação começou, cada caso de verificação já tinha nome, e os testes foram escritos com esses nomes.
+É por isso que o relatório de testes (Seção~\ref{sec:verificacao}) sai agrupado por VD/VI/VQ.
+
+\begin{decisao}[Por que escrever o memorial primeiro]
+O M3 depende de cinco módulos feitos por outras pessoas, em linguagens diferentes, com formatos que mudariam ao longo do
+semestre. Sem um contrato escrito, cada mudança de um colega viraria uma mudança espalhada pelo código do supervisório. O
+memorial separou o que é \emph{do domínio} (MU, chave, comando, alarme) do que é \emph{formato de um emissor} (nomes de
+campos, unidades, URIs). Entre 01/12 e 07/12 chegaram formatos novos de M1, M2, M4, M5 e do atuador TR-06. Cada um virou um
+perfil em \arq{config/profiles/} ou \arq{backend/adapters/profiles.py}, sem mudança no domínio.
+\end{decisao}
+
+\subsection{Decisões de arquitetura}
+A Tabela~\ref{tab:adr} resume as nove decisões. A ADR-09 merece destaque. Ela estava no memorial como \emph{candidata}:
+\enquote{se a prova inicial bloquear RMS/controle, isolar o CEP em processo dedicado}
+(\arq{memorial/secoes/04_escala_cep.tex}, linha~10). A prova de carga de 17/11 mostrou a perda prevista, e a decisão foi
+ativada. A arquitetura mudou por causa de uma medição, num ponto que o projeto já tinha deixado preparado.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Decisões de arquitetura (ADR) do M3}\label{tab:adr}
+\begin{tabularx}{\textwidth}{@{}l L{4.1cm} Y@{}}
+\toprule
+\textbf{ADR} & \textbf{Decisão} & \textbf{Motivo e consequência} \\
+\midrule
+01 & Backend modular local, interface no navegador & Três vistas ricas (gráficos, unifilar, mapa) sem um motor web embutido num programa desktop. Exige uma fronteira de estado e ressincronização da tela. \\
+02 & Um único worker & Estado e conexões coerentes em memória, sem travas. Escalar exigiria outra arquitetura, e não mais workers. \\
+03 & JSON canônico + perfis por emissor & O grupo combinou JSON, mas cada colega escolheu os próprios campos. Os perfis protegem o domínio de nomes e unidades diferentes. \\
+04 & UDP configurável & Compatível com o broadcast do grupo; perda e reordenação passam a ser riscos explícitos, tratados por sequência e deduplicação. \\
+05 & Comandos absolutos com correlação & \enquote{Abrir} e \enquote{fechar}, nunca \enquote{inverter}: repetir um comando não desfaz o anterior. Cada comando tem ID e é seguido até o estado observado. \\
+06 & Catálogo versionado separado das mensagens & Circuito, chaves e coordenadas ficam no catálogo (\arq{config/catalog.demo.json}); a medição traz só o ID da MU. Uma MU nova é descoberta mesmo sem vínculo prévio. \\
+07 & Mapas e interface locais & A apresentação não depende de internet: o contorno do município (IBGE) e a interface compilada vêm no repositório. O switch da apresentação era isolado, e isso funcionou. \\
+08 & Retenção em memória com limites & Histórico e séries com teto fixo (60~s por MU, 2.000 eventos, 1.000 comandos); as evidências vão para arquivos. \\
+09 & CEP em processo dedicado (ativada em 17/11) & Num processo único, 100 alarmes simultâneos perdiam cerca de 30\,\% dos datagramas por falta de CPU. O parse e a montagem das partes foram para outro processo (Seção~\ref{sec:cep}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Linha do tempo}
+A Figura~\ref{fig:linha} mostra a evolução do módulo a partir do histórico do Git (15 commits) e dos ensaios. Há duas
+fases nítidas. Até 17/11, o M3 foi construído contra simuladores próprios de cada papel, seguindo o memorial. De 01/12 em
+diante, o trabalho foi de integração: cada commit dessa fase responde a uma conversa com um colega ou a um ensaio.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize,x=0.965cm,y=1cm]
+  \draw[line width=1.6pt,navy!30] (0,0) -- (15.6,0);
+  \foreach \x/\d/\t/\side/\cor in {
+      0.3/31\,out/{Memorial\\rev.~2.0}/1/navy,
+      1.6/14\,nov/{Primeiro\\commit}/-1/navy,
+      2.9/17\,nov/{Implementação\\completa + ADR-09}/1/navy,
+      4.6/01\,dez/{Guia M2,\\100/11 ao remetente}/-1/teal,
+      5.9/02\,dez/{Perfil CEP 0.5\\(20.000 casas)}/1/teal,
+      7.2/03\,dez/{Perfil M6\\TR-06}/-1/teal,
+      8.5/04\,dez/{Perfil M1 v0.2,\\portas compartilhadas}/1/teal,
+      9.8/05\,dez/{Perfil M2 v0.2,\\scripts Ubuntu}/-1/teal,
+      11.1/06\,dez/{Portas do grupo,\\relatório M4, 160 testes}/1/warn,
+      12.6/07\,dez/{Escuta tolerante,\\ensaio no switch, 190 testes}/-1/warn,
+      14.1/08\,dez/{Modo projetor,\\painel do M4}/1/warn,
+      15.4/08\,dez/{\textbf{Apresentação}\\módulos reais}/-1/ok}{
+    \ifnum\side=1 \def\anc{south}\else\def\anc{north}\fi
+    \fill[\cor] (\x,0) circle (1.6mm);
+    \draw[\cor!70,line width=0.5pt] (\x,0.17*\side) -- (\x,0.75*\side);
+    \node[font=\sffamily\scriptsize\bfseries,text=\cor,anchor=\anc] at (\x,0.8*\side) {\d};
+    \node[font=\sffamily\tiny,align=center,text=navy,anchor=\anc] at (\x,1.18*\side) {\t};
+  }
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},muted] (0,-2.25) -- node[below=4pt,rotulo]{construção contra simuladores (memorial)} (3.4,-2.25);
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},muted] (4.2,-2.25) -- node[below=4pt,rotulo]{integração com os colegas} (10.4,-2.25);
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},muted] (10.7,-2.25) -- node[below=4pt,rotulo]{ensaios em rede e apresentação} (15.8,-2.25);
+\end{tikzpicture}
+\caption[Linha do tempo do M3]{Linha do tempo do M3, a partir do histórico do Git e das evidências de ensaio.}
+\label{fig:linha}
+\end{figure}
+
+Os ensaios em rede mudaram o produto de forma concreta:
+\begin{itemize}
+  \item \textbf{06/12, rede ZeroTier.} Os colegas publicaram em broadcast nas próprias portas (o M4 na 5004, o M1 na 5001 e
+        na 5002), e nada chegou à 5000 nem à 5003. No dia seguinte o M3 ganhou a \emph{escuta tolerante}
+        (Seção~\ref{sec:tolerante}), com descarte do próprio eco e deduplicação entre portas.
+  \item \textbf{07/12, switch do grupo.} O diagnóstico do M3 mostrou três problemas dos colegas: relatórios do M4 sem
+        \cod{timestamp\_ms} (591 rejeições; no mesmo dia o perfil do M3 passou a aceitar o campo como opcional), datagramas CEP acima
+        de 1.200~B (218 rejeições) e o M2 mandando 200/1 para a porta errada (NC-02).
+  \item \textbf{08/12, apresentação.} Interface com fontes e contrastes maiores para o projetor, ícones SVG e o painel de
+        indicadores do M4, feitos na manhã da apresentação depois do ensaio da véspera.
+\end{itemize}
+
+\subsection{Princípios de projeto}
+Oito regras, escritas no memorial, orientaram todas as escolhas de código. Elas reaparecem nas seções seguintes.
+
+\begin{enumerate}[label=\textbf{P\arabic*.},leftmargin=2.2em]
+  \item \textbf{Um único dono do estado.} Só o coordenador altera o estado. Não há travas porque não há concorrência
+        sobre o estado (ADR-02).
+  \item \textbf{Tudo é limitado.} Fila, histórico, série, cache de deduplicação, clientes WebSocket: tudo tem teto
+        configurado em \arq{config/network.*.json}.
+  \item \textbf{Nada é silencioso.} Toda mensagem descartada, rejeitada ou duplicada é contada com o motivo. As contas
+        precisam fechar.
+  \item \textbf{Prioridade por classe.} Controle antes de eventos, eventos antes de CEP, CEP antes de telemetria. Um
+        comando nunca espera atrás de medições antigas.
+  \item \textbf{Posição só vem do M6.} Um comando enviado não é uma posição. Um trip do M2 não é uma posição. O silêncio
+        não muda a posição exibida, apenas a qualidade.
+  \item \textbf{Sem retransmissão automática.} Comando de chave é enviado uma vez, e quem decide repetir é o
+        operador, vendo o estado. Na configuração, \cod{automatic\_command\_retries} vale 0.
+  \item \textbf{Prazos em tempo monotônico.} Todos os prazos usam \cod{time.monotonic()}, imune a ajustes do relógio de
+        parede.
+  \item \textbf{Evidência exportável.} O estado de diagnóstico inteiro sai em \cod{GET /api/evidence} e no botão
+        \emph{Baixar evidência}. Os números deste relatório vêm daí.
+\end{enumerate}
+
+\subsection{Escolha da plataforma}
+\begin{table}[!htbp]
+\centering\small
+\caption{Plataforma do M3 e motivo de cada escolha}\label{tab:stack}
+\begin{tabularx}{\textwidth}{@{}L{3.6cm} L{3.2cm} Y@{}}
+\toprule
+\textbf{Camada} & \textbf{Escolha (versão)} & \textbf{Motivo} \\
+\midrule
+Rede e coordenação & Python 3.12, \cod{asyncio} & O trabalho do M3 é de E/S: muitos datagramas pequenos e algumas conexões. Um laço de eventos único atende tudo sem threads concorrendo pelo estado nem pelo GIL. \\
+API local & FastAPI 0.163, uvicorn 0.54, websockets 16.1 & WebSocket nativo para os deltas da tela; HTTP para comandos e evidência; um worker (ADR-02)~\cite{fastapideploy}. \\
+Interface & React 18.3, Vite 5.4 & Componentes por aba, atualização por revisão; build estático servido pelo próprio backend. \\
+Gráficos & ECharts 5.5 & Desenho em Canvas, adequado a séries de 20~Hz por MU com atualização incremental. \\
+Mapa & Leaflet 1.9 (Canvas) & Milhares de casas por alarme sem um elemento DOM por ponto; base do IBGE local. \\
+Testes & pytest 9.2, jsonschema 4.26 & Testes por caso de verificação; os contratos são validados contra os JSON Schemas do memorial. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+As versões estão fixadas em \arq{requirements.lock.txt} e \arq{frontend/package-lock.json}. O mesmo commit roda no
+Windows~11 e no Ubuntu (\arq{scripts/*.ps1} e \arq{scripts/*.sh}).

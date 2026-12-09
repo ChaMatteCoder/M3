@@ -1,0 +1,256 @@
+% ------------------------------------------------------------------ 4 Arquitetura
+\section{Arquitetura e modelo de execução}\label{sec:arquitetura}
+
+\subsection{Camadas}
+O backend tem três camadas, com dependência num só sentido (adaptadores~$\rightarrow$~aplicação~$\rightarrow$~domínio):
+
+\begin{itemize}
+  \item \textbf{Adaptadores} (\arq{backend/adapters/}): transporte UDP, parser JSON estrito, contrato SCTR-JSON, perfis de
+        cada emissor, ingresso do CEP e API HTTP/WebSocket. Tudo o que conhece formato de fio fica aqui.
+  \item \textbf{Aplicação} (\arq{backend/application/coordinator.py}): o coordenador. Admite entradas em filas, aplica no
+        domínio por prioridade, controla prazos, projeta o estado para o M4 e para a tela e mantém a contabilidade.
+  \item \textbf{Domínio} (\arq{backend/domain/}): MUs e séries, catálogo, chaves e comandos, proteção e parâmetros, CEP e
+        relatório do M4. O domínio não sabe de UDP nem de JSON externo; recebe registros já normalizados.
+\end{itemize}
+
+A consequência prática apareceu na integração. Quando o M2 mudou o formato do trip (de \cod{101/1} para \cod{200/3} com
+\cod{tipoEvento}), mudou só o perfil \arq{config/profiles/m2_uri_v0_2.json}. A regra \enquote{trip prevalece sobre o
+operador}, no domínio, continuou igual.
+
+\subsection{Processos, tarefas e threads}
+A Figura~\ref{fig:execucao} mostra o caminho de um datagrama. O processo principal roda um único laço \cod{asyncio}, com três
+tarefas periódicas ou orientadas a evento. O CEP roda num segundo processo. Uma thread só faz a ponte entre o pipe desse
+processo e o laço.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+    sock/.style={draw=navy,fill=white,chamfered rectangle,chamfered rectangle xsep=2pt,align=center,font=\sffamily\tiny,minimum width=2.0cm,minimum height=8mm,inner sep=1.5pt},
+    q/.style={draw=navy,fill=white,minimum width=2.1cm,minimum height=5.5mm,font=\sffamily\tiny,inner sep=1pt},
+    b/.style={bloco,font=\sffamily\tiny,inner sep=2pt}]
+  % entradas
+  \node[sock] (st) at (0,2.4) {tolerante\\:5001 :5002\\:5004 :5005};
+  \node[sock] (s0) at (0,1.1) {:5000\\M1 (broadcast)};
+  \node[sock] (s3) at (0,-0.2) {:5003 principal\\M2, M4, M5, M6};
+  \node[b,minimum width=1.9cm] (tol) at (2.55,2.4) {descarta o eco\\dedup.\ entre portas};
+  \node[b,minimum width=1.9cm] (sep) at (2.55,-0.2) {separação CEP\\\texttt{\_CEP"} nos bytes};
+  % parse
+  \node[b,minimum width=1.8cm,minimum height=3.3cm,font=\sffamily\scriptsize] (parse) at (4.95,1.1) {\textbf{on\_main()}\\[3pt]parser\\estrito\\[2pt]perfil por\\discriminador\\[2pt]contagem};
+  % filas, na ordem de atendimento
+  \node[q] (q1) at (7.45,2.55) {1 \,controle \hfill 32};
+  \node[q] (q2) at (7.45,1.75) {2 \,eventos \hfill 128};
+  \node[q] (q4) at (7.45,0.95) {4 \,telemetria \hfill 512};
+  \node[q] (q3) at (7.45,0.15) {3 \,CEP \hfill 32 + 128};
+  \node[rotulo,anchor=south] at (q1.north) {filas (ordem de atendimento)};
+  % coordenador
+  \node[blocoM3,minimum width=2.0cm,minimum height=3.3cm] (coord) at (10.0,1.1) {\textbf{Coordenador}\\[3pt]process(256)\\por prioridade\\[2pt]contas\\e prazos};
+  \node[b,minimum width=2.0cm] (dom) at (10.0,-1.55) {\textbf{Domínio}\\MUs, chaves, proteção,\\CEP, relatório M4};
+  \node[b,minimum width=2.0cm,fill=white] (tick) at (10.0,3.65) {m3-temporizadores\\50 ms $\rightarrow$ tick()};
+  % saídas
+  \node[sock,minimum width=2.2cm] (out) at (13.2,2.55) {saída UDP\\M6 :5006 · M4 :5004\\M2 :5002};
+  \node[b,minimum width=2.2cm,fill=white] (lotes) at (13.2,1.0) {m3-lotes-ui\\200 ms $\rightarrow$ delta\\+ WebSocket};
+  \node[b,minimum width=2.2cm,fill=white] (rd) at (7.45,-1.55) {thread m3-leitor-cep\\call\_soon\_threadsafe};
+  % fora do processo principal
+  \node[b,fill=warn!8,draw=warn,minimum width=3.0cm,font=\sffamily\scriptsize] (cep) at (2.55,-3.75) {processo \textbf{m3-adaptador-cep}\\parse + montagem multipartes};
+  \node[externo,minimum width=2.2cm,font=\sffamily\scriptsize] (nav) at (13.2,-3.75) {Navegador\\React + ECharts};
+
+  \draw[seta] (st) -- (tol);
+  \draw[seta] (tol.east) -- (tol.east -| parse.west);
+  \draw[seta] (s0) -- (s0 -| parse.west);
+  \draw[seta] (s3) -- (sep);
+  \draw[seta] (sep.east) -- (sep.east -| parse.west);
+  \draw[seta] (sep.south) -- node[right,rotulo,align=left,pos=0.45]{só CEP, lotes de\\64 ou a cada 2 ms} (cep.north -| sep.south);
+  \draw[seta] (cep.east) -| node[pos=0.4,above,rotulo]{pipe: só mensagens montadas} (rd.south);
+  \draw[seta] (rd.north) -- (q3.south);
+  \foreach \k in {q1,q2,q3,q4} {\draw[seta] (parse.east |- \k) -- (\k.west);}
+  \foreach \k in {q1,q2,q3,q4} {\draw[seta] (\k.east) -- (coord.west |- \k);}
+  \draw[seta,<->] (coord) -- (dom);
+  \draw[seta] (tick) -- (coord);
+  \draw[seta] (coord.east |- out) -- (out);
+  \draw[seta] (coord.east |- lotes) -- (lotes);
+  \draw[seta] ([xshift=-4mm]lotes.south) -- node[left,rotulo]{delta rev.\ N} ([xshift=-4mm]nav.north);
+  \draw[seta,dashed] ([xshift=4mm]nav.north) -- node[right,rotulo,align=left]{ACK rev.\ N\\após pintar} ([xshift=4mm]lotes.south);
+  % fronteira do processo principal
+  \begin{scope}[on background layer]
+    \node[draw=muted,dashed,rounded corners=4pt,fill=ice!35,fit=(tol)(sep)(parse)(q1)(q3)(coord)(dom)(tick)(out)(lotes)(rd),inner sep=6pt] (main) {};
+  \end{scope}
+  \node[rotulo,anchor=south west,text=navy] at (main.north west) {processo principal: um laço asyncio, um worker (ADR-02)};
+\end{tikzpicture}
+\caption[Modelo de execução do M3]{Modelo de execução: portas de entrada, separação do CEP para o processo dedicado (os demais datagramas seguem para o \cod{on\_main}), filas
+por classe (numeradas na ordem de atendimento), coordenador único e saídas. A seta tracejada é o ACK da tela, que o
+tratador do WebSocket entrega ao coordenador para medir a latência fim a fim.}
+\label{fig:execucao}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Processos, tarefas e threads do M3, com o local no código}\label{tab:tarefas}
+\begin{tabularx}{\textwidth}{@{}L{3.1cm} L{1.9cm} Y L{3.6cm}@{}}
+\toprule
+\textbf{Componente} & \textbf{Tipo} & \textbf{Função} & \textbf{Código} \\
+\midrule
+recepção UDP & callbacks do laço & \cod{datagram\_received} de cada socket chama o tratador da porta; só separa e conta. & \arq{udp.py:18} \\
+m3-processador & tarefa asyncio & Drena as filas em lotes de até 256 itens, por prioridade, devolvendo o laço entre lotes. & \arq{runtime.py:298} \\
+m3-temporizadores & tarefa asyncio & \cod{coord.tick()} a cada 50~ms: prazos de comando e 100/11, qualidade, recuperação, resumo ao M4. & \arq{runtime.py:130}, \arq{coordinator.py:672} \\
+m3-lotes-ui & tarefa asyncio & Fecha uma revisão a cada 200~ms e envia o delta aos clientes. & \arq{runtime.py:131} \\
+m3-adaptador-cep & processo & Recebe só datagramas CEP, monta as mensagens multipartes e devolve versões completas ou parciais. & \arq{cep_ingress.py:134} \\
+m3-leitor-cep & thread & Lê o pipe e agenda a entrega no laço com \cod{call\_soon\_threadsafe}. & \arq{runtime.py:237} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\trecho{tarefas}{Criação das três tarefas e o laço periódico com agendamento em tempo absoluto}
+
+O laço \cod{\_periodic} agenda o próximo disparo a partir do instante \emph{ideal} anterior (\cod{next\_t + period}, linha~312),
+e não a partir de quando o ciclo terminou. Um atraso num ciclo não se propaga aos seguintes. É o mesmo princípio que o
+Anderson usou no relatório do M4 (DT-SCTR-01, Figura~7.4). Se o laço ficar mais de um período atrasado, o \cod{max(...)}
+traz o próximo prazo para o instante atual: há no máximo um ciclo imediato, e não uma rajada com todos os ciclos perdidos.
+Uma rajada de \cod{tick()} atrasados não acrescentaria informação e tiraria tempo da recepção.
+
+O \cod{\_processor} trata no máximo 256 itens e então executa \cod{await asyncio.sleep(0)}. Esse \emph{yield} explícito
+devolve o laço à recepção UDP entre lotes. Sem ele, uma fila longa de telemetria manteria o laço ocupado, e os buffers de
+recepção do sistema operacional poderiam transbordar.
+
+\subsection{O coordenador como único dono do estado}
+Todo o estado do M3 (MUs, chaves, comandos, alarmes, contadores) é alterado só pelo coordenador, e só dentro do laço
+\cod{asyncio}. A thread \cod{m3-leitor-cep} não toca no estado: ela apenas agenda uma função no laço. Por isso o código não
+tem travas, e não há condição de corrida possível sobre o estado. Essa é a principal decisão de concorrência do módulo.
+
+\begin{decisao}[Por que um laço único, e não threads por fonte]
+Com threads por fonte (uma para o M1, outra para o M2 e assim por diante), cada estrutura compartilhada precisaria de trava,
+e a ordem de aplicação dependeria do escalonador. Em Python, as threads ainda disputariam o GIL sem ganho de CPU. No laço
+único, a ordem de aplicação é a ordem de admissão (com prioridade por classe), as transições das máquinas de estado são
+atômicas por construção e o comportamento é reproduzível nos testes. O trabalho pesado de CPU, que é o CEP, foi para outro
+\emph{processo}, e não para outra thread.
+\end{decisao}
+
+\subsection{Filas com prioridade e contabilidade}\label{sec:filas}
+O tratador de cada porta faz o mínimo: conta, valida e coloca o registro numa das cinco filas. A aplicação ao domínio
+acontece depois, no \cod{process()}. Cada fila tem capacidade e política próprias (Tabela~\ref{tab:filas}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Filas do coordenador}\label{tab:filas}
+\begin{tabularx}{\textwidth}{@{}L{2.6cm} L{5.6cm} r Y@{}}
+\toprule
+\textbf{Fila} & \textbf{Conteúdo} & \textbf{Cap.} & \textbf{Se estiver cheia} \\
+\midrule
+controle & estado de chave, aceite de comando, resposta 100/11 & 32 & recusa a entrada, conta e degrada \\
+eventos & proteção do M2, eventos, relatório do M4 & 128 & recusa a entrada, conta e degrada \\
+CEP & versões montadas (32) e controles: início, fim, manifesto (128) & 32+128 & recusa a entrada, conta e degrada \\
+telemetria & medições RMS & 512 & descarta a \emph{mais antiga}, conta e degrada \\
+saída ao M4 & \cod{supervisor\_state} & 128 & descarta a atualização, conta e degrada \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\trecho{admit}{Admissão numa fila: toda entrada acaba admitida ou contada como descartada}
+
+A telemetria é a única classe que descarta a mais antiga (linhas~325--328). Para uma medição, o valor novo substitui o
+velho; perder uma amostra antiga é a escolha certa. Para controle e eventos, a entrada nova é recusada,
+porque um aceite de comando ou um trip não podem ser trocados por outro (linhas~329--332). Em ambos os casos o descarte é contado e o serviço
+passa a DEGRADADO com a causa registrada.
+
+\trecho{process}{Aplicação por prioridade e descarte por idade da telemetria}
+
+A prioridade é estrita: o laço de controle (linha~560) roda antes do de eventos (579), que roda antes do CEP (604) e da
+telemetria (612). Na telemetria há uma segunda proteção: uma medição que esperou mais de 250~ms na fila é descartada e
+contada como \cod{descartado\_idade} (linhas~615--617). Mostrar ao operador uma corrente de um quarto de segundo atrás,
+quando já há valores mais novos, seria pior do que não mostrar.
+
+As invariantes contábeis são verificadas no diagnóstico e nos testes (VQ-03). Para cada porta $p$ e cada fila $f$:
+\begin{align}
+  \mathit{rx}_p &= \mathit{rejeitado}_p + \mathit{duplicado}_p + \mathit{admitido}_p + \mathit{descartado\_antes}_p \\
+  \mathit{admitido}_f &= \mathit{processado}_f + \mathit{descartado}_f + Q^{\mathit{final}}_f - Q^{\mathit{inicial}}_f
+\end{align}
+Na apresentação, as duas igualdades fecharam para todas as portas e filas (campos \cod{balanco\_rx\_fecha} e
+\cod{balanco\_filas\_fecha} da evidência). A ocupação máxima da fila de telemetria foi de \VApFilaTelMax{} item, contra uma
+capacidade de 512. O M3 trabalhou com folga durante toda a sessão.
+
+\subsection{CEP em processo dedicado (ADR-09)}\label{sec:cep}
+O M5 publica cada alarme geográfico em várias partes de até 1.200~B. Um alarme de 20.000 casas tem mais de mil partes. Na
+prova de carga de 17/11, com o CEP no processo principal, o parse e a montagem dessas partes consumiam a CPU do laço, e o
+sistema operacional começou a descartar datagramas. Um perfil mostrou cerca de 106~µs por parte, já depois de duas
+otimizações (verificação de profundidade e finitude numa só passada; caminho rápido para coordenadas). Uma thread de dreno
+foi testada e descartada: a disputa pelo GIL piorava a recepção.
+
+A solução foi a ADR-09, prevista no memorial: o laço principal só olha os bytes do datagrama e manda o que é CEP para outro
+processo.
+
+\trecho{cep_split}{Teste de bytes que identifica um datagrama CEP sem fazer o parse}
+\trecho{cep_runtime}{Na porta 5003, só a separação acontece no laço principal; o CEP vai em lotes}
+
+O teste \cod{b'\_CEP"' in data} custa uma busca em bytes. Todos os tipos do perfil CEP 0.5 terminam em \cod{\_CEP}
+(\cod{ALARME\_CEP}, \cod{ATUALIZACAO\_CEP}, \cod{FIM\_ALARME\_CEP}, \cod{INICIO\_SESSAO\_CEP}, \cod{SESSAO\_CEP}), e nenhuma
+outra mensagem aceita pelo M3 tem esse sufixo seguido de aspas. Um falso positivo seria recusado pelo adaptador CEP e
+apareceria no diagnóstico. Os datagramas CEP vão em lotes de até 64, ou a cada 2~ms, para não
+pagar uma troca de processo por datagrama. Do outro lado, a thread leitora só agenda a entrega no laço
+(Código~\ref{cod:dispatch_runtime}).
+
+\trecho{dispatch_runtime}{Thread leitora: a única thread do M3, que nunca toca no estado}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Efeito da ADR-09 no cenário de 100 alarmes $\times$ 1.000 casas (Windows 11, 4 núcleos, gerador na mesma máquina)}\label{tab:adr09}
+\begin{tabularx}{\textwidth}{@{}Y r r r@{}}
+\toprule
+\textbf{Execução} & \textbf{Partes/s recebidas} & \textbf{Versões completas/s} & \textbf{Montagens expiradas/s} \\
+\midrule
+Antes, execução 1 (45 s) & 5.055 & 17,4 & 98,0 \\
+Antes, execução 2 (45 s) & 6.425 & 111,8 & 7,9 \\
+Antes, execução 3 (45 s) & 4.889 & 17,6 & 98,0 \\
+\textbf{Depois, ADR-09 (60 s)} & \textbf{6.450} & \textbf{117,1} & \textbf{4,2} \\
+\bottomrule
+\end{tabularx}
+\par\smallskip{\footnotesize\color{muted} Fonte: \arq{evidencias/historico_antes_adr09/} (execuções 153847, 154238 e 154437 de 17/11)
+e \arq{evidencias/ensaio_carga-20261117-155308.json}. Expiradas: contador acumulado da execução dividido pela duração.}
+\end{table}
+
+Antes da ADR-09, o resultado variava muito entre execuções iguais (de 17 a 112 versões completas por segundo), sinal de que
+o sistema estava no limite. Depois, as versões completas por segundo subiram para 117 e as expirações caíram para cerca de 4
+por segundo, com o gerador do M5, também em Python, disputando os mesmos quatro núcleos. No Linux da apresentação, com 50
+alarmes, não houve nenhuma expiração (Seção~\ref{sec:carga}).
+
+\subsection{Tela por revisões e latência medida no navegador}\label{sec:latencia}
+A interface não consulta o backend. Ao conectar, ela recebe um \emph{snapshot} completo; depois, a cada 200~ms, um
+\emph{delta} com o que mudou, numerado por revisão. Se faltar uma revisão, a tela pede ressincronização. No máximo dois
+clientes podem se conectar, com fila de duas mensagens por cliente (\cod{max\_ws\_clients}, \cod{ws\_queue\_per\_client}).
+Um navegador lento não segura o backend.
+
+O requisito M3-RQ-02 fala de latência \emph{até a tela}, e não até o envio. Por isso a medição fecha o ciclo no navegador:
+
+\trecho{ack_raf}{O ACK sai depois do commit do React e do próximo quadro de pintura}
+\trecho{ack_ui}{O ACK leva só o número da revisão aplicada}
+\trecho{rev_lat}{Cada revisão guarda os instantes de recepção das medições que ela contém}
+\trecho{client_ack}{Latência = instante do ACK menos instante de recepção, no mesmo relógio monotônico}
+
+Os dois instantes da subtração (\cod{mono - t\_rx}, linha~1129) vêm do mesmo \cod{time.monotonic()} do backend. Não há
+sincronização de relógio entre máquinas envolvida, nem relógio do navegador. A medida inclui tudo: espera na fila, aplicação
+no domínio, espera pelo lote de 200~ms, serialização, WebSocket, \cod{JSON.parse}, aplicação no store, render do React,
+pintura e o ACK de volta. O mesmo mecanismo mede a incorporação de uma MU nova (linhas~1130--1135).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize,x=0.048cm]
+  \draw[->,muted] (0,0) -- (300,0) node[right,rotulo]{ms após $t_{rx}$};
+  \foreach \t in {0,50,...,250} {\draw[muted] (\t,0.08) -- (\t,-0.08) node[below,rotulo]{\t};}
+  \fill[teal!25] (0,0.35) rectangle (200,0.85);
+  \fill[warn!30] (200,0.35) rectangle (228,0.85);
+  \draw[ok!60!black,line width=1pt] (100,0.2) -- (100,1.25) node[above,font=\sffamily\tiny\bfseries,text=ok!50!black]{média $\approx$ 100 ms + render};
+  \draw[bad,line width=1pt,dashed] (190,0.2) -- (190,1.25) node[above,font=\sffamily\tiny\bfseries,text=bad]{p95 $\approx$ 190 ms + render};
+  \node[font=\sffamily\tiny,text=navy,fill=teal!25,inner sep=1pt] at (50,0.6) {espera pelo lote};
+  \node[font=\sffamily\tiny,text=navy,fill=teal!25,inner sep=1pt] at (148,0.6) {uniforme, 0 a 200 ms};
+  \node[font=\sffamily\tiny,text=navy,anchor=west,align=left] at (232,0.6) {envio, parse, render,\\pintura e ACK};
+\end{tikzpicture}
+\caption[Modelo da latência recepção $\rightarrow$ tela]{Modelo da latência: uma medição chega num instante qualquer dentro da
+janela de 200 ms e espera o fechamento do lote. A espera é uniforme entre 0 e 200 ms, com média de 100 ms e p95 de 190 ms;
+o resto da cadeia soma algumas dezenas de milissegundos.}
+\label{fig:modelo-latencia}
+\end{figure}
+
+O modelo da Figura~\ref{fig:modelo-latencia} prevê p50 perto de 100~ms mais o tempo de render, e p95 perto de 190~ms mais
+o tempo de render. Os ensaios de carga deram p50 de 103 a 106~ms e p95 de 155 a 201~ms com cliente sintético, sem render
+(Seção~\ref{sec:carga}). Na apresentação, com o navegador real desenhando os gráficos das MUs do M1,
+deram p50 de \VApLatPCinquenta{}~ms e p95 de \VApLatPNoventaCinco{}~ms: cerca de 30~ms a mais, o custo do render real. A
+latência é dominada por uma escolha de projeto, o lote de 200~ms, e não por gargalo. Se a meta fosse mais apertada, bastaria
+reduzir \cod{ui\_update\_ms}, ao custo de mais deltas por segundo.

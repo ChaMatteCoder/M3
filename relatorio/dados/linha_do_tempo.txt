@@ -1,0 +1,73 @@
+13:24:56 rede: Entrada UDP 'principal' em 0.0.0.0:5003 (SO_RCVBUF solicitado 4194304, efetivo 8388608)
+13:24:56 rede: Entrada UDP 'm1' em 0.0.0.0:5000
+13:24:56 rede: Entrada UDP 'externo:external-rms-ma-demo-1' em 127.0.0.1:53013
+13:24:56 rede: Escuta tolerante nas portas 5001, 5002, 5004, 5005: tratadas como a 5003, sem o eco do próprio M3 e sem a cópia que chega por duas portas
+13:24:56 serviço: Estado do serviço: OPERACIONAL
+13:24:57 rede: Adaptador CEP em processo dedicado em 0.0.0.0:5003 (SO_RCVBUF solicitado 4194304, efetivo 8388608)
+13:27:04 rede: Escuta tolerante: 192.168.0.4 enviando para a porta 5004, de outro módulo; o M3 trata como se tivesse chegado na 5003
+13:27:04 M4: Relatório do M4 recebido de 192.168.0.4:57779: 0 evento(s) acumulado(s) em 0 condição(ões)
+13:27:54 rede: Escuta tolerante: 192.168.0.11 enviando para a porta 5001, de outro módulo; o M3 trata como se tivesse chegado na 5003
+13:27:54 inventário: MU descoberta: g1-mu-002 (perfil m1-heitor-rms-0.2, origem 192.168.0.11:64976); vinculada a g1-casa-002
+13:27:54 inventário: MU descoberta: g1-mu-003 (perfil m1-heitor-rms-0.2, origem 192.168.0.11:64976); vinculada a g1-casa-003
+13:27:54 inventário: MU descoberta: m1-idmu-4 (perfil m1-heitor-rms-0.2, origem 192.168.0.11:64976); vínculo pendente no catálogo
+13:27:54 inventário: MU g1-mu-002 incorporada na interface (c1) em 85.7 ms desde a recepção
+13:27:54 inventário: MU g1-mu-003 incorporada na interface (c1) em 84.8 ms desde a recepção
+13:27:54 inventário: MU m1-idmu-4 incorporada na interface (c1) em 84.4 ms desde a recepção
+13:27:56 M4: M4: condição 1 (Ia > 10) passou a constar no relatório
+13:29:20 rede: Escuta tolerante: 192.168.0.2 enviando para a porta 5002, de outro módulo; o M3 trata como se tivesse chegado na 5003
+13:29:20 M2: Alarme TIMEOUT_REDE_WDT aberto na g1-mu-002 (M2: MU 2 sem pacotes há 300 ms)
+13:29:20 M2: Alarme TIMEOUT_REDE_WDT aberto na g1-mu-003 (M2: MU 3 sem pacotes há 300 ms)
+13:29:20 M2: Alarme TIMEOUT_REDE_WDT encerrado na g1-mu-002 (MU_RESTABELECIDA)
+13:29:20 M2: Alarme TIMEOUT_REDE_WDT encerrado na g1-mu-003 (MU_RESTABELECIDA)
+13:29:21 M2: Alarme TIMEOUT_REDE_WDT aberto na g1-mu-002 (M2: MU 2 sem pacotes há 300 ms)
+13:29:21 M2: Alarme TIMEOUT_REDE_WDT aberto na g1-mu-003 (M2: MU 3 sem pacotes há 300 ms)
+13:29:25 M2: Alarme TIMEOUT_REDE_WDT encerrado na g1-mu-002 (MU_RESTABELECIDA)
+13:29:25 M2: Alarme TIMEOUT_REDE_WDT encerrado na g1-mu-003 (MU_RESTABELECIDA)
+13:32:46 CEP: Sincronização CEP degradada em g1-m5: sem SESSAO_CEP há mais de 25 s; alarmes preservados
+13:33:07 CEP: Sessão CEP substituída em g1-m5: não indica retomada elétrica
+13:33:52 CEP: Sincronização CEP degradada em g1-m5: sem SESSAO_CEP há mais de 25 s; alarmes preservados
+13:44:47 M4: M4: condição 1 (Ia > 10) saiu do relatório
+14:00:42 M2: TRIP ligado na g1-mu-003 pelo M2 (INICIO_CURTO_50, ANSI 50)
+14:00:42 M2: Alarme FALHA_MECANICA_50BF aberto na g1-mu-003 (M2: Disjuntor DJ-03 não abriu em 100 ms)
+14:00:57 M2: TRIP desligado na g1-mu-003 pelo M2 (FIM_EVENTO, ANSI 50)
+14:00:57 M2: Alarme FALHA_MECANICA_50BF encerrado na g1-mu-003 (FIM_EVENTO)
+14:01:37 M4: M4: condição 2 (Ia > 15) passou a constar no relatório
+14:01:41 M4: M4: condição 2 (Ia > 15) +1 evento(s) no IED 2 (g1-mu-002), 1 no total
+14:01:41 M4: M4: condição 2 (Ia > 15) ativa no IED 2 (g1-mu-002)
+14:01:42 M4: M4: condição 2 (Ia > 15) deixou de estar ativa no IED 2 (g1-mu-002)
+14:08:53 CEP: Sessão CEP substituída em g1-m5: não indica retomada elétrica
+14:23:04 M4: M4: condição 3 (Ia > 20) passou a constar no relatório
+14:23:35 M4: M4: condição 2 (Ia > 15) +1 evento(s) no IED 2 (g1-mu-002), 2 no total
+14:23:35 M4: M4: condição 2 (Ia > 15) ativa no IED 2 (g1-mu-002)
+14:23:35 M4: M4: condição 3 (Ia > 20) +1 evento(s) no IED 2 (g1-mu-002), 1 no total
+14:23:35 M4: M4: condição 3 (Ia > 20) ativa no IED 2 (g1-mu-002)
+14:23:36 M4: M4: condição 2 (Ia > 15) deixou de estar ativa no IED 2 (g1-mu-002)
+14:23:36 M4: M4: condição 3 (Ia > 20) deixou de estar ativa no IED 2 (g1-mu-002)
+14:23:59 M2: Alarme TIMEOUT_REDE_WDT aberto na g1-mu-003 (M2: MU 3 sem pacotes há 300 ms)
+14:23:59 M2: Alarme TIMEOUT_REDE_WDT aberto na g1-mu-002 (M2: MU 2 sem pacotes há 300 ms)
+14:24:03 M2: Alarme TIMEOUT_REDE_WDT encerrado na g1-mu-002 (MU_RESTABELECIDA)
+14:24:03 M2: Alarme TIMEOUT_REDE_WDT encerrado na g1-mu-003 (MU_RESTABELECIDA)
+14:24:18 M4: M4: condição 2 (Ia > 15) +1 evento(s) no IED 2 (g1-mu-002), 3 no total
+14:24:18 M4: M4: condição 2 (Ia > 15) ativa no IED 2 (g1-mu-002)
+14:24:18 M4: M4: condição 3 (Ia > 20) +1 evento(s) no IED 2 (g1-mu-002), 2 no total
+14:24:18 M4: M4: condição 3 (Ia > 20) ativa no IED 2 (g1-mu-002)
+14:24:19 M4: M4: condição 2 (Ia > 15) deixou de estar ativa no IED 2 (g1-mu-002)
+14:24:19 M4: M4: condição 3 (Ia > 20) deixou de estar ativa no IED 2 (g1-mu-002)
+14:25:03 M2: TRIP ligado na g1-mu-003 pelo M2 (INICIO_CURTO_50, ANSI 50)
+14:25:03 M2: Alarme FALHA_MECANICA_50BF aberto na g1-mu-003 (M2: Disjuntor DJ-03 não abriu em 100 ms)
+14:25:03 M4: M4: condição 2 (Ia > 15) +1 evento(s) no IED 3 (g1-mu-003), 1 no total
+14:25:03 M4: M4: condição 2 (Ia > 15) ativa no IED 3 (g1-mu-003)
+14:25:03 M4: M4: condição 3 (Ia > 20) +1 evento(s) no IED 3 (g1-mu-003), 1 no total
+14:25:03 M4: M4: condição 3 (Ia > 20) ativa no IED 3 (g1-mu-003)
+14:25:11 M2: TRIP desligado na g1-mu-003 pelo M2 (FIM_EVENTO, ANSI 50)
+14:25:11 M2: Alarme FALHA_MECANICA_50BF encerrado na g1-mu-003 (FIM_EVENTO)
+14:25:11 M4: M4: condição 2 (Ia > 15) deixou de estar ativa no IED 3 (g1-mu-003)
+14:25:11 M4: M4: condição 3 (Ia > 20) deixou de estar ativa no IED 3 (g1-mu-003)
+14:25:40 M2: TRIP ligado na g1-mu-003 pelo M2 (INICIO_CURTO_50, ANSI 50)
+14:25:40 M2: Alarme FALHA_MECANICA_50BF aberto na g1-mu-003 (M2: Disjuntor DJ-03 não abriu em 100 ms)
+14:25:40 M4: M4: condição 2 (Ia > 15) +1 evento(s) no IED 3 (g1-mu-003), 2 no total
+14:25:40 M4: M4: condição 2 (Ia > 15) ativa no IED 3 (g1-mu-003)
+14:25:40 M4: M4: condição 3 (Ia > 20) +1 evento(s) no IED 3 (g1-mu-003), 2 no total
+14:25:40 M4: M4: condição 3 (Ia > 20) ativa no IED 3 (g1-mu-003)
+14:26:57 M2: Alarme TIMEOUT_REDE_WDT aberto na g1-mu-002 (M2: MU 2 sem pacotes há 300 ms)
+14:27:18 CEP: Sincronização CEP degradada em g1-m5: sem SESSAO_CEP há mais de 25 s; alarmes preservados

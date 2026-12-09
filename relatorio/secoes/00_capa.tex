@@ -1,0 +1,70 @@
+% ------------------------------------------------------------------ capa
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  % faixa superior
+  \fill[navy] (current page.north west) rectangle ([yshift=-6.2cm]current page.north east);
+  \fill[teal] ([yshift=-6.2cm]current page.north west) rectangle ([yshift=-6.45cm]current page.north east);
+  \node[anchor=north west,text=white,font=\sffamily\small,align=left] at ([xshift=2.3cm,yshift=-1.5cm]current page.north west)
+    {Universidade Federal de Uberlândia\\Faculdade de Engenharia Elétrica — FEELT\\[2pt]
+     \color{white!75}Sistemas em Tempo Real \,·\, 2026/2 \,·\, Prof. Alan Petrônio Pinheiro};
+  \node[anchor=north east,text=white,font=\sffamily\bfseries\footnotesize,align=right] at ([xshift=-2.3cm,yshift=-1.5cm]current page.north east)
+    {RT-M3-001\\[1pt]\mdseries rev. 1.1};
+  \node[anchor=south west,text=white,font=\sffamily\bfseries\fontsize{30}{34}\selectfont,align=left]
+    at ([xshift=2.25cm,yshift=-5.6cm]current page.north west) {Supervisório do Módulo 3};
+
+  % ilustração: o M3 no centro dos fluxos do sistema
+  \begin{scope}[shift={([yshift=-15.3cm]current page.north)},scale=0.95,transform shape]
+    \node[blocoM3,minimum width=3.2cm,minimum height=1.3cm,font=\sffamily\small\bfseries] (m3) at (0,0) {M3\\[-1pt]\mdseries\scriptsize supervisório};
+    \node[bloco,minimum width=2.5cm,font=\sffamily\scriptsize\bfseries] (M1) at (-5.4,0.9) {M1\\[-1pt]\mdseries\tiny medições RMS};
+    \node[bloco,minimum width=2.5cm,font=\sffamily\scriptsize\bfseries] (M2) at (-2.9,2.6) {M2\\[-1pt]\mdseries\tiny proteção 50, 51 e 50BF};
+    \node[bloco,minimum width=2.5cm,font=\sffamily\scriptsize\bfseries] (M4) at (2.9,2.6) {M4\\[-1pt]\mdseries\tiny filtro de eventos};
+    \node[bloco,minimum width=2.5cm,font=\sffamily\scriptsize\bfseries] (M5) at (5.4,0.9) {M5\\[-1pt]\mdseries\tiny CEP geográfico};
+    \node[bloco,minimum width=2.5cm,font=\sffamily\scriptsize\bfseries,dashed,fill=warn!6] (M6) at (0,-2.4) {M6\\[-1pt]\mdseries\tiny chaves e disjuntores};
+    \draw[seta,teal,line width=0.9pt] (M1) -- (m3);
+    \draw[seta,teal,line width=0.9pt,<->] (M2) -- (m3);
+    \draw[seta,teal,line width=0.9pt,<->] (M4) -- (m3);
+    \draw[seta,teal,line width=0.9pt] (M5) -- (m3);
+    \draw[seta,teal,line width=0.9pt,<->] (M6) -- (m3);
+    \node[rotulo,anchor=west] at ([xshift=2mm]M6.east) {simulado no PC do M3};
+  \end{scope}
+\end{tikzpicture}
+
+\vspace*{5.6cm}
+{\sffamily\Large\color{teal} Relatório técnico de projeto, implementação e verificação}\par
+\vspace{0.4cm}
+{\large Supervisório web para a rede de distribuição do laboratório: medições por MU, unifilar com comandos ao M6,
+proteção e parâmetros do M2, eventos do M4 e mapa de alarmes do CEP (M5).}\par
+
+\vspace{7.6cm}
+\begin{minipage}[t]{0.47\textwidth}
+\sffamily\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\color{muted}}l l@{}}
+Documento   & \textbf{RT-M3-001} \\
+Revisão     & 1.1 \\
+Data        & 09/12/2026 \\
+Autor       & Matheus da Silva Fernandes \\
+Módulo      & M3 — Supervisório \\
+Repositório & \href{https://github.com/ChaMatteCoder/M3}{github.com/ChaMatteCoder/M3} \\
+Versão      & 0.1.0, commit \texttt{30d135e} \\
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.44\textwidth}
+\sffamily\small
+{\color{navy}\bfseries Equipe do sistema}\par\vspace{2pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}>{\color{muted}}l l@{}}
+M1 — Merging unit         & Heitor \\
+M2 — Proteção             & Thiago \\
+\textbf{M3 — Supervisório} & \textbf{Matheus} \\
+M4 — Filtragem de eventos & Anderson \\
+M5 — CEP                  & Gabriel \\
+M6 — Atuador              & simulado \\
+\end{tabular}
+\end{minipage}
+
+\vfill
+{\sffamily\footnotesize\color{muted} Uberlândia, dezembro de 2026. Documentos relacionados: MEM-M3-001 rev. 2.0 (memorial de engenharia do M3)
+e DT-SCTR-01 rev. 1.0 (documento técnico do sistema, responsável Anderson — M4).}
+\end{titlepage}

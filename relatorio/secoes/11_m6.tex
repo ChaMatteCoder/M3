@@ -1,0 +1,134 @@
+% ------------------------------------------------------------------ 10 M6 simulado
+\section{O M6 simulado}\label{sec:m6}
+
+\subsection{Por que o M6 é simulado}
+O grupo não tem um integrante responsável pelo M6, e o memorial do M3 trata o M6 como interface externa. Mesmo assim, o M3
+precisa de um retorno de posição para cumprir dois requisitos: mostrar o estado das chaves (M3-RF-07) e acompanhar o comando
+até o estado observado (M3-RI-05). Por isso, o repositório traz um M6 simulado
+(\arq{simulators/m6_chaves.py}). Ele roda em processo próprio e fala com o M3 pelo mesmo contrato UDP que um M6 real
+usaria.
+
+Para a apresentação, o grupo discutiu usar um atuador físico: o atuador TR-06 de outro grupo da disciplina, baseado em
+ESP32. A decisão foi não usar, por um motivo de rede:
+
+\begin{itemize}
+  \item o ESP32 do TR-06 se comunica por \textbf{Wi-Fi};
+  \item a apresentação usou um \textbf{switch Ethernet isolado}, sem ponto de acesso, com todos os módulos ligados por cabo
+        e a Wi-Fi da faculdade desligada (Seção~\ref{sec:ensaios});
+  \item ligar o atuador exigiria um ponto de acesso ligado ao switch ou um módulo Ethernet no ESP32, e nenhum dos dois
+        tinha sido ensaiado com o grupo.
+\end{itemize}
+
+Havia também uma pendência de protocolo, registrada no DT-SCTR-01 como NC-07: o TR-06 espera o trip na forma
+\cod{101/1 TRIP}, e o M2 do grupo produz 200/1 e 200/2. Colocar um equipamento novo na rede no dia da apresentação, com
+duas incógnitas, era um risco desnecessário. O M6 ficou simulado no PC do M3, escutando a 5006 em todas as interfaces
+(\cod{--escutar 0.0.0.0}), para receber também o 200/1 do M2 real.
+
+\subsection{O que o simulador faz}
+\trecho{m6_sim}{Cabeçalho do M6 simulado: contrato, atuação pelo trip e falhas injetáveis}
+
+O simulador não é um atalho dentro do M3. É outro processo, com outra sessão, e o M3 o trata como trataria um M6 real:
+
+\begin{itemize}
+  \item \textbf{aceite e posição são eventos separados}, com atrasos fixos (aceite em 20~ms, estado em 300~ms), para que a
+        máquina de comando passe por todos os estados;
+  \item publica \cod{switch\_state} a cada 1~s, sempre com \cod{feedback: simulated}. O M3 mostra no cartão da chave
+        \enquote{Retorno simulado (não é sensor de contato)} e registra a mesma ressalva no comando;
+  \item guarda os comandos por 60~s: a repetição de um \cod{command\_id} devolve a mesma resposta sem atuar de novo, e o
+        mesmo ID com conteúdo diferente é recusado como conflito;
+  \item executa o 200/1 e o 200/2 do M2 (\cod{DJ-01} a \cod{DJ-03} abrem Q1 a Q3; \cod{DJ-MONTANTE} abre todas), como
+        combinado com o Thiago em 05/12;
+  \item aceita falhas injetadas, na partida (\cod{--falha}) ou em execução pela porta de controle 53016.
+\end{itemize}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Falhas injetáveis no M6 simulado e o resultado esperado no M3}\label{tab:falhas-m6}
+\begin{tabularx}{\textwidth}{@{}l L{5.4cm} Y@{}}
+\toprule
+\textbf{Falha} & \textbf{O que o simulador faz} & \textbf{O que o M3 mostra (Figura~\ref{fig:fsm-comando})} \\
+\midrule
+\cod{rejeitar} & responde \cod{rejected} & \cod{rejected}, com o motivo do M6 \\
+\cod{sem\_ack} & atua e publica o estado, sem aceite & \cod{sent} $\rightarrow$ \cod{state\_observed} pelo estado correlacionado \\
+\cod{sem\_estado} & aceita, mas não atua & \cod{accepted} $\rightarrow$ \cod{unconfirmed} depois de 2~s \\
+\cod{tardio} & aceite e estado com 3~s de atraso & \cod{unconfirmed} em 1~s; depois \cod{state\_observed} marcado como tardio \\
+\cod{divergente} & publica a posição oposta à pedida & \cod{unconfirmed}, com nota de estado divergente \\
+\cod{mudo} & não responde nem publica & \cod{unconfirmed} em 1~s; a chave fica \enquote{desatualizada} após 2~s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Os comportamentos do M3 na última coluna são verificados pelos testes de VD-05 e VI-05 (rejeição, perda de retorno,
+estado divergente, retorno tardio, posição sem correlação), e o TR-06 tem testes próprios
+(\arq{tests/test_vi05_m6_tr06.py}). O simulador permite reproduzir cada caso na bancada, durante uma demonstração, por
+exemplo para mostrar o que acontece quando o M6 não responde.
+
+\subsection{Demonstração simulada}
+Depois da apresentação, a demonstração local (\cod{bash scripts/demo.sh}) foi executada para registrar o ciclo completo do
+comando, que não ocorreu com os módulos reais (Figura~\ref{fig:sim-comando}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figuras/supervisao-sim.png}
+\caption[Comando Fechar Q1 na demonstração simulada]{Comando \emph{Fechar Q1} na demonstração simulada (08/12, 19:38):
+enviado às 19:38:19,181, aceito às ,202 (21~ms) e estado observado às ,487 (306~ms, dos quais 300~ms são o atraso
+configurado no simulador). O cartão mostra a origem do retorno (simulador neste PC, 127.0.0.1:5006, SCTR-JSON) e, abaixo,
+o cartão \emph{Origem do M6}, que troca cada chave para um M6 externo TR-06. Demonstração simulada.}
+\label{fig:sim-comando}
+\end{figure}
+
+A medição da Casa~1 voltou a cerca de 10~A depois do fechamento (Figura~\ref{fig:ui-medicoes}). Na demonstração, o M1
+simulado reage à posição da chave; o M1 real não reagiria, porque mede a bancada e não o modelo.
+
+Uma segunda execução, às 19:39, usou o atuador TR-06 simulado (\arq{simulators/m6_tr06.py}) na chave Q1, com a seguinte
+sequência nos registros dos simuladores (\arq{evidencias/demo/*.log}, fora do controle de versão):
+
+\begin{enumerate}
+  \item o M3 mandou \cod{CMD\_CHAVE FECHAR} e o atuador ligou o relé;
+  \item o operador ajustou pelo M3 o \cod{pickup\_F51} da MU~1 para 5~A, e o M2 simulado deu trip ANSI~51 com 11,09~A;
+  \item o atuador recebeu o \cod{TRIP INICIO}, abriu o relé e ficou bloqueado; o estado publicado passou a trazer
+        \cod{bloqueadaTrip: true}, que o M3 exibe como BLOQUEADA (TRIP);
+  \item com o \cod{TRIP FIM}, o bloqueio foi liberado e a chave continuou aberta, sem religar sozinha.
+\end{enumerate}
+
+É a malha inteira (parametrização, proteção, atuação e retorno) em simulação. Ela mostra que o M3 já fala os dois
+protocolos de chave, SCTR-JSON e TR-06, ao mesmo tempo e chave por chave.
+
+\subsection{O papel do M6 simulado na apresentação}
+Durante os \VApUptimeMin{} minutos da apresentação, o M6 simulado publicou \VApRxPrincipal{} estados (três chaves, um por
+segundo cada), todos com qualidade \enquote{atual}. Nenhum comando de chave foi emitido pelo operador. O M6 não recebeu
+nenhum 200/1, porque o M2 enviou as ordens de abertura à porta 5002 (NC-02). Por isso as chaves ficaram fechadas durante os
+três trips. A Seção~\ref{sec:trip} mostra que o M3 tratou isso corretamente: TRIP na tela, chave FECHADA, alarme 50BF do
+M2 confirmando que o disjuntor não abriu.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{O que o M6 simulado prova e o que não prova}\label{tab:m6-prova}
+\begin{tabularx}{\textwidth}{@{}Y Y@{}}
+\toprule
+\textbf{Prova} & \textbf{Não prova} \\
+\midrule
+O lado do M3 no contrato com o M6: envio único, prazos, correlação, rejeição, tardio, divergência & Que um atuador físico
+abre ou fecha \\
+A arbitragem com a proteção (FECHAR recusado com trip ativo) & O tempo de atuação de um relé ou disjuntor real \\
+A qualidade da chave quando o M6 silencia & O comportamento do ESP32 do TR-06 na rede do grupo \\
+O formato TR-06 do lado do M3 (\cod{Tr06M6Profile}), com bloqueio por trip & A forma de trip combinada entre M2 e TR-06 (NC-07) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Caminho para um M6 físico}
+Do lado do M3, não falta código. A troca é feita na interface, no cartão \emph{Origem do M6}
+(Figura~\ref{fig:sim-comando}): IP e porta do atuador, \cod{idChave} de cada chave e, opcionalmente, o filtro
+\enquote{Aceitar estados só deste IP}. A troca é validada antes, recusada com comando em andamento, e a chave volta a
+\enquote{desconhecida} até o novo M6 relatar (\arq{docs/INTEGRACAO_M6_TR06.md}). Para pôr um atuador real na rede do grupo
+falta:
+
+\begin{enumerate}
+  \item \textbf{Rede:} um ponto de acesso Wi-Fi ligado ao switch, na sub-rede 192.168.0.0/24, ou um módulo Ethernet no
+        atuador.
+  \item \textbf{Trip:} o M2 enviar 101/1 \cod{TRIP} ao atuador, ou o atuador aceitar o 200/1 (ação da NC-07), e o M2
+        mandar a ordem de abertura à 5006 (ação da NC-02).
+  \item \textbf{Ensaio:} abrir e fechar pelo M3, trip com bloqueio, FECHAR recusado durante o bloqueio e perda da resposta
+        imediata, com a evidência exportada como nos outros ensaios.
+\end{enumerate}

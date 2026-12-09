@@ -1,0 +1,15 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=152,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{\PYZus{}guard}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{name}\PY{p}{:} \PY{n+nb}{str}\PY{p}{,} \PY{n}{handler}\PY{p}{:} \PY{n}{Callable}\PY{p}{[}\PY{p}{[}\PY{n+nb}{bytes}\PY{p}{,} \PY{n+nb}{tuple}\PY{p}{]}\PY{p}{,} \PY{k+kc}{None}\PY{p}{]}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{n}{Callable}\PY{p}{[}\PY{p}{[}\PY{n+nb}{bytes}\PY{p}{,} \PY{n+nb}{tuple}\PY{p}{]}\PY{p}{,} \PY{k+kc}{None}\PY{p}{]}\PY{p}{:}
+\PY{+w}{        }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Com a escuta tolerante, a cópia que já chegou por outra porta do M3 é contada como duplicada.\PYZdq{}\PYZdq{}\PYZdq{}}
+        \PY{n}{xport} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}xport}
+        \PY{k}{if} \PY{n}{xport} \PY{o+ow}{is} \PY{k+kc}{None}\PY{p}{:}
+            \PY{k}{return} \PY{n}{handler}
+        \PY{n}{coord} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{coord}
+
+        \PY{k}{def}\PY{+w}{ }\PY{n+nf}{guarded}\PY{p}{(}\PY{n}{data}\PY{p}{:} \PY{n+nb}{bytes}\PY{p}{,} \PY{n}{addr}\PY{p}{:} \PY{n+nb}{tuple}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{k+kc}{None}\PY{p}{:}
+            \PY{k}{if} \PY{n}{xport}\PY{o}{.}\PY{n}{duplicate}\PY{p}{(}\PY{n}{addr}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]}\PY{p}{,} \PY{n}{data}\PY{p}{,} \PY{n}{name}\PY{p}{,} \PY{n}{time}\PY{o}{.}\PY{n}{monotonic}\PY{p}{(}\PY{p}{)}\PY{p}{)}\PY{p}{:}
+                \PY{n}{coord}\PY{o}{.}\PY{n}{cross\PYZus{}port\PYZus{}duplicate}\PY{p}{(}\PY{n}{name}\PY{p}{)}
+                \PY{k}{return}
+            \PY{n}{handler}\PY{p}{(}\PY{n}{data}\PY{p}{,} \PY{n}{addr}\PY{p}{)}
+        \PY{k}{return} \PY{n}{guarded}
+\end{Verbatim}

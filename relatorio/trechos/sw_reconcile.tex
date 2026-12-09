@@ -1,0 +1,31 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=197,stepnumber=1]
+        \PY{k}{if} \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{rejected}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:}
+            \PY{k}{if} \PY{n}{compatible}\PY{p}{:}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{notes}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Estado compatível correlacionado após rejeição: retornos contraditórios do M6.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+            \PY{k}{return}
+        \PY{k}{if} \PY{n}{compatible}\PY{p}{:}
+            \PY{n}{after\PYZus{}deadline} \PY{o}{=} \PY{n}{cmd}\PY{o}{.}\PY{n}{sent\PYZus{}mono} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None} \PY{o+ow}{and} \PY{n}{mono} \PY{o}{\PYZhy{}} \PY{n}{cmd}\PY{o}{.}\PY{n}{sent\PYZus{}mono} \PY{o}{\PYZgt{}} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{state\PYZus{}wait}
+            \PY{k}{if} \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{unconfirmed}\PY{l+s+s2}{\PYZdq{}} \PY{o+ow}{and} \PY{n}{after\PYZus{}deadline}\PY{p}{:}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{late} \PY{o}{=} \PY{k+kc}{True}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{notes}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Estado compatível recebido após o prazo local (confirmação tardia).}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+            \PY{k}{elif} \PY{n}{cmd}\PY{o}{.}\PY{n}{ack\PYZus{}status} \PY{o+ow}{is} \PY{k+kc}{None}\PY{p}{:}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{notes}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Estado correlacionado recebido sem aceite prévio.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+            \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{state\PYZus{}observed}\PY{l+s+s2}{\PYZdq{}}
+            \PY{n}{cmd}\PY{o}{.}\PY{n}{observed\PYZus{}position} \PY{o}{=} \PY{n}{data}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{position}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}
+            \PY{n}{cmd}\PY{o}{.}\PY{n}{feedback} \PY{o}{=} \PY{n}{data}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{feedback}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}
+            \PY{n}{cmd}\PY{o}{.}\PY{n}{state\PYZus{}ms} \PY{o}{=} \PY{n}{wall\PYZus{}ms}
+            \PY{k}{if} \PY{n}{cmd}\PY{o}{.}\PY{n}{sent\PYZus{}mono} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None}\PY{p}{:}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{state\PYZus{}latency\PYZus{}ms} \PY{o}{=} \PY{n+nb}{round}\PY{p}{(}\PY{p}{(}\PY{n}{mono} \PY{o}{\PYZhy{}} \PY{n}{cmd}\PY{o}{.}\PY{n}{sent\PYZus{}mono}\PY{p}{)} \PY{o}{*} \PY{l+m+mf}{1000.0}\PY{p}{,} \PY{l+m+mi}{1}\PY{p}{)}
+            \PY{k}{if} \PY{n}{data}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{feedback}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{!=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{contact\PYZus{}sensor}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{notes}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Feedback }\PY{l+s+s2}{\PYZsq{}}\PY{l+s+si}{\PYZob{}}\PY{n}{data}\PY{p}{[}\PY{l+s+s1}{\PYZsq{}}\PY{l+s+s1}{feedback}\PY{l+s+s1}{\PYZsq{}}\PY{p}{]}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{\PYZsq{}}\PY{l+s+s2}{: não é medição mecânica independente do contato.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+            \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}release}\PY{p}{(}\PY{n}{cmd}\PY{p}{)}
+        \PY{k}{else}\PY{p}{:}
+            \PY{n}{cmd}\PY{o}{.}\PY{n}{observed\PYZus{}position} \PY{o}{=} \PY{n}{data}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{position}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}
+            \PY{n}{cmd}\PY{o}{.}\PY{n}{feedback} \PY{o}{=} \PY{n}{data}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{feedback}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}
+            \PY{n}{cmd}\PY{o}{.}\PY{n}{notes}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{Estado correlacionado divergente da ação: posição informada }\PY{l+s+s2}{\PYZsq{}}\PY{l+s+si}{\PYZob{}}\PY{n}{data}\PY{p}{[}\PY{l+s+s1}{\PYZsq{}}\PY{l+s+s1}{position}\PY{l+s+s1}{\PYZsq{}}\PY{p}{]}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{\PYZsq{}}\PY{l+s+s2}{.}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+            \PY{k}{if} \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o+ow}{in} \PY{n}{PENDING}\PY{p}{:}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{status} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{unconfirmed}\PY{l+s+s2}{\PYZdq{}}
+                \PY{n}{cmd}\PY{o}{.}\PY{n}{reason} \PY{o}{=} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{estado correlacionado divergente da ação solicitada}\PY{l+s+s2}{\PYZdq{}}
+                \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}release}\PY{p}{(}\PY{n}{cmd}\PY{p}{)}
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{dirty\PYZus{}commands}\PY{o}{.}\PY{n}{add}\PY{p}{(}\PY{n}{cmd}\PY{o}{.}\PY{n}{command\PYZus{}id}\PY{p}{)}
+\end{Verbatim}

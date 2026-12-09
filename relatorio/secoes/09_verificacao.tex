@@ -1,0 +1,129 @@
+% ------------------------------------------------------------------ 8 Verificação
+\section{Verificação}\label{sec:verificacao}
+
+A verificação do M3 tem três camadas, cada uma com um alcance declarado:
+
+\begin{enumerate}
+  \item \textbf{Campanha automatizada} (\VTsPassaram{} testes): comportamento de cada requisito com entradas sintéticas e
+        simuladores controlados. Prova a lógica; não prova a integração com os colegas.
+  \item \textbf{Ensaios de carga}: o M3 sob um volume acima do esperado, com latência e memória medidas. Prova a margem;
+        roda em loopback, sem rede física.
+  \item \textbf{Ensaios de integração} (Seção~\ref{sec:ensaios}): os módulos reais do grupo, na rede física. Prova a
+        integração; não controla as condições de carga.
+\end{enumerate}
+
+Nenhuma camada substitui a outra, e cada relatório gerado pelo M3 diz o próprio alcance. O cabeçalho do relatório de testes,
+por exemplo, diz: \enquote{Não comprova integração com os módulos reais dos colegas, atuação física nem capacidade em LAN}.
+
+\subsection{Campanha automatizada}
+\begin{itemize}
+  \item Comando: \cod{bash scripts/testes.sh} (Linux) ou \cod{scripts\textbackslash testes.ps1} (Windows).
+  \item Execução de 08/12/2026, 19:36, no Ubuntu da apresentação: Python 3.12.14, pytest 9.2.0, FastAPI 0.163.1.
+  \item Resultado: \textbf{\VTsPassaram{} testes aprovados, \VTsFalharam{} falhas, 0 pulados}, em 11,8~s.
+  \item Saídas: \arq{evidencias/relatorio-testes-20261208-193638.md} (matriz por caso de verificação) e
+        \arq{evidencias/testes-20261208-193638.xml} (JUnit).
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\textwidth, height=5.4cm, ybar, bar width=9pt,
+  ymin=0, ymax=58, ylabel={testes},
+  symbolic x coords={VD-01,VD-02,VD-03,VD-04,VD-05,VD-06,VI-01,VI-02,VI-03,VI-04,VI-05,VI-06,VI-07,VI-08,VQ-01,VQ-02,VQ-03,VQ-04,VQ-05,VQ-06,outros},
+  xtick=data, x tick label style={rotate=60,anchor=east,font=\sffamily\tiny},
+  nodes near coords, every node near coord/.append style={font=\sffamily\tiny,text=navy},
+  ymajorgrids, grid style={rule!60}, axis x line*=bottom, axis y line*=left, enlarge x limits=0.03]
+\addplot[fill=teal!70,draw=teal] table[x=caso,y=n,col sep=comma] {dados/testes.csv};
+\end{axis}
+\end{tikzpicture}
+\caption[Testes por caso de verificação]{Testes automatizados por caso de verificação (campanha de 08/12/2026). VQ-06
+(pacote reproduzível) é verificado por inspeção. \enquote{outros}: funções que entraram depois do memorial
+(Seção~\ref{sec:requisitos}).}
+\label{fig:testes}
+\end{figure}
+
+Os casos mais pesados mostram onde estava o risco. VQ-01 (51 testes) cobre a entrada inválida, porque o M3 recebe de cinco
+programas diferentes e não pode parar por causa de um deles. VI-05 (26 testes) cobre o comando de chave, a única ação do M3
+sobre o mundo físico. VI-07 (14 testes) cobre a montagem do CEP, o fluxo de maior volume.
+
+Alguns testes cruzam fronteiras de processo de verdade. O VI-06 sobe o backend e o M6 simulado como \emph{processos
+separados}, conversando por UDP, e conclui o ciclo comando~$\rightarrow$~aceite~$\rightarrow$~estado correlacionado. Outro
+monta um alarme de 1.000 casas recebido em ordem invertida. Um terceiro monta um alarme de 20.000 casas de ponta a ponta. Os
+nomes dos testes descrevem o comportamento esperado, por exemplo:
+
+\begin{itemize}
+  \item \cod{test\_vd04\_trip\_nao\_e\_posicao}
+  \item \cod{test\_sem\_resposta\_fica\_nao\_confirmado\_sem\_reenvio}
+  \item \cod{test\_fechar\_recusado\_enquanto\_o\_trip\_estiver\_ligado}
+  \item \cod{test\_vq02\_latencia\_por\_ack\_no\_mesmo\_relogio\_monotonico}
+  \item \cod{test\_seq\_voltando\_a\_zero\_e\_reinicio\_mesmo\_logo\_apos\_a\_partida}
+\end{itemize}
+
+\subsection{Ensaios de carga}\label{sec:carga}
+O script \arq{scripts/ensaio_carga.py} sobe o backend e os geradores em processos separados. Nos ensaios no Windows, mede
+durante 60~s, depois de 10 a 15~s de aquecimento; no Linux, durante 30~s, depois de 8~s. A carga de base são 8 MUs a 20~Hz (163~mensagens/s), somadas a um gerador CEP com o volume do cenário. Um
+cliente WebSocket sintético confirma cada revisão logo após aplicá-la em memória. A latência medida, portanto, não inclui o
+render de um navegador. No Windows, o CEP chegou numa porta própria; no Linux, chegou na porta principal (5003), separado
+pelo tipo \cod{*\_CEP} antes de entrar no processo principal (Código~\ref{cod:cep_split}), como na rede do grupo.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\textwidth, height=6.2cm, ybar, bar width=8pt,
+  ymin=0, ymax=560, ylabel={latência recepção $\rightarrow$ cliente (ms)},
+  xtick={1,2,3,4,5},
+  xticklabels={{50 alarmes $\times$ 1.000\\Windows},{100 alarmes $\times$ 1.000\\Windows},{2 alarmes $\times$ 20.000\\Windows},{2 $\times$ 20.000, 0,1\,\% perda\\Windows},{50 alarmes $\times$ 1.000\\Linux, porta 5003}},
+  x tick label style={align=center,font=\sffamily\tiny},
+  legend style={at={(0.02,0.97)},anchor=north west,legend columns=3},
+  ymajorgrids, grid style={rule!60}, axis x line*=bottom, axis y line*=left, enlarge x limits=0.13,
+  nodes near coords, every node near coord/.append style={font=\sffamily\tiny,text=navy,rotate=90,anchor=west}]
+\addplot[fill=teal!35,draw=teal] table[x=id,y=p50,col sep=semicolon] {dados/carga.csv};
+\addplot[fill=teal,draw=teal] table[x=id,y=p95,col sep=semicolon] {dados/carga.csv};
+\addplot[fill=navy!55,draw=navy] table[x=id,y=max,col sep=semicolon] {dados/carga.csv};
+\legend{p50,p95,máximo}
+\draw[bad,dashed,line width=1pt] (axis cs:0.4,500) -- (axis cs:5.6,500) node[pos=0.98,above left,font=\sffamily\tiny\bfseries,text=bad]{meta p95: 500 ms (M3-RQ-02)};
+\end{axis}
+\end{tikzpicture}
+\caption[Latência nos ensaios de carga]{Latência recepção~$\rightarrow$~cliente nos ensaios de carga (8 MUs a 20~Hz + CEP). Em todos os cenários, o p95 ficou entre 155 e 201~ms, menos da metade da meta.}
+\label{fig:carga}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Ensaios de carga: entrada, latência, CEP e memória}\label{tab:carga}
+\begin{tabularx}{\textwidth}{@{}Y r r r Y@{}}
+\toprule
+\textbf{Cenário (plataforma)} & \textbf{Partes CEP/s} & \textbf{p50 / p95 / máx.} & \textbf{Memória} & \textbf{CEP} \\
+\midrule
+50 alarmes $\times$ 1.000 casas (Windows 11) & 3.169 & 106 / 191 / 231 ms & 74,4 MiB & 3.460 versões completas, 0 expiradas \\
+100 alarmes $\times$ 1.000 casas (Windows 11) & 6.450 & 104 / 201 / 233 ms & 88,6 MiB & 6.073 completas e 131 expiradas na janela (2,1\,\%) \\
+2 alarmes $\times$ 20.000 casas (Windows 11) & 1.980 & 103 / 189 / 203 ms & 76,6 MiB & 95 completas, 0 expiradas \\
+idem, 0,1\,\% de perda injetada (Windows 11) & 1.947 & 106 / 171 / 377 ms & 80,2 MiB & 24 completas + 69 parciais, 0 expiradas \\
+50 alarmes $\times$ 1.000 casas, porta 5003 (Linux) & 3.169 & 103 / 155 / 203 ms & 66,8 MiB & 1.509 completas, 0 expiradas; CEP na 5003 \\
+\bottomrule
+\end{tabularx}
+\par\smallskip{\footnotesize\color{muted} Windows: AMD Ryzen 3 PRO 2200G, 4 núcleos, 8 GB. Linux: Intel Core i3-1215U (12ª geração), 8 CPUs lógicas,
+Ubuntu (notebook da apresentação). Versões contadas na janela de medição (no primeiro cenário, no ensaio inteiro). Arquivos \arq{evidencias/ensaio_carga-*.json}.}
+\end{table}
+
+O cenário com 0,1\,\% de perda injetada testa a montagem parcial do perfil CEP 0.5: quando uma parte se perde, a mensagem
+não fica pendurada. Depois de 1~s de inatividade, ela vira uma \emph{versão parcial} exibida como \enquote{não confirmada},
+e a versão completa anterior é preservada. Por isso há 69 versões parciais e nenhuma montagem expirada. O cenário de 100 alarmes é
+margem: o dobro do combinado, com o gerador do M5 (também em Python, cerca de 60~Mbit/s de JSON) disputando os mesmos quatro
+núcleos.
+
+\begin{destaque}[O que os ensaios de carga mostram]
+\begin{itemize}
+  \item A latência é dominada pelo lote de 200~ms (Seção~\ref{sec:latencia}) e não cresce com a carga. Ela fica no mesmo
+        patamar com 1.980 ou com 6.450 partes CEP por segundo.
+  \item A memória fica entre 67 e 89~MiB, com todos os históricos limitados.
+  \item Não houve rejeição nem descarte de fila em nenhum cenário, e as invariantes contábeis fecharam.
+\end{itemize}
+\end{destaque}
+
+\paragraph{O que ainda não foi medido.} O ensaio de 30~minutos do VQ-02 (estabilidade de latência e memória em duração
+longa) não foi executado em bancada. A sessão da apresentação, com \VApUptimeMin{} minutos de serviço e módulos reais, é uma
+evidência parcial: a memória terminou em \VApMemoria{}~MiB e a latência ficou dentro da meta. Mas ela não teve carga
+controlada. A Seção~\ref{sec:limitacoes} registra esse ponto.

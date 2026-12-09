@@ -1,0 +1,4 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=257,stepnumber=1]
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{wall\PYZus{}ms}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{mono}\PY{p}{:} \PY{n+nb}{float} \PY{o}{|} \PY{k+kc}{None} \PY{o}{=} \PY{k+kc}{None}\PY{p}{)} \PY{o}{\PYZhy{}}\PY{o}{\PYZgt{}} \PY{n+nb}{float}\PY{p}{:}
+        \PY{k}{return} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}wall0\PYZus{}ms} \PY{o}{+} \PY{p}{(}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{clock}\PY{p}{(}\PY{p}{)} \PY{k}{if} \PY{n}{mono} \PY{o+ow}{is} \PY{k+kc}{None} \PY{k}{else} \PY{n}{mono}\PY{p}{)} \PY{o}{\PYZhy{}} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}mono0}\PY{p}{)} \PY{o}{*} \PY{l+m+mf}{1000.0}
+\end{Verbatim}

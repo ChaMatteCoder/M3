@@ -1,0 +1,140 @@
+% ------------------------------------------------------------------ 7 IHM
+\section{Interface do operador}\label{sec:ihm}
+
+\subsection{Princípios}
+A interface segue a orientação geral de IHM de alto desempenho da ISA-101~\cite{isa101}: o normal é discreto (cinza) e a cor forte fica
+reservada ao que pede atenção. O texto da norma não foi consultado; a referência é só a essa orientação. Na prática, três
+regras do memorial (M3-RQ-04) definem a tela:
+
+\begin{itemize}
+  \item \textbf{Estado nunca só por cor.} Todo estado aparece como texto, ícone e cor (por exemplo, \enquote{TRIP} em
+        vermelho com ícone; \enquote{Desatualizada há 27~min} com ícone de ampulheta). A informação sobrevive a um projetor
+        ruim e a quem não distingue cores.
+  \item \textbf{Posição, qualidade e comando são três coisas.} A chave mostra a posição informada pelo M6, a qualidade
+        dessa informação (atual, desatualizada) e o andamento do último comando (enviado, aceito, estado observado), cada um
+        no seu lugar.
+  \item \textbf{A tela diz de onde veio o dado.} O cartão da chave mostra a origem do retorno (\enquote{Retorno simulado
+        (não é sensor de contato)}, IP, porta e protocolo). A MU mostra perfil e origem.
+\end{itemize}
+
+Na manhã da apresentação, a interface ganhou um \emph{modo apresentação}: fontes maiores, contraste reforçado e listas com
+altura fixa, para leitura num projetor. Os emojis viraram ícones SVG (\arq{frontend/src/icons.jsx}), que não dependem das
+fontes instaladas no computador.
+
+\subsection{Canal com o backend}
+O canal WebSocket tem a sua própria máquina de estados (\arq{frontend/src/connection.js:1--3}), especificada no memorial
+(diagrama~08). Reconectar \emph{não} repete comandos: comandos e ajustes vão só por HTTP, com resposta explícita.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\tiny]
+  \node[estadoBad] (d) at (0,0) {DESCONECTADA};
+  \node[estadoWarn,align=center] (a) at (4.2,0) {AGUARDANDO\\SNAPSHOT};
+  \node[estadoOk] (s) at (8.4,0) {SINCRONIZADA};
+  \node[estadoWarn] (r) at (12.6,0) {RESSINCRONIZANDO};
+  \draw[trans] (d) -- node[above]{conexão aberta} (a);
+  \draw[trans] (a) -- node[above]{snapshot aplicado} (s);
+  \draw[trans,bend left=20] (s) to node[above]{falta uma revisão} (r);
+  \draw[trans,bend left=20] (r) to node[below]{snapshot novo} (s);
+  \draw[trans,rounded corners] (s.south) -- ++(0,-0.75) -| node[pos=0.25,below]{conexão perdida / nova tentativa} (d.south);
+\end{tikzpicture}
+\caption[Máquina de estados do canal da interface]{Canal da interface: snapshot completo ao conectar, deltas numerados depois,
+ressincronização quando falta uma revisão.}
+\label{fig:fsm-ui}
+\end{figure}
+
+\subsection{As vistas}
+A interface tem seis abas. As capturas a seguir são da sessão da apresentação (\texttt{\VApSessao}), feitas depois do fim da
+apresentação com os dados ainda em memória, exceto onde indicado como demonstração simulada. O horário da barra inferior das
+capturas da apresentação (14:5x) é o relógio do M3 derivado do relógio monotônico, que não avançou durante a suspensão do
+notebook. A Seção~\ref{sec:limitacoes} trata desse ponto.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figuras/supervisao-apres.png}
+\caption[Unifilar e comandos, após o trip real]{Aba \emph{Unifilar e comandos}, após o último trip da apresentação. A Casa~3
+mostra TRIP (proteção do M2), com a chave Q3 ainda FECHADA: a posição vem só do M6, e o M2 sinalizou falha de abertura do
+disjuntor (50BF). As medições aparecem com a idade (\enquote{Desatualizada há 27~min}). Abaixo, a MU \cod{m1-idmu-4},
+descoberta sem vínculo no catálogo. Dados reais.}
+\label{fig:ui-supervisao}
+\end{figure}
+
+\paragraph{Unifilar e comandos.} O unifilar é gerado do catálogo (\arq{Supervisao.jsx:18}, \cod{layout}), e não desenhado à
+mão: uma casa nova no catálogo aparece no diagrama sem mudança de código. Cada casa mostra as três fases, a qualidade e a
+idade da medição. Ao clicar numa chave, o cartão lateral mostra a posição informada pelo M6, a origem do retorno e os botões
+\emph{Abrir} e \emph{Fechar}, com confirmação. A Figura~\ref{fig:ui-supervisao} registra um momento importante da
+apresentação: TRIP na Casa~3 e Q3 FECHADA. A tela não \enquote{completou} a informação. O M2 mandou o trip ao M6 na porta
+errada (NC-02), o M6 não abriu, e o próprio M2 confirmou isso com o alarme \cod{FALHA\_MECANICA\_50BF}
+(Figura~\ref{fig:ui-protecao}). Um supervisório que deduzisse a posição pelo trip teria mostrado Q3 ABERTA, o que seria falso.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figuras/protecao-apres.png}
+\caption[Proteção e parâmetros, com os alarmes reais do M2]{Aba \emph{Proteção}: trip \cod{INICIO\_CURTO\_50} na
+\cod{g1-mu-003} (ANSI 50, 14:25:40), alarme \cod{FALHA\_MECANICA\_50BF} (\enquote{Disjuntor DJ-03 não abriu em 100 ms}) e
+alarmes de rede \cod{TIMEOUT\_REDE\_WDT}, abertos e encerrados pelos avisos do M2. À direita, o formulário de ajustes 100/11.
+Dados reais.}
+\label{fig:ui-protecao}
+\end{figure}
+
+\paragraph{Proteção e parâmetros.} Mostra o estado de proteção por MU, os alarmes 200/4 com abertura e encerramento, a lista
+de tudo o que o M2 mandou (por URI) e o formulário 100/11. O texto no topo do cartão deixa claro: \enquote{Trip não comprova
+abertura da chave}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figuras/m4-apres.png}
+\caption[Eventos do M4]{Aba \emph{Eventos M4}: indicadores, acumulado no tempo por condição e contagem por dispositivo, a
+partir dos relatórios do M4 do Anderson. Total de \VApMQuatroTotal{} eventos, 3 IEDs com evento, \VApMQuatroHistorico{}
+mudanças registradas. O alerta \enquote{M4 sem comunicação} indica que o M4 parou de publicar ao fim da apresentação. Dados
+reais.}
+\label{fig:ui-m4}
+\end{figure}
+
+\paragraph{Eventos M4.} Atende ao item do enunciado \enquote{identificar graficamente os eventos gerados pelo módulo 4, por
+evento (acumulado) e por dispositivo}. O gráfico em degraus mostra o acumulado total e por condição na hora de recepção; as
+barras mostram o total por IED, em vermelho o IED com condição atendida no momento. Sem relatório por 1,5~s (três períodos
+do M4), a aba mostra \enquote{M4 sem comunicação} e mantém o último relatório recebido, sem inventar ausência de eventos.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figuras/diagnostico-apres.png}
+\caption[Diagnóstico]{Aba \emph{Diagnóstico}: balanço de recepção por porta (todas \enquote{fecha}), filas limitadas com
+ocupação máxima e descartes, e latência por ACK do navegador (p50 \VApLatPCinquenta{}~ms, p95 \VApLatPNoventaCinco{}~ms, n~=
+\VApLatN{}). Dados reais.}
+\label{fig:ui-diagnostico}
+\end{figure}
+
+\paragraph{Diagnóstico.} É a aba que mais ajudou o grupo. Ela mostra o balanço de cada porta, as rejeições por código com a
+origem, as filas, a latência por cliente, a memória e os sockets. O botão \emph{Baixar evidência} exporta tudo em JSON. Foi
+nela que, durante os ensaios, o grupo viu o M2 mandando para a porta errada, o M4 sem \cod{timestamp\_ms} e os datagramas CEP
+grandes demais.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figuras/mapa-apres.png}
+\caption[Mapa de eventos do CEP]{Aba \emph{Mapa de eventos}: alarmes do CEP (M5, Gabriel) sobre o recorte de Uberlândia
+(malha municipal do IBGE~\cite{ibge}, local). \VApCepAlarmesAtivos{} alarmes ativos com \VApCepCasas{} casas no fim da sessão; a
+sincronização aparece como degradada porque o M5 já tinha parado de publicar o manifesto. Dados reais.}
+\label{fig:ui-mapa}
+\end{figure}
+
+\paragraph{Mapa de eventos.} Desenhado em Canvas pelo Leaflet~\cite{leaflet}: um alarme de 20.000 casas não cria 20.000 elementos na
+página. A lista ao lado mostra, para cada alarme, casas, partes, versão e idade, e permite ocultar alarmes. Quando um alarme
+fica grande demais para o nível de zoom, as casas são agrupadas em grade. A sincronização com o M5 (manifesto
+\cod{SESSAO\_CEP}) aparece no topo do cartão.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figuras/medicoes-sim.png}
+\caption[Medições RMS (demonstração simulada)]{Aba \emph{Medições RMS}, em demonstração local com simuladores (08/12,
+19:38): a corrente da Casa~1 cai a zero quando Q1 é aberta pelo M3 e volta quando Q1 é fechada; a faixa marca o instante da
+mudança da chave. Demonstração simulada.}
+\label{fig:ui-medicoes}
+\end{figure}
+
+\paragraph{Medições RMS.} Um gráfico ECharts~\cite{echarts} por MU, com as três fases, janela de 60~s e marca vertical quando a chave da
+casa muda. A lista à esquerda separa as MUs com vínculo no catálogo das \enquote{MUs sem vínculo}, como a \cod{m1-idmu-4} do
+M1 real. Na apresentação, as MUs apareceram na tela entre \VApIncorpMin{} e \VApIncorpMax{}~ms depois da primeira medição
+válida. A Figura~\ref{fig:ui-medicoes} vem da demonstração simulada, porque o M1 real não reage à abertura de uma chave
+simulada: a corrente medida pelo M1 é da bancada do Heitor, e não do modelo do M3.
